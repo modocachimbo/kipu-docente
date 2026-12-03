@@ -14,7 +14,9 @@ import 'screens/entrada.dart';
 import 'screens/shell.dart';
 import 'theme.dart';
 
-final db = KipuDb();
+/// Base de datos de la app. Las capturas y pruebas la cambian por una en
+/// memoria antes de abrir cualquier pantalla.
+KipuDb db = KipuDb();
 
 /// Para mostrar los avisos de Mi diario sobre cualquier pantalla.
 final mensajero = GlobalKey<ScaffoldMessengerState>();
