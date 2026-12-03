@@ -98,12 +98,38 @@ void _anonimizar(Map<String, List<Map<String, Object?>>> tablas) {
     a['apoderado'] = null;
     a['acuerdos'] = null;
   }
+  // Tutor del aula: nombre y celular.
+  for (final c in tablas['cursos'] ?? const <Map<String, Object?>>[]) {
+    if (c['tutor'] != null) c['tutor'] = 'Tutor';
+    c['tutor_celular'] = null;
+  }
+  // Textos libres que pueden nombrar a estudiantes o apoderados.
+  for (final p in tablas['pendientes'] ?? const <Map<String, Object?>>[]) {
+    p['texto'] = '(texto oculto)';
+  }
+  for (final e in tablas['eventos'] ?? const <Map<String, Object?>>[]) {
+    e['titulo'] = '(evento)';
+    e['detalle'] = null;
+  }
+  for (final c in tablas['clases_diario'] ?? const <Map<String, Object?>>[]) {
+    c['trabajado'] = '(texto oculto)';
+    c['falta'] = null;
+    c['material'] = null;
+  }
+  for (final c in tablas['conductas'] ?? const <Map<String, Object?>>[]) {
+    c['motivo'] = c['positiva'] == true || c['positiva'] == 1
+        ? 'Positiva'
+        : 'Por mejorar';
+  }
   for (final a in tablas['ajustes'] ?? const <Map<String, Object?>>[]) {
     final k = a['clave'];
-    if (k is String &&
-        (k == 'nombre' || k == 'apellidos' || k == 'celular' || k == 'foto' ||
-            k == 'cumple' || k.startsWith('perfil'))) {
+    if (k is! String) continue;
+    if (k == 'nombre' || k == 'apellidos' || k == 'celular' || k == 'foto' ||
+        k == 'cumple' || k == 'lugar' || k.startsWith('perfil')) {
       a['valor'] = '';
+    } else if (k.startsWith('nota_coment_')) {
+      // Comentarios del docente sobre la nota de cada estudiante.
+      a['valor'] = '{}';
     }
   }
 }

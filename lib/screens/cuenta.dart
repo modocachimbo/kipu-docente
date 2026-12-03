@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/copias.dart';
 import '../data/cuenta.dart';
 import '../data/legal.dart';
 import '../main.dart';
@@ -427,6 +428,8 @@ class MiCuenta extends StatelessWidget {
       builder: (_) => const _DialogoBorrar(),
     );
     if (ok != true) return;
+    // Primero las copias del equipo: también tienen datos de estudiantes.
+    await copias.borrarTodoLocal();
     await db.borrarCuenta();
     if (context.mounted) {
       Navigator.of(context).popUntil((r) => r.isFirst);
@@ -484,8 +487,9 @@ class _DialogoBorrarState extends State<_DialogoBorrar> {
                   ),
                   TextSpan(
                     text:
-                        ': colegios, cursos, estudiantes, notas, asistencia y '
-                        'configuración. ',
+                        ': colegios, cursos, estudiantes, notas, asistencia, '
+                        'configuración y las copias guardadas en este equipo. '
+                        'Las copias en Google Drive se borran desde tu Drive. ',
                   ),
                   TextSpan(
                     text: 'No hay forma de recuperarlos después.',

@@ -342,6 +342,18 @@ class ServicioCopias {
   void ignorarOtra() =>
       estado.value = estado.value.con(quitarOtra: true);
 
+  /// Borra todas las copias guardadas en este equipo y olvida Drive (al
+  /// borrar la cuenta). Las copias que estén en Google Drive no se tocan.
+  Future<void> borrarTodoLocal() async {
+    _espera?.cancel();
+    for (final f in await listarLocal()) {
+      await borrarLocal(f.ruta);
+    }
+    if (estado.value.cuentaDrive != null) await drive.desconectar();
+    _huella = null;
+    estado.value = const EstadoCopias();
+  }
+
   /// Restaura una copia. Antes guarda lo actual en el equipo, por si acaso.
   Future<InfoCopia> restaurar(Uint8List bytes) async {
     final db = _db!;
