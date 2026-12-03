@@ -130,9 +130,12 @@ class _EnvolturaState extends State<_Envoltura> with WidgetsBindingObserver {
     return ValueListenableBuilder<double>(
       valueListenable: escalaLetra,
       builder: (context, escala, _) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(escala)),
+        // Se suma a la letra que el docente ya eligió en su celular.
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(
+            MediaQuery.textScalerOf(context).scale(1) * escala,
+          ),
+        ),
         child: ValueListenableBuilder<bool>(
           valueListenable: appBloqueada,
           builder: (context, bloqueada, _) => StreamBuilder<bool>(
