@@ -2229,7 +2229,12 @@ class _CeldaNombre extends StatelessWidget {
 class _ChipConducta extends StatelessWidget {
   final (int, int) conducta;
   final VoidCallback onTap;
-  const _ChipConducta({required this.conducta, required this.onTap});
+  final String ayuda;
+  const _ChipConducta({
+    required this.conducta,
+    required this.onTap,
+    this.ayuda = 'Conducta de hoy',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -2242,7 +2247,7 @@ class _ChipConducta extends StatelessWidget {
         : (bien ? const Color(0xFFDDF4EA) : const Color(0xFFFCE8EB));
     final texto = [if (p > 0) '+$p', if (n > 0) '−$n'].join(' ');
     return Tooltip(
-      message: 'Conducta de hoy',
+      message: ayuda,
       child: Material(
         color: fondo,
         borderRadius: BorderRadius.circular(9),
@@ -5250,141 +5255,254 @@ Future<void> _anotarConducta(
   ColoresRegistro colores,
 ) {
   final hoy = claveFecha(DateTime.now());
+  // El chip de la cabecera y el total abren el historial de días anteriores.
+  var historial = false;
   return _hoja(
     context,
-    StreamBuilder<List<Conducta>>(
-      stream: db.verConductas(e.id),
-      builder: (ctx, snap) {
-        final todas = snap.data ?? const <Conducta>[];
-        final deHoy = todas.where((c) => c.fecha == hoy).toList();
-        final p = deHoy.where((c) => c.positiva).length;
-        final n = deHoy.length - p;
-        Widget boton((KipuIcono, String) o, bool positiva) {
-          final color = positiva ? _verde : _rojo;
-          return Material(
-            color: positiva ? const Color(0xFFEEF9F4) : const Color(0xFFFDF0F2),
-            borderRadius: BorderRadius.circular(14),
-            child: InkWell(
+    StatefulBuilder(
+      builder: (ctx, ponerHistorial) => StreamBuilder<List<Conducta>>(
+        stream: db.verConductas(e.id),
+        builder: (ctx, snap) {
+          final todas = snap.data ?? const <Conducta>[];
+          final deHoy = todas.where((c) => c.fecha == hoy).toList();
+          final p = deHoy.where((c) => c.positiva).length;
+          final n = deHoy.length - p;
+          Widget boton((KipuIcono, String) o, bool positiva) {
+            final color = positiva ? _verde : _rojo;
+            return Material(
+              color: positiva
+                  ? const Color(0xFFEEF9F4)
+                  : const Color(0xFFFDF0F2),
               borderRadius: BorderRadius.circular(14),
-              onTap: () => db.anotarConducta(e.id, hoy, positiva, o.$2),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    KipuIcon(o.$1, size: 22, color: color),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        o.$2,
-                        maxLines: 2,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
-                          color: Color.lerp(color, Colors.black, .2),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => db.anotarConducta(e.id, hoy, positiva, o.$2),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      KipuIcon(o.$1, size: 22, color: color),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          o.$2,
+                          maxLines: 2,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: Color.lerp(color, Colors.black, .2),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+              ),
+            );
+          }
+
+          Widget grilla(List<(KipuIcono, String)> l, bool positiva) =>
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 3.2,
+                children: [for (final o in l) boton(o, positiva)],
+              );
+          Widget titulo(String t, Color c) => Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 8),
+            child: Text(
+              t,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: c,
               ),
             ),
           );
-        }
-
-        Widget grilla(List<(KipuIcono, String)> l, bool positiva) =>
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 3.2,
-              children: [for (final o in l) boton(o, positiva)],
-            );
-        Widget titulo(String t, Color c) => Padding(
-          padding: const EdgeInsets.only(top: 16, bottom: 8),
-          child: Text(
-            t,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: c,
-            ),
-          ),
-        );
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _CabezaHoja(
-              avatar: AvatarEstudiante(e, tam: 48),
-              color: colores.calculadas,
-              titulo:
-                  '${tituloNombre(e.apellidos)}, ${tituloNombre(e.nombres).split(' ').first}',
-              subtitulo:
-                  'Conducta · ${toBeginningOfSentenceCase(DateFormat("EEEE d 'de' MMMM", 'es_PE').format(DateTime.now()))}',
-              cola: _ChipConducta(conducta: (p, n), onTap: () {}),
-            ),
-            titulo('Positivas', _verde),
-            grilla(_positivas, true),
-            titulo('Por mejorar', _rojo),
-            grilla(_porMejorar, false),
-            if (deHoy.isNotEmpty) ...[
-              titulo('Anotado hoy · toca para quitar', KipuColores.gris),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final c in deHoy)
-                    InputChip(
-                      label: Text(c.motivo),
-                      labelStyle: TextStyle(
-                        fontSize: 12.5,
-                        color: c.positiva ? _verde : _rojo,
-                      ),
-                      backgroundColor: c.positiva
-                          ? const Color(0xFFEEF9F4)
-                          : const Color(0xFFFDF0F2),
-                      side: BorderSide.none,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      deleteIcon: KipuIcon(
-                        KipuIcono.cerrar,
-                        size: 15,
-                        color: c.positiva ? _verde : _rojo,
-                      ),
-                      onDeleted: () => db.borrarConducta(c.id),
-                    ),
-                ],
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _CabezaHoja(
+                avatar: AvatarEstudiante(e, tam: 48),
+                color: colores.calculadas,
+                titulo:
+                    '${tituloNombre(e.apellidos)}, ${tituloNombre(e.nombres).split(' ').first}',
+                subtitulo:
+                    'Conducta · ${toBeginningOfSentenceCase(DateFormat("EEEE d 'de' MMMM", 'es_PE').format(DateTime.now()))}',
+                cola: _ChipConducta(
+                  conducta: (p, n),
+                  ayuda: historial ? 'Ocultar historial' : 'Ver historial',
+                  onTap: () => ponerHistorial(() => historial = !historial),
+                ),
               ),
-            ],
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              decoration: BoxDecoration(
+              titulo('Positivas', _verde),
+              grilla(_positivas, true),
+              titulo('Por mejorar', _rojo),
+              grilla(_porMejorar, false),
+              if (deHoy.isNotEmpty) ...[
+                titulo('Anotado hoy · toca para quitar', KipuColores.gris),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final c in deHoy)
+                      InputChip(
+                        label: Text(c.motivo),
+                        labelStyle: TextStyle(
+                          fontSize: 12.5,
+                          color: c.positiva ? _verde : _rojo,
+                        ),
+                        backgroundColor: c.positiva
+                            ? const Color(0xFFEEF9F4)
+                            : const Color(0xFFFDF0F2),
+                        side: BorderSide.none,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        deleteIcon: KipuIcon(
+                          KipuIcono.cerrar,
+                          size: 15,
+                          color: c.positiva ? _verde : _rojo,
+                        ),
+                        onDeleted: () => db.borrarConducta(c.id),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 14),
+              Material(
                 color: KipuColores.fondo,
                 borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: todas.length == deHoy.length
+                      ? null
+                      : () => ponerHistorial(() => historial = !historial),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'En total: +${todas.where((c) => c.positiva).length} · −${todas.where((c) => !c.positiva).length}. '
+                            'Más adelante podrá volverse una nota del registro.',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: KipuColores.gris,
+                            ),
+                          ),
+                        ),
+                        if (todas.length != deHoy.length)
+                          Text(
+                            historial ? 'Ocultar' : 'Historial',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: colores.calculadas,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              child: Text(
-                'En total: +${todas.where((c) => c.positiva).length} · −${todas.where((c) => !c.positiva).length}. '
-                'Más adelante podrá volverse una nota del registro.',
-                style: const TextStyle(fontSize: 12.5, color: KipuColores.gris),
+              if (historial)
+                _HistorialConducta(todas.where((c) => c.fecha != hoy)),
+              const SizedBox(height: 14),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: colores.calculadas,
+                ),
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Listo'),
               ),
-            ),
-            const SizedBox(height: 14),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: colores.calculadas,
-              ),
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Listo'),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     ),
   );
+}
+
+/// Conducta de días anteriores, de la más reciente a la más antigua.
+class _HistorialConducta extends StatelessWidget {
+  final Iterable<Conducta> conductas;
+  const _HistorialConducta(this.conductas);
+
+  @override
+  Widget build(BuildContext context) {
+    final l = conductas.toList()..sort((a, b) => b.fecha.compareTo(a.fecha));
+    final porDia = <String, List<Conducta>>{};
+    for (final c in l) {
+      (porDia[c.fecha] ??= []).add(c);
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final MapEntry(key: fecha, value: delDia) in porDia.entries)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 58,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text(
+                        _fechaCorta(fecha),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: KipuColores.gris,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final c in delDia)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.positiva
+                                  ? const Color(0xFFEEF9F4)
+                                  : const Color(0xFFFDF0F2),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              c.motivo,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: c.positiva ? _verde : _rojo,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 // Equipos
