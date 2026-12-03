@@ -120,30 +120,30 @@ class _RegistroCursoState extends State<RegistroCurso> {
                       (asistencia) => _Escucha<Map<int, Instrumento>>(
                         _instrumentos,
                         (instrumentos) => _Escucha<String>(
-                          _gestion,
-                          (gestion) => _Escucha<Map<int, ConfigColumna>>(
-                            _configsCol,
-                            (configs) => _Escucha<Map<int, Map<int, String>>>(
-                              _comentarios,
-                              (comentarios) => _pantalla(
-                                context,
-                                comentarios: comentarios ?? const {},
-                                configs: configs ?? const {},
-                                gestion: gestion ?? gestionPublica,
-                                instrumentos: instrumentos ?? const {},
-                                ancho: ancho,
-                                colores: colores,
-                                config: config,
-                                estudiantes: estudiantes,
-                                columnas: columnas ?? const [],
-                                notas: notas ?? const {},
-                                conducta: conducta ?? const {},
-                                grupos: grupos ?? const [],
-                                asistencia: asistencia ?? const {},
-                              ),
-                            ),
-                          ),
-                        ),
+                        _gestion,
+                        (gestion) => _Escucha<Map<int, ConfigColumna>>(
+                        _configsCol,
+                        (configs) => _Escucha<Map<int, Map<int, String>>>(
+                        _comentarios,
+                        (comentarios) => _pantalla(
+                        context,
+                        comentarios: comentarios ?? const {},
+                        configs: configs ?? const {},
+                        gestion: gestion ?? gestionPublica,
+                        instrumentos: instrumentos ?? const {},
+                        ancho: ancho,
+                        colores: colores,
+                        config: config,
+                        estudiantes: estudiantes,
+                        columnas: columnas ?? const [],
+                        notas: notas ?? const {},
+                        conducta: conducta ?? const {},
+                        grupos: grupos ?? const [],
+                        asistencia: asistencia ?? const {},
+                      ),
+                      ),
+                      ),
+                      ),
                       ),
                     ),
                   ),
@@ -374,8 +374,10 @@ class _RegistroCursoState extends State<RegistroCurso> {
               'La columna ${c.codigo} está bloqueada.',
               SnackBarAction(
                 label: 'Desbloquear',
-                onPressed: () =>
-                    db.guardarConfigColumna(c.id, cfg.copiar(bloqueada: false)),
+                onPressed: () => db.guardarConfigColumna(
+                  c.id,
+                  cfg.copiar(bloqueada: false),
+                ),
               ),
             );
             return;
@@ -1341,10 +1343,7 @@ Future<void> _descargarRegistro(
   final subtitulo =
       '${cur.nombre} · ${_gradoCorto(cur)} · ${datos.colegio.nombre}';
 
-  final config = await db
-      .verAnioActivo()
-      .asyncExpand(db.verConfigAcademica)
-      .first;
+  final config = await db.verAnioActivo().asyncExpand(db.verConfigAcademica).first;
   final cfgs = await db.verConfigsColumnas().first;
 
   // Lo que hay en cada periodo, para saber cuáles se pueden descargar.
@@ -2416,8 +2415,7 @@ class _CabeceraColumna extends StatelessWidget {
                     if (instrumento != null && !calculada) ...[
                       const SizedBox(width: 3),
                       Tooltip(
-                        message:
-                            '${instrumento!.tipo.nombre}: ${instrumento!.nombre}',
+                        message: '${instrumento!.tipo.nombre}: ${instrumento!.nombre}',
                         child: KipuIcon(
                           iconoDe(instrumento!.tipo),
                           size: compacta ? 13 : 15,
@@ -3481,7 +3479,9 @@ class _PonerNotaState extends State<_PonerNota> {
     final esc = _escala;
     if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) {
       if (esc.numerica) {
-        _texto.isEmpty ? _mover(1, cerrarAlFinal: true) : _guardar(_texto);
+        _texto.isEmpty
+            ? _mover(1, cerrarAlFinal: true)
+            : _guardar(_texto);
       }
       return KeyEventResult.handled;
     }
@@ -3570,9 +3570,7 @@ class _PonerNotaState extends State<_PonerNota> {
         width: 46,
         child: Tooltip(
           message: activo
-              ? (paso < 0
-                    ? 'Columna anterior · $otra'
-                    : 'Columna siguiente · $otra')
+              ? (paso < 0 ? 'Columna anterior · $otra' : 'Columna siguiente · $otra')
               : (paso < 0 ? 'Es la primera columna' : 'Es la última columna'),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
@@ -3648,9 +3646,7 @@ class _PonerNotaState extends State<_PonerNota> {
     final esc = _escala;
     final base = widget.colores.calculadas;
     final total = widget.estudiantes.length;
-    final conNota = widget.estudiantes
-        .where((e) => _notas[e.id] != null)
-        .length;
+    final conNota = widget.estudiantes.where((e) => _notas[e.id] != null).length;
     final antes = _actual();
     final siguiente = _i + 1 < total ? widget.estudiantes[_i + 1] : null;
     final subtitulo = [
@@ -3673,57 +3669,57 @@ class _PonerNotaState extends State<_PonerNota> {
       contenido = Column(
         children: [
           _cruceta(
-            Container(
-              height: compacto ? 62 : 78,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: _error == null
-                    ? Color.lerp(base, Colors.white, .9)
-                    : const Color(0xFFFCE8EB),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                children: [
-                  const SizedBox(width: 40),
-                  Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          _texto.isEmpty ? ' ' : _texto,
-                          style: TextStyle(
-                            fontSize: 40,
-                            fontWeight: FontWeight.w700,
-                            color: _error == null
-                                ? (_colorNota(_texto) ??
-                                      widget.colores.tintaCabecera)
-                                : _rojo,
+          Container(
+            height: compacto ? 62 : 78,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: _error == null
+                  ? Color.lerp(base, Colors.white, .9)
+                  : const Color(0xFFFCE8EB),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                const SizedBox(width: 40),
+                Expanded(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        _texto.isEmpty ? ' ' : _texto,
+                        style: TextStyle(
+                          fontSize: 40,
+                          fontWeight: FontWeight.w700,
+                          color: _error == null
+                              ? (_colorNota(_texto) ??
+                                    widget.colores.tintaCabecera)
+                              : _rojo,
+                        ),
+                      ),
+                      Container(width: 2, height: 36, color: base),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  width: 40,
+                  child: _texto.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Borrar',
+                          onPressed: () => setState(() {
+                            _texto = '';
+                            _error = null;
+                          }),
+                          icon: const KipuIcon(
+                            KipuIcono.cerrar,
+                            size: 18,
+                            color: KipuColores.gris,
                           ),
                         ),
-                        Container(width: 2, height: 36, color: base),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    width: 40,
-                    child: _texto.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Borrar',
-                            onPressed: () => setState(() {
-                              _texto = '';
-                              _error = null;
-                            }),
-                            icon: const KipuIcon(
-                              KipuIcono.cerrar,
-                              size: 18,
-                              color: KipuColores.gris,
-                            ),
-                          ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
+          ),
           ),
           SizedBox(
             height: compacto ? 22 : 28,
@@ -3734,9 +3730,7 @@ class _PonerNotaState extends State<_PonerNota> {
                         ? nivel.descripcion
                         : (antes != null
                               ? 'Nota actual: ${mostrarNumero(antes)}'
-                              : (_verRapidas
-                                    ? 'Escribe la nota o elige una rápida'
-                                    : 'Escribe la nota'))),
+                              : (_verRapidas ? 'Escribe la nota o elige una rápida' : 'Escribe la nota'))),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: nivel != null && _error == null
@@ -3788,9 +3782,7 @@ class _PonerNotaState extends State<_PonerNota> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: const Color(0xFFE6E7F0),
-                              ),
+                              border: Border.all(color: const Color(0xFFE6E7F0)),
                             ),
                             child: Center(
                               child: Text(
@@ -3798,8 +3790,7 @@ class _PonerNotaState extends State<_PonerNota> {
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
-                                  color:
-                                      _colorNota(r) ??
+                                  color: _colorNota(r) ??
                                       (_nivelDe(r, esc) == null
                                           ? KipuColores.tinta
                                           : Color(_nivelDe(r, esc)!.color)),
@@ -3875,7 +3866,9 @@ class _PonerNotaState extends State<_PonerNota> {
                 child: _Tecla(
                   alto: compacto ? 44 : 50,
                   fondo: base,
-                  onTap: () => _texto.isEmpty ? _mover(1) : _guardar(_texto),
+                  onTap: () => _texto.isEmpty
+                      ? _mover(1)
+                      : _guardar(_texto),
                   child: Text(
                     _i + 1 >= total ? 'Guardar y terminar' : 'Guardar y seguir',
                     style: const TextStyle(
@@ -3895,24 +3888,24 @@ class _PonerNotaState extends State<_PonerNota> {
       contenido = Column(
         children: [
           _cruceta(
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: esSiNo(esc) ? 2.3 : 1.9,
-              children: [
-                for (var k = 0; k < esc.valores.length; k++)
-                  _BotonValor(
-                    valor: esc.valores[k],
-                    primero: k == 0,
-                    elegido: actual == esc.valores[k].codigo,
-                    atajo: k + 1,
-                    onTap: () => _guardar(esc.valores[k].codigo),
-                  ),
-              ],
-            ),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: esSiNo(esc) ? 2.3 : 1.9,
+            children: [
+              for (var k = 0; k < esc.valores.length; k++)
+                _BotonValor(
+                  valor: esc.valores[k],
+                  primero: k == 0,
+                  elegido: actual == esc.valores[k].codigo,
+                  atajo: k + 1,
+                  onTap: () => _guardar(esc.valores[k].codigo),
+                ),
+            ],
+          ),
           ),
           const SizedBox(height: 10),
           _Tecla(
@@ -4226,11 +4219,13 @@ class _FormColumnaState extends State<_FormColumna> {
       _cfg.decimales != 0 ||
       _cfg.redondeo != Redondeo.normal;
 
-  String _codigoSugerido() =>
-      codigoLibre(prefijoCodigo(_modo, instrumento: _ins?.tipo), [
-        for (final c in widget.columnas)
-          if (c.id != widget.columna?.id) c.codigo,
-      ]);
+  String _codigoSugerido() => codigoLibre(
+    prefijoCodigo(_modo, instrumento: _ins?.tipo),
+    [
+      for (final c in widget.columnas)
+        if (c.id != widget.columna?.id) c.codigo,
+    ],
+  );
 
   void _cambiarModo(String m) => setState(() {
     _modo = m;
@@ -4294,13 +4289,7 @@ class _FormColumnaState extends State<_FormColumna> {
     // Agrupados por carpeta, en el orden de las carpetas.
     final grupos = <(String, List<Instrumento>)>[
       for (final c in carpetas)
-        (
-          c.nombre,
-          [
-            for (final i in bib)
-              if (i.carpeta == c.id) i,
-          ],
-        ),
+        (c.nombre, [for (final i in bib) if (i.carpeta == c.id) i]),
       (
         'Sin carpeta',
         [
@@ -4343,10 +4332,7 @@ class _FormColumnaState extends State<_FormColumna> {
                   ),
                   for (final i in lista)
                     ListTile(
-                      leading: KipuIcon(
-                        iconoDe(i.tipo),
-                        color: KipuColores.morado,
-                      ),
+                      leading: KipuIcon(iconoDe(i.tipo), color: KipuColores.morado),
                       title: Text(i.nombre),
                       subtitle: Text('${i.tipo.nombre} · ${i.resumen}'),
                       selected: _ins?.id == i.id,
@@ -4456,7 +4442,9 @@ class _FormColumnaState extends State<_FormColumna> {
     );
     final conInstrumento = _modo == 'instrumento';
     // Las opciones que no aplican a este tipo no se guardan.
-    var cfg = nota ? _cfg : _cfg.copiar(sinRecupera: true, bloqueada: false);
+    var cfg = nota
+        ? _cfg
+        : _cfg.copiar(sinRecupera: true, bloqueada: false);
     if (_modo == 'calculada') cfg = cfg.copiar(calculo: _calculo);
     int id;
     if (widget.columna == null) {
@@ -4555,41 +4543,16 @@ class _FormColumnaState extends State<_FormColumna> {
               spacing: 10,
               runSpacing: 10,
               children: [
-                tipo(
-                  'mano',
-                  KipuIcono.notas,
-                  'Nota a mano',
-                  'Escribes o tocas la nota',
-                  w,
-                ),
-                tipo(
-                  'instrumento',
-                  KipuIcono.rubrica,
-                  'Con instrumento',
-                  'Rúbrica, lista, escala o examen',
-                  w,
-                ),
-                tipo(
-                  'asistencia',
-                  KipuIcono.asistencia,
-                  'Asistencia',
-                  'Se llena sola con el % del periodo',
-                  w,
-                ),
-                tipo(
-                  'participacion',
-                  KipuIcono.participa,
-                  'Participación',
-                  'Sale de los + y − junto a los nombres',
-                  w,
-                ),
-                tipo(
-                  'calculada',
-                  KipuIcono.calculadora,
-                  'Calculada',
-                  'Promedio, nivel, suma o fórmula',
-                  w,
-                ),
+                tipo('mano', KipuIcono.notas, 'Nota a mano',
+                    'Escribes o tocas la nota', w),
+                tipo('instrumento', KipuIcono.rubrica, 'Con instrumento',
+                    'Rúbrica, lista, escala o examen', w),
+                tipo('asistencia', KipuIcono.asistencia, 'Asistencia',
+                    'Se llena sola con el % del periodo', w),
+                tipo('participacion', KipuIcono.participa, 'Participación',
+                    'Sale de los + y − junto a los nombres', w),
+                tipo('calculada', KipuIcono.calculadora, 'Calculada',
+                    'Promedio, nivel, suma o fórmula', w),
               ],
             );
           },
@@ -4874,21 +4837,22 @@ class _FormColumnaState extends State<_FormColumna> {
               base: base,
               icono: KipuIcono.notas,
               titulo: 'Mostrar también la letra',
-              detalle: 'La celda muestra «16 · A». Sirve con las dos normas.',
+              detalle:
+                  'La celda muestra «16 · A». Sirve con las dos normas.',
               valor: _cfg.mostrarLetra,
               onCambio: (v) =>
                   setState(() => _cfg = _cfg.copiar(mostrarLetra: v)),
             ),
           ],
           if (_modo != 'calculada') ...[
-            etiqueta('Así se verá'),
-            _VistaPrevia(
-              escala: _escalaActual,
-              letras: _cfg.mostrarLetra ? _letras : null,
-              config: _cfg,
-              modo: _modo,
-              base: base,
-            ),
+          etiqueta('Así se verá'),
+          _VistaPrevia(
+            escala: _escalaActual,
+            letras: _cfg.mostrarLetra ? _letras : null,
+            config: _cfg,
+            modo: _modo,
+            base: base,
+          ),
           ],
           const SizedBox(height: 10),
           Theme(
@@ -4915,13 +4879,12 @@ class _FormColumnaState extends State<_FormColumna> {
                       for (final d in const [0, 1, 2])
                         ChoiceChip(
                           label: Text(
-                            d == 0
-                                ? 'Sin decimales'
-                                : '$d decimal${d > 1 ? 'es' : ''}',
+                            d == 0 ? 'Sin decimales' : '$d decimal${d > 1 ? 'es' : ''}',
                           ),
                           selected: _cfg.decimales == d,
-                          onSelected: (_) =>
-                              setState(() => _cfg = _cfg.copiar(decimales: d)),
+                          onSelected: (_) => setState(
+                            () => _cfg = _cfg.copiar(decimales: d),
+                          ),
                         ),
                     ],
                   ),
@@ -4934,8 +4897,9 @@ class _FormColumnaState extends State<_FormColumna> {
                         ChoiceChip(
                           label: Text(r.nombre),
                           selected: _cfg.redondeo == r,
-                          onSelected: (_) =>
-                              setState(() => _cfg = _cfg.copiar(redondeo: r)),
+                          onSelected: (_) => setState(
+                            () => _cfg = _cfg.copiar(redondeo: r),
+                          ),
                         ),
                     ],
                   ),
@@ -4952,94 +4916,85 @@ class _FormColumnaState extends State<_FormColumna> {
                 ],
                 if (_tipo == 'nota') ...[
                   const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: const Color(0xFFE6E7F0),
-                        width: 1.5,
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE6E7F0), width: 1.5),
+            ),
+            child: Row(
+              children: [
+                KipuIcon(KipuIcono.equipo, size: 24, color: base),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'En equipo',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    child: Row(
-                      children: [
-                        KipuIcon(KipuIcono.equipo, size: 24, color: base),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'En equipo',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                'Una nota por equipo para todos sus integrantes',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: KipuColores.gris,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Switch(
-                          value: _enEquipo,
-                          activeThumbColor: Colors.white,
-                          activeTrackColor: base,
-                          onChanged: (v) => setState(() => _enEquipo = v),
-                        ),
-                      ],
-                    ),
+                      Text(
+                        'Una nota por equipo para todos sus integrantes',
+                        style: TextStyle(fontSize: 12, color: KipuColores.gris),
+                      ),
+                    ],
                   ),
-                  if (_enEquipo) ...[
-                    etiqueta('¿CON QUÉ EQUIPOS?'),
-                    if (widget.grupos.isEmpty)
-                      const Text(
-                        'Aún no armas equipos. Hazlo en el botón + → Equipos y '
-                        'luego elígelos aquí.',
-                        style: TextStyle(fontSize: 13, color: KipuColores.gris),
-                      )
-                    else
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final g in widget.grupos.reversed)
-                            ChoiceChip(
-                              label: Text('${g.nombre} · ${g.cantidad} eq.'),
-                              selected: g.id == _grupo,
-                              showCheckmark: false,
-                              selectedColor: base,
-                              labelStyle: TextStyle(
-                                color: g.id == _grupo
-                                    ? Colors.white
-                                    : KipuColores.tinta,
-                                fontWeight: g.id == _grupo
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                              ),
-                              side: BorderSide(
-                                color: g.id == _grupo
-                                    ? base
-                                    : const Color(0xFFE6E7F0),
-                              ),
-                              backgroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              onSelected: (_) => setState(() => _grupo = g.id),
-                            ),
-                        ],
+                ),
+                Switch(
+                  value: _enEquipo,
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: base,
+                  onChanged: (v) => setState(() => _enEquipo = v),
+                ),
+              ],
+            ),
+          ),
+          if (_enEquipo) ...[
+            etiqueta('¿CON QUÉ EQUIPOS?'),
+            if (widget.grupos.isEmpty)
+              const Text(
+                'Aún no armas equipos. Hazlo en el botón + → Equipos y '
+                'luego elígelos aquí.',
+                style: TextStyle(fontSize: 13, color: KipuColores.gris),
+              )
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final g in widget.grupos.reversed)
+                    ChoiceChip(
+                      label: Text('${g.nombre} · ${g.cantidad} eq.'),
+                      selected: g.id == _grupo,
+                      showCheckmark: false,
+                      selectedColor: base,
+                      labelStyle: TextStyle(
+                        color: g.id == _grupo
+                            ? Colors.white
+                            : KipuColores.tinta,
+                        fontWeight: g.id == _grupo
+                            ? FontWeight.w600
+                            : FontWeight.w400,
                       ),
-                  ],
+                      side: BorderSide(
+                        color: g.id == _grupo ? base : const Color(0xFFE6E7F0),
+                      ),
+                      backgroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      onSelected: (_) => setState(() => _grupo = g.id),
+                    ),
+                ],
+              ),
+          ],
                   etiqueta('Recuperación'),
                   DropdownButtonFormField<int?>(
-                    initialValue:
-                        _recuperables.any((c) => c.id == _cfg.recupera)
+                    initialValue: _recuperables.any((c) => c.id == _cfg.recupera)
                         ? _cfg.recupera
                         : null,
                     isExpanded: true,
@@ -5088,8 +5043,7 @@ class _FormColumnaState extends State<_FormColumna> {
                     base: base,
                     icono: KipuIcono.candado,
                     titulo: 'Bloquear',
-                    detalle:
-                        'Nadie cambia las notas por error hasta desbloquearla',
+                    detalle: 'Nadie cambia las notas por error hasta desbloquearla',
                     valor: _cfg.bloqueada,
                     onCambio: (v) =>
                         setState(() => _cfg = _cfg.copiar(bloqueada: v)),
@@ -6292,10 +6246,7 @@ class _ColoresState extends State<_Colores> {
                   children: [
                     Text(
                       'Color de las notas',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                     ),
                     Text(
                       'Para todos los registros · rangos de 0 a 20; en otras '
@@ -6327,7 +6278,6 @@ class _ColoresState extends State<_Colores> {
       ],
     );
   }
-
   late final _colegio = ColoresRegistro.delColegio(widget.actuales.base);
 
   ColoresRegistro _con({
@@ -6527,6 +6477,7 @@ class _ColoresState extends State<_Colores> {
   }
 }
 
+
 /// Muestra el instrumento elegido para una columna (o «Ninguno»).
 class _TarjetaElegirInstrumento extends StatelessWidget {
   final Instrumento? ins;
@@ -6615,6 +6566,7 @@ class _TarjetaElegirInstrumento extends StatelessWidget {
   }
 }
 
+
 /// Texto de ayuda con fondo suave.
 class _NotaAyuda extends StatelessWidget {
   final String texto;
@@ -6671,10 +6623,7 @@ class _Interruptor extends StatelessWidget {
             children: [
               Text(
                 titulo,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
               Text(
                 detalle,
