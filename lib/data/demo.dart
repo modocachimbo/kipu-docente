@@ -8,6 +8,7 @@ import 'calculo.dart';
 import 'columnas.dart';
 import 'columnas_db.dart';
 import 'database.dart';
+import 'demo_elite.dart';
 import 'demo_planificacion.dart';
 import 'evaluacion_db.dart';
 import 'paises.dart';
@@ -25,7 +26,9 @@ Future<void> cargarDatosDeEjemplo(KipuDb db) async {
         (a) =>
             a.clave.like('columna_cfg_%') |
             a.clave.like('nota_coment_%') |
-            a.clave.like('calculo_manual_%'),
+            a.clave.like('calculo_manual_%') |
+            a.clave.like('instrumento_col_%') |
+            a.clave.like('instrumento_marcas_%'),
       ))
       .go();
 
@@ -476,6 +479,19 @@ Future<void> cargarDatosDeEjemplo(KipuDb db) async {
       periodos: periodos,
       anio: anio,
       hoy: hoy,
+    );
+    // Elite School muestra todo lo que Kipu sabe hacer.
+    await eliteAlMaximo(
+      db,
+      colegioId: idColegio['Elite School']!,
+      cursos: [
+        for (final (i, c) in cursos.indexed)
+          if (c.$1 == 'Elite School') idCursos[i],
+      ],
+      periodos: periodos,
+      config: config,
+      hoy: hoy,
+      azar: azar,
     );
     // Asistencia, participación y promedios ya calculados, para que el
     // registro y los reportes no tengan que escribirlos al abrir.

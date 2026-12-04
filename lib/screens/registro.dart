@@ -2412,7 +2412,11 @@ class _CabeceraColumna extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (instrumento != null && !calculada) ...[
+                    // En el celular no caben el candado y el instrumento a
+                    // la vez: se ve el candado.
+                    if (instrumento != null &&
+                        !calculada &&
+                        !(compacta && (config?.bloqueada ?? false))) ...[
                       const SizedBox(width: 3),
                       Tooltip(
                         message: '${instrumento!.tipo.nombre}: ${instrumento!.nombre}',
