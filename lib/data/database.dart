@@ -431,6 +431,7 @@ class KipuDb extends _$KipuDb {
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
       await completarAccesos();
+      await limpiarAjustesHuerfanos();
     },
   );
 
@@ -491,8 +492,45 @@ class KipuDb extends _$KipuDb {
     ),
   );
 
-  Future<void> borrarColegio(int id) =>
-      (delete(colegios)..where((c) => c.id.equals(id))).go();
+  Future<void> borrarColegio(int id) => transaction(() async {
+    await (delete(colegios)..where((c) => c.id.equals(id))).go();
+    await limpiarAjustesHuerfanos();
+  });
+
+  /// Ajustes ligados a una columna del registro o a un colegio, con el
+  /// prefijo de su clave y la tabla del id que lleva al final.
+  static const _ajustesLigados = {
+    'columna_cfg_': 'registro_columnas',
+    'nota_coment_': 'registro_columnas',
+    'calculo_manual_': 'registro_columnas',
+    'instrumento_col_': 'registro_columnas',
+    'instrumento_marcas_': 'registro_columnas',
+    'gestion_colegio_': 'colegios',
+  };
+
+  /// Borra los ajustes de columnas o colegios que ya no existen (por ejemplo,
+  /// al borrar un curso se van sus columnas, pero no estas filas).
+  Future<void> limpiarAjustesHuerfanos() async {
+    final vivos = <String, Set<int>>{};
+    for (final t in _ajustesLigados.values.toSet()) {
+      vivos[t] = {
+        for (final f in await customSelect('SELECT id FROM "$t"').get())
+          f.read<int>('id'),
+      };
+    }
+    final borrar = <String>[];
+    for (final MapEntry(key: prefijo, value: tabla) in _ajustesLigados.entries) {
+      final filas = await (select(
+        ajustes,
+      )..where((a) => a.clave.like('$prefijo%'))).get();
+      for (final a in filas) {
+        final id = int.tryParse(a.clave.substring(prefijo.length));
+        if (id != null && !vivos[tabla]!.contains(id)) borrar.add(a.clave);
+      }
+    }
+    if (borrar.isEmpty) return;
+    await (delete(ajustes)..where((a) => a.clave.isIn(borrar))).go();
+  }
 
   // Cursos
 
@@ -561,8 +599,10 @@ class KipuDb extends _$KipuDb {
     });
   }
 
-  Future<void> borrarCurso(int id) =>
-      (delete(cursos)..where((c) => c.id.equals(id))).go();
+  Future<void> borrarCurso(int id) => transaction(() async {
+    await (delete(cursos)..where((c) => c.id.equals(id))).go();
+    await limpiarAjustesHuerfanos();
+  });
 
   // Estudiantes
 
@@ -1261,6 +1301,7 @@ class KipuDb extends _$KipuDb {
     await delete(eventos).go();
     await delete(pendientes).go();
     await delete(colegios).go();
+    await limpiarAjustesHuerfanos();
   });
 
   // Resumen para el inicio
