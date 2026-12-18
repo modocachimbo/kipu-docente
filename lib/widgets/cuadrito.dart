@@ -4,25 +4,36 @@ import '../theme.dart';
 import 'kipu_icono.dart';
 
 /// Color de cada sección (menú, títulos de pantalla), como en Telegram.
+/// Cada sección tiene un color distinto; «Cursos» comparte el de
+/// «Mis cursos» porque lleva a esa misma pantalla.
 Color colorSeccion(String titulo) => switch (titulo) {
   'Inicio' => KipuColores.morado,
   'Mis cursos' || 'Cursos' => const Color(0xFF2F7BFF),
-  'Colegios' => const Color(0xFF8B5CF6),
-  'Asistencia' || 'Estudiantes' => const Color(0xFF12C27E),
+  'Asistencia' => const Color(0xFF12C27E),
   'Horario' => const Color(0xFFFF9500),
-  'Reportes' || 'Secciones' => const Color(0xFF14AEEF),
+  'Reportes' => const Color(0xFF14AEEF),
   'Mi diario' => const Color(0xFFFF3B7F),
   'Planificación' => const Color(0xFF8B5CF6),
   'Evaluación' => const Color(0xFFFF5E3A),
+  'Configuración' => const Color(0xFF5B6B8C),
   'Académica' => const Color(0xFFF5B400),
+  'General' => const Color(0xFF8E8E93),
   'Sincronizar' => const Color(0xFF00BFA5),
-  _ => const Color(0xFF7D8BA6),
+  'Ayuda' => const Color(0xFFC13BD9),
+  'Colegios' => const Color(0xFF7DBA2E),
+  'Estudiantes' => const Color(0xFFE5484D),
+  'Secciones' => const Color(0xFFB07A4A),
+  _ => const Color(0xFF8E8E93),
 };
+
+/// true: degradado; false: color sólido.
+bool iconosConDegradado = true;
 
 /// Degradado vivo de los íconos, como en Telegram: arriba un poco más claro
 /// y saturado, abajo el color algo más profundo (sin mezclar con blanco,
 /// que lo apagaba).
 LinearGradient degradadoSeccion(Color color) {
+  if (!iconosConDegradado) return LinearGradient(colors: [color, color]);
   final hsl = HSLColor.fromColor(color);
   final arriba = hsl
       .withSaturation((hsl.saturation + .08).clamp(0.0, 1.0))
