@@ -86,10 +86,7 @@ class GraficoDona extends StatelessWidget {
                     const SizedBox(width: 8),
                     SizedBox(
                       width: 96,
-                      child: Text(
-                        n,
-                        style: const TextStyle(fontSize: 13),
-                      ),
+                      child: Text(n, style: const TextStyle(fontSize: 13)),
                     ),
                     SizedBox(
                       width: 34,
@@ -217,10 +214,7 @@ class GraficoBarras extends StatelessWidget {
                   left: 0,
                   right: 0,
                   top: 18 + alto * (1 - referencia! / maximo),
-                  child: Container(
-                    height: 1.2,
-                    color: const Color(0x55C2334A),
-                  ),
+                  child: Container(height: 1.2, color: const Color(0x55C2334A)),
                 ),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -397,8 +391,7 @@ class _PintaLinea extends CustomPainter {
     final h = size.height - 16;
     final n = g.etiquetas.length;
     if (n == 0) return;
-    double y(double v) =>
-        8 + h * (1 - (v - g.minimo) / (g.maximo - g.minimo));
+    double y(double v) => 8 + h * (1 - (v - g.minimo) / (g.maximo - g.minimo));
     double x(int i) => izq + w * (i + .5) / n;
 
     final guia = Paint()
@@ -435,7 +428,10 @@ class _PintaLinea extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [s.color.withValues(alpha: .18), s.color.withValues(alpha: 0)],
+          colors: [
+            s.color.withValues(alpha: .18),
+            s.color.withValues(alpha: 0),
+          ],
         ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
       final pts = <Offset>[
         for (var i = 0; i < s.valores.length && i < n; i++)
