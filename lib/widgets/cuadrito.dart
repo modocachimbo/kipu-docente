@@ -95,10 +95,7 @@ class TituloSeccion extends StatelessWidget {
                 subtitulo!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: KipuColores.gris,
-                  fontSize: 13,
-                ),
+                style: const TextStyle(color: KipuColores.gris, fontSize: 13),
               ),
           ],
         ),

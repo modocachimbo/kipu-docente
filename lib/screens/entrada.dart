@@ -45,7 +45,9 @@ class Entrada extends StatelessWidget {
                             border: Border.all(color: KipuColores.moradoClaro),
                             boxShadow: [
                               BoxShadow(
-                                color: KipuColores.morado.withValues(alpha: .08),
+                                color: KipuColores.morado.withValues(
+                                  alpha: .08,
+                                ),
                                 blurRadius: 30,
                                 offset: const Offset(0, 12),
                               ),
@@ -168,8 +170,14 @@ class _PanelMorado extends StatelessWidget {
           ),
           SizedBox(height: 28),
           _Beneficio(KipuIcono.asistencia, 'Pasa lista en segundos'),
-          _Beneficio(KipuIcono.notas, 'Registro de notas con promedios automáticos'),
-          _Beneficio(KipuIcono.planificacion, 'Planifica tu año, unidades y sesiones'),
+          _Beneficio(
+            KipuIcono.notas,
+            'Registro de notas con promedios automáticos',
+          ),
+          _Beneficio(
+            KipuIcono.planificacion,
+            'Planifica tu año, unidades y sesiones',
+          ),
           Spacer(),
           Flexible(flex: 0, child: SizedBox(height: 280, child: _Personajes())),
         ],
@@ -272,8 +280,11 @@ class _FormularioState extends State<_Formulario> {
       if (p != null) return await _entrarGoogle(p);
     } catch (e) {
       if (mounted) {
-        setState(() => _error = 'No se pudo entrar con Google. Revisa tu '
-            'conexión a internet e inténtalo otra vez.');
+        setState(
+          () => _error =
+              'No se pudo entrar con Google. Revisa tu '
+              'conexión a internet e inténtalo otra vez.',
+        );
       }
     }
     if (mounted) setState(() => _ocupado = false);
@@ -289,7 +300,8 @@ class _FormularioState extends State<_Formulario> {
       final p = await InicioFacebook.instancia.entrar();
       if (p != null && p.correo == null) {
         await InicioFacebook.instancia.salir();
-        error = 'Tu cuenta de Facebook no compartió un correo. Entra con '
+        error =
+            'Tu cuenta de Facebook no compartió un correo. Entra con '
             'Google o con tu correo.';
       } else if (p != null) {
         error = await db.entrarConProveedor(
@@ -300,7 +312,8 @@ class _FormularioState extends State<_Formulario> {
         if (error != null) await InicioFacebook.instancia.salir();
       }
     } catch (_) {
-      error = 'No se pudo entrar con Facebook. Revisa tu conexión a '
+      error =
+          'No se pudo entrar con Facebook. Revisa tu conexión a '
           'internet e inténtalo otra vez.';
     }
     if (mounted) {
@@ -439,7 +452,14 @@ class _FormularioState extends State<_Formulario> {
                       children: [
                         if (_hayGoogle)
                           InicioGoogle.instancia.conBotonPropio
-                              ? botonGoogleWeb(ancho)
+                              ? botonGoogleWeb(
+                                  ancho,
+                                  _BotonSocial(
+                                    logo: const _LogoGoogle(),
+                                    texto: 'Continuar con Google',
+                                    onTap: () {},
+                                  ),
+                                )
                               : _BotonSocial(
                                   logo: const _LogoGoogle(),
                                   texto: 'Continuar con Google',
@@ -549,7 +569,10 @@ class _FormularioState extends State<_Formulario> {
               padding: const EdgeInsets.only(bottom: 8, top: 4),
               child: Text(
                 _error!,
-                style: const TextStyle(color: Color(0xFFD0384E), fontSize: 13.5),
+                style: const TextStyle(
+                  color: Color(0xFFD0384E),
+                  fontSize: 13.5,
+                ),
               ),
             ),
           const SizedBox(height: 6),
@@ -572,10 +595,8 @@ class _FormularioState extends State<_Formulario> {
                       ),
                       if (_haySocial) ...[
                         TextSpan(
-                          text: ' Al continuar con ${[
-                            if (_hayGoogle) 'Google',
-                            if (_hayFacebook) 'Facebook',
-                          ].join(' o ')} aceptas los ',
+                          text:
+                              ' Al continuar con ${[if (_hayGoogle) 'Google', if (_hayFacebook) 'Facebook'].join(' o ')} aceptas los ',
                         ),
                         ...legal,
                         const TextSpan(text: '.'),
