@@ -7,7 +7,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 ## Arranque y tema
 - `lib/main.dart`: abre la base y decide la pantalla: Entrada › ElegirPlan (solo si `cobrosActivos`) › CompletarPerfil › Shell.
 - `lib/theme.dart`: paletas de color (KipuEstilo, KipuColores).
-- `lib/screens/shell.dart`: menú lateral y secciones (Shell, MenuCajon).
+- `lib/screens/shell.dart`: menú lateral (íconos en cuadritos de color, se pliega a solo íconos y lo recuerda en `menu_plegado`) y secciones (Shell, MenuCajon).
 
 ## Datos (lib/data)
 - `database.dart`: tablas Drift, migraciones (`schemaVersion`, `_tabla`/`_columna`) y consultas.

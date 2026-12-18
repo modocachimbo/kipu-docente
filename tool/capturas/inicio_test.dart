@@ -45,7 +45,7 @@ Future<void> _tam(WidgetTester t, Size s, double dpr) async {
 }
 
 Future<void> _foto(WidgetTester t, Size s, double dpr, String nombre,
-    {bool demo = false}) async {
+    {bool demo = false, bool plegado = false}) async {
   await _tam(t, s, dpr);
   await t.runAsync(() async {
     app.db = KipuDb(NativeDatabase.memory());
@@ -57,6 +57,7 @@ Future<void> _foto(WidgetTester t, Size s, double dpr, String nombre,
       cumple: null,
       celular: '',
     );
+    if (plegado) await app.db.guardarAjuste('menu_plegado', '1');
     await t.pumpWidget(_app(const Shell()));
     for (final img in ['assets/img/profesor.png', 'assets/img/profesora.png']) {
       await precacheImage(AssetImage(img), t.element(find.byType(Shell)));
@@ -80,6 +81,8 @@ void main() {
 
   testWidgets('pc vacio', (t) => _foto(t, const Size(1366, 768), 1, 'inicio-pc-vacio.png'));
   testWidgets('pc', (t) => _foto(t, const Size(1366, 768), 1, 'inicio-pc.png', demo: true));
+  testWidgets('pc plegado', (t) =>
+      _foto(t, const Size(1366, 768), 1, 'inicio-pc-plegado.png', demo: true, plegado: true));
   testWidgets('celular vacio', (t) => _foto(t, const Size(390, 844), 2, 'inicio-celular-vacio.png'));
   testWidgets('celular', (t) => _foto(t, const Size(390, 844), 2, 'inicio-celular.png', demo: true));
 }
