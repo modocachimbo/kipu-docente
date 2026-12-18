@@ -26,14 +26,10 @@ Color colorSeccion(String titulo) => switch (titulo) {
   _ => const Color(0xFF8E8E93),
 };
 
-/// true: degradado; false: color sólido.
-bool iconosConDegradado = true;
-
 /// Degradado vivo de los íconos, como en Telegram: arriba un poco más claro
 /// y saturado, abajo el color algo más profundo (sin mezclar con blanco,
 /// que lo apagaba).
 LinearGradient degradadoSeccion(Color color) {
-  if (!iconosConDegradado) return LinearGradient(colors: [color, color]);
   final hsl = HSLColor.fromColor(color);
   final arriba = hsl
       .withSaturation((hsl.saturation + .08).clamp(0.0, 1.0))
