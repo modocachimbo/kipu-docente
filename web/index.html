@@ -31,6 +31,26 @@
 
   <title>Kipu Docente</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    /* Pantalla de carga mientras abre Kipu (se quita en el primer cuadro). */
+    html, body { margin: 0; height: 100%; background: #4F5BD5; }
+    #carga {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 28px;
+      background: #4F5BD5; transition: opacity .3s ease;
+    }
+    #carga img { height: 64px; }
+    #carga .barra {
+      width: 140px; height: 4px; border-radius: 4px; overflow: hidden;
+      background: rgba(255, 255, 255, .25);
+    }
+    #carga .barra::after {
+      content: ""; display: block; width: 40%; height: 100%;
+      border-radius: 4px; background: #fff;
+      animation: carga 1.1s ease-in-out infinite;
+    }
+    @keyframes carga { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  </style>
 </head>
 <body>
   <!--
@@ -41,6 +61,18 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <div id="carga">
+    <img src="carga/logo.svg" alt="Kipu Docente">
+    <div class="barra"></div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var c = document.getElementById('carga');
+      if (!c) return;
+      c.style.opacity = '0';
+      setTimeout(function () { c.remove(); }, 350);
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

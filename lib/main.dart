@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -158,8 +159,34 @@ class _EnvolturaState extends State<_Envoltura> with WidgetsBindingObserver {
 class _Puerta extends StatelessWidget {
   const _Puerta();
 
-  static const _cargando = Scaffold(
-    body: Center(child: CircularProgressIndicator()),
+  /// Mientras se abre la base de datos: el mismo índigo y logo de la
+  /// pantalla de carga del sistema, para que no se note el cambio.
+  static final _cargando = Scaffold(
+    backgroundColor: const Color(0xFF4F5BD5),
+    body: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SvgPicture.asset(
+            'assets/logo/kipu-logo-horizontal-blanco.svg',
+            height: 64,
+            semanticsLabel: 'Kipu Docente',
+          ),
+          const SizedBox(height: 28),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: const SizedBox(
+              width: 140,
+              child: LinearProgressIndicator(
+                minHeight: 4,
+                color: Colors.white,
+                backgroundColor: Color(0x40FFFFFF),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 
   @override
