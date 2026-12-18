@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../data/cuenta.dart';
 import '../data/demo.dart';
+import '../data/inicio_facebook.dart';
 import '../data/inicio_google.dart';
 import '../data/legal.dart';
 import '../main.dart';
@@ -240,7 +241,8 @@ class _FormularioState extends State<_Formulario> {
   StreamSubscription<PerfilGoogle>? _googleWeb;
 
   bool get _hayGoogle => InicioGoogle.instancia.disponible;
-  bool get _haySocial => _hayGoogle || inicioFacebookActivo;
+  bool get _hayFacebook => InicioFacebook.instancia.disponible;
+  bool get _haySocial => _hayGoogle || _hayFacebook;
 
   @override
   void initState() {
@@ -249,6 +251,7 @@ class _FormularioState extends State<_Formulario> {
     if (_hayGoogle && InicioGoogle.instancia.conBotonPropio) {
       _googleWeb = InicioGoogle.instancia.entradas.listen(_entrarGoogle);
     }
+    if (_hayFacebook) InicioFacebook.instancia.preparar().ignore();
   }
 
   @override
@@ -274,6 +277,38 @@ class _FormularioState extends State<_Formulario> {
       }
     }
     if (mounted) setState(() => _ocupado = false);
+  }
+
+  Future<void> _facebook() async {
+    setState(() {
+      _error = null;
+      _ocupado = true;
+    });
+    String? error;
+    try {
+      final p = await InicioFacebook.instancia.entrar();
+      if (p != null && p.correo == null) {
+        await InicioFacebook.instancia.salir();
+        error = 'Tu cuenta de Facebook no compartió un correo. Entra con '
+            'Google o con tu correo.';
+      } else if (p != null) {
+        error = await db.entrarConProveedor(
+          proveedor: 'facebook',
+          correo: p.correo!,
+          nombre: p.nombre,
+        );
+        if (error != null) await InicioFacebook.instancia.salir();
+      }
+    } catch (_) {
+      error = 'No se pudo entrar con Facebook. Revisa tu conexión a '
+          'internet e inténtalo otra vez.';
+    }
+    if (mounted) {
+      setState(() {
+        _ocupado = false;
+        _error = error;
+      });
+    }
   }
 
   Future<void> _entrarGoogle(PerfilGoogle p) async {
@@ -313,24 +348,6 @@ class _FormularioState extends State<_Formulario> {
       });
     }
   }
-
-  Future<void> _social(String nombre) => showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text('Entrar con $nombre'),
-      content: Text(
-        'Muy pronto podrás entrar con tu cuenta de $nombre. Mientras tanto, '
-        '${_crear ? 'crea tu cuenta' : 'inicia sesión'} con tu correo o usa '
-        'la cuenta de prueba.',
-      ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('Entendido'),
-        ),
-      ],
-    ),
-  );
 
   Future<void> _prueba() async {
     // La cuenta de prueba reemplaza los datos de este equipo: si ya hay una
@@ -420,13 +437,13 @@ class _FormularioState extends State<_Formulario> {
                       texto: 'Continuar con Google',
                       onTap: _ocupado ? () {} : _google,
                     ),
-            if (_hayGoogle && inicioFacebookActivo) const SizedBox(height: 8),
-            if (inicioFacebookActivo)
+            if (_hayGoogle && _hayFacebook) const SizedBox(height: 8),
+            if (_hayFacebook)
               _BotonSocial(
                 letra: 'f',
                 color: const Color(0xFF1877F2),
                 texto: 'Continuar con Facebook',
-                onTap: () => _social('Facebook'),
+                onTap: _ocupado ? () {} : _facebook,
               ),
             const _Separador('o con tu correo'),
           ],
@@ -540,8 +557,11 @@ class _FormularioState extends State<_Formulario> {
                                   'equipo.',
                       ),
                       if (_haySocial) ...[
-                        const TextSpan(
-                          text: ' Al continuar con Google aceptas los ',
+                        TextSpan(
+                          text: ' Al continuar con ${[
+                            if (_hayGoogle) 'Google',
+                            if (_hayFacebook) 'Facebook',
+                          ].join(' o ')} aceptas los ',
                         ),
                         ...legal,
                         const TextSpan(text: '.'),

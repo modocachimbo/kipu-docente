@@ -22,10 +22,6 @@ const versionLegal = '2026-12-18';
 /// planes ni hay prueba de 7 días, y se esconden las pantallas de compra.
 const cobrosActivos = false;
 
-/// Inicio con Facebook. Mientras sea false no se muestra su botón. (El de
-/// Google aparece solo cuando Drive tiene sus credenciales: ver drive.dart.)
-const inicioFacebookActivo = false;
-
 /// Precios en soles.
 const precioMensual = 15;
 const precioAnual = 120;

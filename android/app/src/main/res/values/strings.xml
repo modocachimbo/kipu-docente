@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Inicio con Facebook (developers.facebook.com › Kipu Docente). -->
+    <string name="facebook_app_id">1151171807896935</string>
+    <string name="fb_login_protocol_scheme">fb1151171807896935</string>
+    <string name="facebook_client_token">bfb75dd9aa98658bdd0a2a58a099994d</string>
+</resources>

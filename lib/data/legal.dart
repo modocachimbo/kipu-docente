@@ -42,6 +42,8 @@ const politicaPrivacidad = DocumentoLegal(
     SeccionLegal('1. Qué datos usamos', [
       'Datos de tu cuenta: tu nombre y tu correo. De tu contraseña solo '
           'guardamos una versión cifrada, en tu dispositivo.',
+      'Si entras con Google o Facebook, solo recibimos tu nombre y tu correo '
+          'de esa cuenta. Kipu no publica nada ni ve tus contactos.',
       'Datos que tú registras: colegios, cursos, estudiantes, asistencia, '
           'notas, comentarios, horario, planificación y tu diario.',
       'Kipu es gratis por ahora. Si más adelante hay planes de pago, los '

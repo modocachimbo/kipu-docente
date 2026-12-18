@@ -17,6 +17,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `copias.dart`: copias automáticas (frecuencia, cuántas guardar, estado).
 - `local/copias_local*.dart`: guardar copias en el equipo (io/web).
 - `inicio_google.dart`: inicio de sesión con Google (Android: authenticate; web: botón oficial en `widgets/boton_google*.dart`).
+- `inicio_facebook.dart`: inicio con Facebook (App ID; web carga el SDK, Android espera `facebookAndroidListo` con el hash de la llave). Token en `android/.../values/strings.xml`.
 - `drive.dart`: `iniciarGoogle()` compartido; Google Drive (`driveClientIdWeb`, `driveAndroidListo`; subir, listar, bajar).
 - `academico.dart`: año escolar, periodos (bimestre, trimestre…).
 - `paises.dart`: país, escalas de calificación.
