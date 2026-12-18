@@ -582,7 +582,7 @@ class _MisDatos extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(
           children: [
-            dato('genero', 'Sexo', (g) => g == 'profesora' ? 'Mujer' : 'Hombre'),
+            dato('genero', 'Te saludamos como', (g) => g == 'profesora' ? 'Profesora' : 'Profesor'),
             const Divider(height: 1),
             dato('cumple', 'Cumpleaños', (c) {
               final d = DateTime.tryParse(c);

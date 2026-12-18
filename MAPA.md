@@ -36,7 +36,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 
 ## Pantallas (lib/screens)
 - `entrada.dart`: crear cuenta, iniciar sesión, cuenta de prueba, ElegirPlan.
-- `bienvenida.dart`: completar y editar el perfil del docente.
+- `bienvenida.dart`: completar perfil (paso 2 de 2; PC en tarjeta con vista previa a la izquierda) y editar perfil. Capturas: `tool/capturas/perfil_test.dart`.
 - `inicio.dart`: dashboard (encabezado, buscador, estadísticas).
 - `cuenta.dart`: menú de cuenta, Mi perfil, borrar cuenta, planes, PantallaLegal.
 - `configuracion.dart`: Configuración › General.
