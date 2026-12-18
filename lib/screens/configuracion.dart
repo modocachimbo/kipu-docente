@@ -216,7 +216,9 @@ class _AvisoPlan extends StatelessWidget {
       stream: db.verPlan(),
       builder: (context, snap) {
         final p = snap.data;
-        if (p == null || !p.esPrueba) return const SizedBox.shrink();
+        if (!cobrosActivos || p == null || !p.esPrueba) {
+          return const SizedBox.shrink();
+        }
         final dias = p.diasRestantes();
         return Container(
           margin: const EdgeInsets.only(top: 6),

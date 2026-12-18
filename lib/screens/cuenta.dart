@@ -130,12 +130,13 @@ class _MenuCuenta extends StatelessWidget {
           texto: 'Mi perfil',
           onTap: () => abrir(const MiCuenta()),
         ),
-        _ItemMenu(
-          icono: KipuIcono.estrella,
-          texto: 'Mi plan',
-          extra: const _PildoraPlan(),
-          onTap: () => abrir(const PantallaPlanes()),
-        ),
+        if (cobrosActivos)
+          _ItemMenu(
+            icono: KipuIcono.estrella,
+            texto: 'Mi plan',
+            extra: const _PildoraPlan(),
+            onTap: () => abrir(const PantallaPlanes()),
+          ),
         _ItemMenu(
           icono: KipuIcono.engranaje,
           texto: 'Configuración',
@@ -382,8 +383,10 @@ class MiCuenta extends StatelessWidget {
             onPressed: () => ir(const EditarPerfil()),
             child: const Text('Editar mis datos'),
           ),
-          const _Titulo('MI PLAN'),
-          const _TarjetaMiPlan(),
+          if (cobrosActivos) ...[
+            const _Titulo('MI PLAN'),
+            const _TarjetaMiPlan(),
+          ],
           const SizedBox(height: 14),
           Card(
             child: Column(
@@ -498,19 +501,21 @@ class _DialogoBorrarState extends State<_DialogoBorrar> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF6E8),
-                borderRadius: BorderRadius.circular(12),
+            if (cobrosActivos) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF6E8),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'Borrar la cuenta no cancela tu suscripción. Cancélala en '
+                  'Google Play › Pagos y suscripciones para que no te cobren.',
+                  style: TextStyle(fontSize: 13, color: Color(0xFF8A4B12)),
+                ),
               ),
-              child: const Text(
-                'Borrar la cuenta no cancela tu suscripción. Cancélala en '
-                'Google Play › Pagos y suscripciones para que no te cobren.',
-                style: TextStyle(fontSize: 13, color: Color(0xFF8A4B12)),
-              ),
-            ),
+            ],
             const SizedBox(height: 14),
             const Text.rich(
               TextSpan(
@@ -577,7 +582,7 @@ class _MisDatos extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(
           children: [
-            dato('genero', 'Sexo', (g) => g == 'profesora' ? 'Mujer' : 'Hombre'),
+            dato('genero', 'Te saludamos como', (g) => g == 'profesora' ? 'Profesora' : 'Profesor'),
             const Divider(height: 1),
             dato('cumple', 'Cumpleaños', (c) {
               final d = DateTime.tryParse(c);

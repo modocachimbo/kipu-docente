@@ -9,7 +9,8 @@ import 'respaldo.dart';
 
 /// ID de cliente OAuth «Aplicación web» de Google Cloud (no es secreto).
 /// Mientras esté vacío, Google Drive aparece como «disponible pronto».
-const driveClientIdWeb = '';
+const driveClientIdWeb =
+    '536154005008-1dqn6o6fkfa15vm1lb35hgef794dnfrr.apps.googleusercontent.com';
 
 /// Se pone en true cuando en Google Cloud ya existe el cliente Android
 /// (paquete pe.kipu.kipu + huella SHA-1 de la llave del APK).
@@ -60,6 +61,16 @@ class DriveError implements Exception {
   String toString() => mensaje;
 }
 
+Future<void>? _inicioGoogle;
+
+/// Prepara Google una sola vez (lo usan Drive y el inicio con Google).
+/// En Android el ID web va como serverClientId; en la web, como clientId.
+Future<void> iniciarGoogle() => _inicioGoogle ??= GoogleSignIn.instance
+    .initialize(
+      clientId: kIsWeb ? driveClientIdWeb : null,
+      serverClientId: kIsWeb || driveClientIdWeb.isEmpty ? null : driveClientIdWeb,
+    );
+
 class DriveKipu {
   DriveKipu._();
   static final instancia = DriveKipu._();
@@ -68,14 +79,11 @@ class DriveKipu {
       ? driveClientIdWeb.isNotEmpty
       : defaultTargetPlatform == TargetPlatform.android && driveAndroidListo;
 
-  Future<void>? _inicio;
   String? _token;
   DateTime? _vence;
   String? _carpeta;
 
-  Future<void> _iniciar() => _inicio ??= GoogleSignIn.instance.initialize(
-    clientId: kIsWeb ? driveClientIdWeb : null,
-  );
+  Future<void> _iniciar() => iniciarGoogle();
 
   /// Pide permiso (abre la ventana de Google). Debe llamarse desde un toque.
   /// Devuelve el correo de la cuenta conectada.

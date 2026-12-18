@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../data/cuenta.dart';
 import '../data/demo.dart';
+import '../data/inicio_facebook.dart';
+import '../data/inicio_google.dart';
 import '../data/legal.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/boton_google.dart';
 import '../widgets/kipu_icono.dart';
 import 'cuenta.dart';
 import 'cursos.dart' show confirmar;
@@ -30,8 +36,23 @@ class Entrada extends StatelessWidget {
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(40),
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 440),
-                        child: const _Formulario(),
+                        constraints: const BoxConstraints(maxWidth: 460),
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(32, 30, 32, 28),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: KipuColores.moradoClaro),
+                            boxShadow: [
+                              BoxShadow(
+                                color: KipuColores.morado.withValues(alpha: .08),
+                                blurRadius: 30,
+                                offset: const Offset(0, 12),
+                              ),
+                            ],
+                          ),
+                          child: const _Formulario(conTitulo: true),
+                        ),
                       ),
                     ),
                   ),
@@ -48,19 +69,19 @@ class Entrada extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const _Logo(centrado: true),
-                      const SizedBox(height: 8),
-                      const SizedBox(height: 150, child: _Personajes()),
-                      const SizedBox(height: 8),
+                      const _Logo(centrado: true, alto: 46),
+                      const SizedBox(height: 12),
+                      const SizedBox(height: 96, child: _Personajes()),
+                      const SizedBox(height: 10),
                       const Text(
                         'Tu enseñanza, bien organizada',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: 19,
+                          fontSize: 17,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 16),
                       const _Formulario(),
                     ],
                   ),
@@ -72,6 +93,41 @@ class Entrada extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Beneficio extends StatelessWidget {
+  final KipuIcono icono;
+  final String texto;
+  const _Beneficio(this.icono, this.texto);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .16),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Center(child: KipuIcon(icono, size: 20, color: Colors.white)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            texto,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _PanelMorado extends StatelessWidget {
@@ -110,8 +166,12 @@ class _PanelMorado extends StatelessWidget {
             'Cursos, asistencia, notas, horario y planificación.',
             style: TextStyle(color: Colors.white70, fontSize: 15),
           ),
+          SizedBox(height: 28),
+          _Beneficio(KipuIcono.asistencia, 'Pasa lista en segundos'),
+          _Beneficio(KipuIcono.notas, 'Registro de notas con promedios automáticos'),
+          _Beneficio(KipuIcono.planificacion, 'Planifica tu año, unidades y sesiones'),
           Spacer(),
-          SizedBox(height: 330, child: _Personajes()),
+          Flexible(flex: 0, child: SizedBox(height: 280, child: _Personajes())),
         ],
       ),
     );
@@ -140,49 +200,30 @@ class _Personajes extends StatelessWidget {
   }
 }
 
+/// Logo de Kipu Docente (assets/logo). En fondos de color va en blanco.
 class _Logo extends StatelessWidget {
   final bool claro;
   final bool centrado;
-  const _Logo({this.claro = false, this.centrado = false});
+  final double alto;
+  const _Logo({this.claro = false, this.centrado = false, this.alto = 52});
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: centrado
-          ? MainAxisAlignment.center
-          : MainAxisAlignment.start,
-      children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: claro ? Colors.white : KipuColores.morado,
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: Center(
-            child: KipuIcon(
-              KipuIcono.cursos,
-              size: 24,
-              color: claro ? KipuColores.morado : Colors.white,
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Text(
-          'Kipu',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: claro ? Colors.white : KipuColores.tinta,
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Align(
+    alignment: centrado ? Alignment.center : Alignment.centerLeft,
+    child: SvgPicture.asset(
+      claro
+          ? 'assets/logo/kipu-logo-horizontal-blanco.svg'
+          : 'assets/logo/kipu-logo-horizontal.svg',
+      height: alto,
+      semanticsLabel: 'Kipu Docente',
+    ),
+  );
 }
 
 class _Formulario extends StatefulWidget {
-  const _Formulario();
+  /// En la computadora el formulario lleva su propio título.
+  final bool conTitulo;
+  const _Formulario({this.conTitulo = false});
 
   @override
   State<_Formulario> createState() => _FormularioState();
@@ -197,6 +238,93 @@ class _FormularioState extends State<_Formulario> {
   final _form = GlobalKey<FormState>();
   final _correo = TextEditingController();
   final _clave = TextEditingController();
+  StreamSubscription<PerfilGoogle>? _googleWeb;
+
+  bool get _hayGoogle => InicioGoogle.instancia.disponible;
+  bool get _hayFacebook => InicioFacebook.instancia.disponible;
+  bool get _haySocial => _hayGoogle || _hayFacebook;
+
+  @override
+  void initState() {
+    super.initState();
+    // En la web Google avisa cuando alguien usa su botón.
+    if (_hayGoogle && InicioGoogle.instancia.conBotonPropio) {
+      _googleWeb = InicioGoogle.instancia.entradas.listen(_entrarGoogle);
+    }
+    if (_hayFacebook) InicioFacebook.instancia.preparar().ignore();
+  }
+
+  @override
+  void dispose() {
+    _googleWeb?.cancel();
+    _correo.dispose();
+    _clave.dispose();
+    super.dispose();
+  }
+
+  Future<void> _google() async {
+    setState(() {
+      _error = null;
+      _ocupado = true;
+    });
+    try {
+      final p = await InicioGoogle.instancia.entrar();
+      if (p != null) return await _entrarGoogle(p);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = 'No se pudo entrar con Google. Revisa tu '
+            'conexión a internet e inténtalo otra vez.');
+      }
+    }
+    if (mounted) setState(() => _ocupado = false);
+  }
+
+  Future<void> _facebook() async {
+    setState(() {
+      _error = null;
+      _ocupado = true;
+    });
+    String? error;
+    try {
+      final p = await InicioFacebook.instancia.entrar();
+      if (p != null && p.correo == null) {
+        await InicioFacebook.instancia.salir();
+        error = 'Tu cuenta de Facebook no compartió un correo. Entra con '
+            'Google o con tu correo.';
+      } else if (p != null) {
+        error = await db.entrarConProveedor(
+          proveedor: 'facebook',
+          correo: p.correo!,
+          nombre: p.nombre,
+        );
+        if (error != null) await InicioFacebook.instancia.salir();
+      }
+    } catch (_) {
+      error = 'No se pudo entrar con Facebook. Revisa tu conexión a '
+          'internet e inténtalo otra vez.';
+    }
+    if (mounted) {
+      setState(() {
+        _ocupado = false;
+        _error = error;
+      });
+    }
+  }
+
+  Future<void> _entrarGoogle(PerfilGoogle p) async {
+    final error = await db.entrarConProveedor(
+      proveedor: 'google',
+      correo: p.correo,
+      nombre: p.nombre,
+    );
+    if (error != null) await InicioGoogle.instancia.salir();
+    if (mounted) {
+      setState(() {
+        _ocupado = false;
+        _error = error;
+      });
+    }
+  }
 
   Future<void> _enviar() async {
     setState(() => _error = null);
@@ -220,24 +348,6 @@ class _FormularioState extends State<_Formulario> {
       });
     }
   }
-
-  Future<void> _social(String nombre) => showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text('Entrar con $nombre'),
-      content: Text(
-        'Muy pronto podrás entrar con tu cuenta de $nombre. Mientras tanto, '
-        '${_crear ? 'crea tu cuenta' : 'inicia sesión'} con tu correo o usa '
-        'la cuenta de prueba.',
-      ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('Entendido'),
-        ),
-      ],
-    ),
-  );
 
   Future<void> _prueba() async {
     // La cuenta de prueba reemplaza los datos de este equipo: si ya hay una
@@ -290,6 +400,20 @@ class _FormularioState extends State<_Formulario> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (widget.conTitulo) ...[
+            Text(
+              _crear ? 'Crea tu cuenta' : 'Ingresa a tu cuenta',
+              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _crear
+                  ? 'Empieza a organizar tus clases en minutos.'
+                  : 'Qué bueno verte de nuevo.',
+              style: const TextStyle(fontSize: 14.5, color: KipuColores.gris),
+            ),
+            const SizedBox(height: 20),
+          ],
           SegmentedButton<bool>(
             showSelectedIcon: false,
             segments: const [
@@ -303,20 +427,26 @@ class _FormularioState extends State<_Formulario> {
             }),
           ),
           const SizedBox(height: 16),
-          _BotonSocial(
-            letra: 'G',
-            color: const Color(0xFF4285F4),
-            texto: 'Continuar con Google',
-            onTap: () => _social('Google'),
-          ),
-          const SizedBox(height: 8),
-          _BotonSocial(
-            letra: 'f',
-            color: const Color(0xFF1877F2),
-            texto: 'Continuar con Facebook',
-            onTap: () => _social('Facebook'),
-          ),
-          const _Separador('o con tu correo'),
+          if (_haySocial) ...[
+            if (_hayGoogle)
+              InicioGoogle.instancia.conBotonPropio
+                  ? Center(child: botonGoogleWeb())
+                  : _BotonSocial(
+                      letra: 'G',
+                      color: const Color(0xFF4285F4),
+                      texto: 'Continuar con Google',
+                      onTap: _ocupado ? () {} : _google,
+                    ),
+            if (_hayGoogle && _hayFacebook) const SizedBox(height: 8),
+            if (_hayFacebook)
+              _BotonSocial(
+                letra: 'f',
+                color: const Color(0xFF1877F2),
+                texto: 'Continuar con Facebook',
+                onTap: _ocupado ? () {} : _facebook,
+              ),
+            const _Separador('o con tu correo'),
+          ],
           TextFormField(
             controller: _correo,
             keyboardType: TextInputType.emailAddress,
@@ -353,7 +483,6 @@ class _FormularioState extends State<_Formulario> {
             InkWell(
               onTap: () => setState(() => _acepto = !_acepto),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Checkbox(
                     value: _acepto,
@@ -361,7 +490,7 @@ class _FormularioState extends State<_Formulario> {
                   ),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 12),
+                      padding: EdgeInsets.zero,
                       child: Text.rich(
                         TextSpan(
                           style: const TextStyle(fontSize: 13.5, height: 1.4),
@@ -386,10 +515,9 @@ class _FormularioState extends State<_Formulario> {
                   builder: (ctx) => AlertDialog(
                     title: const Text('¿Olvidaste tu contraseña?'),
                     content: const Text(
-                      'Por ahora tu cuenta se guarda solo en este equipo, así '
-                      'que la contraseña no se puede recuperar por correo. '
-                      'Cuando se active el inicio con Google podrás entrar sin '
-                      'contraseña.',
+                      'Tu cuenta se guarda solo en este equipo. Para poner una '
+                      'contraseña nueva, toca «Crear cuenta» y escribe el '
+                      'mismo correo: tus datos se mantienen.',
                     ),
                     actions: [
                       FilledButton(
@@ -420,17 +548,27 @@ class _FormularioState extends State<_Formulario> {
             TextSpan(
               style: const TextStyle(fontSize: 12.5, color: KipuColores.gris),
               children: _crear
-                  ? const [
+                  ? [
                       TextSpan(
-                        text:
-                            'Después eliges: probar 7 días gratis o comprar '
-                            'tu plan.',
+                        text: cobrosActivos
+                            ? 'Después eliges: probar $diasPrueba días gratis '
+                                  'o comprar tu plan.'
+                            : 'Kipu es gratis. Tus datos se guardan en este '
+                                  'equipo.',
                       ),
+                      if (_haySocial) ...[
+                        TextSpan(
+                          text: ' Al continuar con ${[
+                            if (_hayGoogle) 'Google',
+                            if (_hayFacebook) 'Facebook',
+                          ].join(' o ')} aceptas los ',
+                        ),
+                        ...legal,
+                        const TextSpan(text: '.'),
+                      ],
                     ]
                   : [
-                      const TextSpan(
-                        text: 'Al continuar con Google o Facebook aceptas los ',
-                      ),
+                      const TextSpan(text: 'Al iniciar sesión aceptas los '),
                       ...legal,
                       const TextSpan(text: '.'),
                     ],

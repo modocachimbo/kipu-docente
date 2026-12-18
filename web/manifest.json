@@ -1,12 +1,12 @@
 {
-    "name": "kipu",
-    "short_name": "kipu",
+    "name": "Kipu Docente",
+    "short_name": "Kipu",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#FFFFFF",
+    "theme_color": "#4F5BD5",
+    "description": "Registro, asistencia y planificación para docentes.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
@@ -31,5 +31,6 @@
             "type": "image/png",
             "purpose": "maskable"
         }
-    ]
+    ],
+    "lang": "es"
 }

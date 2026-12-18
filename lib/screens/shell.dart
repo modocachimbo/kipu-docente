@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../data/database.dart';
 import '../main.dart' show db;
@@ -40,7 +41,7 @@ class _Seccion {
 const _grupoConfig = 'Configuración';
 
 final _secciones = <_Seccion>[
-  _Seccion('Dashboard', KipuIcono.inicio, () => const Inicio(), enBarra: true),
+  _Seccion('Inicio', KipuIcono.inicio, () => const Inicio(), enBarra: true),
   _Seccion(
     'Mis cursos',
     KipuIcono.cursos,
@@ -54,16 +55,8 @@ final _secciones = <_Seccion>[
     enBarra: true,
   ),
   _Seccion('Horario', KipuIcono.horario, () => const PantallaHorario()),
-  _Seccion(
-    'Reportes',
-    KipuIcono.reportes,
-    () => const PantallaReportes(),
-  ),
-  _Seccion(
-    'Mi diario',
-    KipuIcono.diario,
-    () => const PantallaDiario(),
-  ),
+  _Seccion('Reportes', KipuIcono.reportes, () => const PantallaReportes()),
+  _Seccion('Mi diario', KipuIcono.diario, () => const PantallaDiario()),
   _Seccion(
     'Planificación',
     KipuIcono.planificacion,
@@ -87,11 +80,7 @@ final _secciones = <_Seccion>[
     () => const Configuracion(),
     grupo: _grupoConfig,
   ),
-  _Seccion(
-    'Sincronizar',
-    KipuIcono.copia,
-    () => const PantallaCopias(),
-  ),
+  _Seccion('Sincronizar', KipuIcono.copia, () => const PantallaCopias()),
 ];
 
 /// Sección abierta del menú; las pantallas a pantalla completa (como el
@@ -118,6 +107,7 @@ class MenuCajon extends StatelessWidget {
       ),
       child: SafeArea(
         child: _MenuLateral(
+          plegable: false,
           actual: seccionShell.value,
           onTap: (i) {
             Navigator.of(context).popUntil((r) => r.isFirst);
@@ -225,33 +215,73 @@ class _ShellState extends State<Shell> {
     ];
     final idxBarra = enBarra.indexOf(_actual);
     final elegido = idxBarra == -1 ? enBarra.length : idxBarra;
+    // Barra flotante en forma de píldora, como la de Telegram.
     return Scaffold(
       body: pantalla,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: elegido,
-        onDestinationSelected: (i) {
-          if (i < enBarra.length) {
-            _ir(enBarra[i]);
-          } else {
-            _mostrarMas(context);
-          }
-        },
-        destinations: [
-          for (final i in enBarra)
-            NavigationDestination(
-              icon: KipuIcon(_secciones[i].icono, color: KipuColores.tinta),
-              selectedIcon: KipuIcon(
-                _secciones[i].icono,
-                color: KipuColores.morado,
+      extendBody: false,
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(34),
+            border: Border.all(color: const Color(0xFFE6E5EF)),
+            boxShadow: [
+              BoxShadow(
+                color: KipuColores.tinta.withValues(alpha: .10),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
               ),
-              label: i == 0 ? 'Inicio' : _secciones[i].titulo,
-            ),
-          NavigationDestination(
-            icon: KipuIcon(KipuIcono.mas, color: KipuColores.tinta),
-            selectedIcon: KipuIcon(KipuIcono.mas, color: KipuColores.morado),
-            label: 'Más',
+            ],
           ),
-        ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(34),
+            child: NavigationBar(
+              height: 66,
+              backgroundColor: Colors.white.withValues(alpha: .96),
+              labelTextStyle: WidgetStateProperty.resolveWith(
+                (e) => TextStyle(
+                  fontSize: 12,
+                  fontWeight: e.contains(WidgetState.selected)
+                      ? FontWeight.w700
+                      : FontWeight.w500,
+                  color: e.contains(WidgetState.selected)
+                      ? KipuColores.morado
+                      : KipuColores.tinta,
+                ),
+              ),
+              selectedIndex: elegido,
+              onDestinationSelected: (i) {
+                if (i < enBarra.length) {
+                  _ir(enBarra[i]);
+                } else {
+                  _mostrarMas(context);
+                }
+              },
+              destinations: [
+                for (final i in enBarra)
+                  NavigationDestination(
+                    icon: KipuIcon(
+                      _secciones[i].icono,
+                      color: KipuColores.tinta,
+                    ),
+                    selectedIcon: KipuIcon(
+                      _secciones[i].icono,
+                      color: KipuColores.morado,
+                    ),
+                    label: _secciones[i].titulo,
+                  ),
+                NavigationDestination(
+                  icon: KipuIcon(KipuIcono.mas, color: KipuColores.tinta),
+                  selectedIcon: KipuIcon(
+                    KipuIcono.mas,
+                    color: KipuColores.morado,
+                  ),
+                  label: 'Más',
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -311,11 +341,36 @@ class _ShellState extends State<Shell> {
   }
 }
 
+/// Color del cuadrito de cada ícono del menú, como en los ajustes de
+/// Telegram.
+Color _colorSeccion(String titulo) => switch (titulo) {
+  'Inicio' => KipuColores.morado,
+  'Mis cursos' => const Color(0xFF4F7CF5),
+  'Asistencia' => const Color(0xFF22B989),
+  'Horario' => const Color(0xFFE8930C),
+  'Reportes' => const Color(0xFF2BA8D8),
+  'Mi diario' => const Color(0xFFE5598F),
+  'Planificación' => const Color(0xFF7C6CF2),
+  'Evaluación' => const Color(0xFFEB6B3D),
+  'Académica' => const Color(0xFFD4A20A),
+  'Sincronizar' => const Color(0xFF16A5B8),
+  _ => const Color(0xFF7A8099),
+};
+
+/// Menú de la PC. Se pliega a una barrita de íconos y recuerda cómo lo
+/// dejó el docente.
 class _MenuLateral extends StatefulWidget {
   final int actual;
   final ValueChanged<int> onTap;
 
-  const _MenuLateral({required this.actual, required this.onTap});
+  /// En el cajón del registro siempre va abierto.
+  final bool plegable;
+
+  const _MenuLateral({
+    required this.actual,
+    required this.onTap,
+    this.plegable = true,
+  });
 
   @override
   State<_MenuLateral> createState() => _MenuLateralState();
@@ -323,6 +378,24 @@ class _MenuLateral extends StatefulWidget {
 
 class _MenuLateralState extends State<_MenuLateral> {
   late bool _abierto = _secciones[widget.actual].grupo == _grupoConfig;
+  bool _plegado = false;
+
+  static const _clavePlegado = 'menu_plegado';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.plegable) {
+      db.leerAjuste(_clavePlegado).then((v) {
+        if (mounted && v == '1') setState(() => _plegado = true);
+      });
+    }
+  }
+
+  void _plegar() {
+    setState(() => _plegado = !_plegado);
+    db.guardarAjuste(_clavePlegado, _plegado ? '1' : '0');
+  }
 
   Widget _item(
     String titulo,
@@ -332,84 +405,97 @@ class _MenuLateralState extends State<_MenuLateral> {
     bool hijo = false,
     Widget? cola,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Material(
-        color: activo ? KipuColores.morado : Colors.transparent,
-        borderRadius: BorderRadius.circular(30),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(30),
-          onTap: tap,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(hijo ? 30 : 16, 13, 16, 13),
-            child: Row(
-              children: [
-                KipuIcon(
-                  icono,
-                  size: hijo ? 20 : 24,
-                  color: activo ? Colors.white : KipuColores.tinta,
-                ),
-                const SizedBox(width: 14),
-                Text(
-                  titulo,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: activo ? Colors.white : KipuColores.tinta,
-                  ),
-                ),
-                if (cola != null) ...[const Spacer(), cola],
-              ],
-            ),
-          ),
-        ),
-      ),
+    return _ItemMenu(
+      titulo: titulo,
+      icono: icono,
+      color: _colorSeccion(titulo),
+      activo: activo,
+      plegado: _plegado,
+      hijo: hijo,
+      cola: cola,
+      onTap: tap,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 250,
+    final plegado = _plegado;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      width: plegado ? 84 : 250,
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.horizontal(right: Radius.circular(28)),
       ),
-      padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
+      padding: EdgeInsets.fromLTRB(
+        plegado ? 14 : 18,
+        22,
+        plegado ? 14 : 18,
+        18,
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: KipuColores.morado,
-                  shape: BoxShape.circle,
-                ),
-                child: const Center(
-                  child: KipuIcon(
-                    KipuIcono.cursos,
-                    size: 26,
-                    color: Colors.white,
+          SizedBox(
+            height: 52,
+            child: Row(
+              children: [
+                if (widget.plegable)
+                  Tooltip(
+                    message: plegado ? 'Abrir menú' : 'Plegar menú',
+                    child: IconButton(
+                      onPressed: _plegar,
+                      style: IconButton.styleFrom(
+                        fixedSize: const Size(48, 48),
+                        backgroundColor: KipuColores.fondo,
+                      ),
+                      icon: AnimatedRotation(
+                        turns: plegado ? .5 : 0,
+                        duration: const Duration(milliseconds: 260),
+                        child: KipuIcon(
+                          KipuIcono.menu,
+                          size: 22,
+                          color: KipuColores.tinta,
+                        ),
+                      ),
+                    ),
+                  ),
+                // El logo entra y sale con un fundido al plegar.
+                Expanded(
+                  child: ClipRect(
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 180),
+                      opacity: plegado ? 0 : 1,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 12),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: OverflowBox(
+                            alignment: Alignment.centerLeft,
+                            maxWidth: 160,
+                            child: SvgPicture.asset(
+                              'assets/logo/kipu-logo-horizontal.svg',
+                              height: 40,
+                              semanticsLabel: 'Kipu Docente',
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              const Text(
-                'Kipu',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w500),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 30),
+          const SizedBox(height: 22),
           Expanded(
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
                 for (var i = 0; i < _secciones.length; i++) ...[
-                  if (_secciones[i].grupo != null &&
+                  if (!plegado &&
+                      _secciones[i].grupo != null &&
                       (i == 0 || _secciones[i - 1].grupo == null))
                     _item(
                       _grupoConfig,
@@ -426,13 +512,13 @@ class _MenuLateralState extends State<_MenuLateral> {
                         ),
                       ),
                     ),
-                  if (_secciones[i].grupo == null || _abierto)
+                  if (_secciones[i].grupo == null || _abierto || plegado)
                     _item(
                       _secciones[i].titulo,
                       _secciones[i].icono,
                       i == widget.actual,
                       () => widget.onTap(i),
-                      hijo: _secciones[i].grupo != null,
+                      hijo: !plegado && _secciones[i].grupo != null,
                     ),
                 ],
               ],
@@ -440,6 +526,150 @@ class _MenuLateralState extends State<_MenuLateral> {
           ),
           _item('Ayuda', KipuIcono.ayuda, false, () => mostrarAyuda(context)),
         ],
+      ),
+    );
+  }
+}
+
+/// Una fila del menú: cuadrito de color con el ícono y el nombre. Plegado
+/// solo queda el cuadrito, con el nombre al pasar el mouse.
+class _ItemMenu extends StatefulWidget {
+  final String titulo;
+  final KipuIcono icono;
+  final Color color;
+  final bool activo;
+  final bool plegado;
+  final bool hijo;
+  final Widget? cola;
+  final VoidCallback onTap;
+
+  const _ItemMenu({
+    required this.titulo,
+    required this.icono,
+    required this.color,
+    required this.activo,
+    required this.plegado,
+    required this.hijo,
+    required this.cola,
+    required this.onTap,
+  });
+
+  @override
+  State<_ItemMenu> createState() => _ItemMenuState();
+}
+
+class _ItemMenuState extends State<_ItemMenu> {
+  bool _encima = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final activo = widget.activo;
+    final tam = widget.hijo ? 32.0 : 36.0;
+    final cuadrito = AnimatedScale(
+      scale: _encima || activo ? 1.08 : 1,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutBack,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: tam,
+        height: tam,
+        decoration: BoxDecoration(
+          // Degradado suave, más claro arriba, como los íconos de Telegram.
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.lerp(widget.color, Colors.white, .22)!,
+              widget.color,
+            ],
+          ),
+          borderRadius: BorderRadius.circular(11),
+          boxShadow: activo || _encima
+              ? [
+                  BoxShadow(
+                    color: widget.color.withValues(alpha: .35),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : null,
+        ),
+        child: Center(
+          child: KipuIcon(
+            widget.icono,
+            size: widget.hijo ? 18 : 20,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    );
+    final fila = AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.plegado ? 0 : 8,
+        vertical: 6,
+      ),
+      decoration: BoxDecoration(
+        color: activo
+            ? KipuColores.moradoClaro
+            : _encima
+            ? KipuColores.fondo
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          // Mientras se pliega, el texto desaparece antes de que falte sitio.
+          final conTexto = !widget.plegado && c.maxWidth > 150;
+          return Row(
+            mainAxisAlignment: conTexto
+                ? MainAxisAlignment.start
+                : MainAxisAlignment.center,
+            children: [
+              if (widget.hijo && conTexto) const SizedBox(width: 14),
+              cuadrito,
+              if (conTexto) ...[
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    widget.titulo,
+                    maxLines: 1,
+                    overflow: TextOverflow.fade,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: activo ? FontWeight.w700 : FontWeight.w500,
+                      color: activo
+                          ? KipuColores.moradoOscuro
+                          : KipuColores.tinta,
+                    ),
+                  ),
+                ),
+                ?widget.cola,
+              ],
+            ],
+          );
+        },
+      ),
+    );
+    return Tooltip(
+      message: widget.plegado ? widget.titulo : '',
+      waitDuration: const Duration(milliseconds: 300),
+      preferBelow: false,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _encima = true),
+        onExit: (_) => setState(() => _encima = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: Semantics(
+            button: true,
+            selected: activo,
+            label: widget.titulo,
+            child: fila,
+          ),
+        ),
       ),
     );
   }
@@ -476,7 +706,7 @@ Future<void> mostrarAyuda(BuildContext context) {
       KipuIcono.horario,
       'Horario y planificación',
       'Arma tu horario por colegio y planifica unidades y sesiones; el '
-          'Dashboard te muestra tu próxima clase.',
+          'Inicio te muestra tu próxima clase.',
     ),
     (
       KipuIcono.reportes,

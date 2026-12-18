@@ -1,4 +1,5 @@
-// Genera web/privacidad.html y web/terminos.html desde lib/data/legal.dart.
+// Genera web/privacidad.html, web/terminos.html y web/borrar-cuenta.html
+// desde lib/data/legal.dart.
 // Uso: dart run tool/legal_html.dart
 import 'dart:io';
 
@@ -52,5 +53,8 @@ void main() {
   File('web/terminos.html').writeAsStringSync(
     _pagina(terminosUso, 'privacidad.html', 'Política de privacidad'),
   );
-  stdout.writeln('Listo: web/privacidad.html y web/terminos.html');
+  File('web/borrar-cuenta.html').writeAsStringSync(
+    _pagina(borrarCuenta, 'privacidad.html', 'Política de privacidad'),
+  );
+  stdout.writeln('Listo: privacidad, términos y borrar cuenta');
 }

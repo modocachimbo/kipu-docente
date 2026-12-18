@@ -7,13 +7,17 @@ library;
 
 /// Correo al que los docentes escriben por privacidad o soporte.
 /// TODO(javier): poner el correo definitivo antes de publicar en Play Store.
-const correoContacto = '[correo de contacto]';
+const correoContacto = 'kipudocente.app@gmail.com';
 
 const urlPrivacidad =
     'https://modocachimbo.github.io/kipu-docente/privacidad.html';
 const urlTerminos = 'https://modocachimbo.github.io/kipu-docente/terminos.html';
 
-const actualizacionLegal = '11 de noviembre de 2026';
+/// Página para pedir que se borre la cuenta (la pide Google Play).
+const urlBorrarCuenta =
+    'https://modocachimbo.github.io/kipu-docente/borrar-cuenta.html';
+
+const actualizacionLegal = '18 de diciembre de 2026';
 
 class SeccionLegal {
   final String titulo;
@@ -36,14 +40,15 @@ const politicaPrivacidad = DocumentoLegal(
       'Personales del Perú.',
   [
     SeccionLegal('1. Qué datos usamos', [
-      'Datos de tu cuenta: tu nombre, tu correo y, si entras con Google o '
-          'Facebook, el identificador que esa cuenta nos comparte. Si usas '
-          'contraseña, solo guardamos una versión cifrada de ella.',
+      'Datos de tu cuenta: tu nombre y tu correo. De tu contraseña solo '
+          'guardamos una versión cifrada, en tu dispositivo.',
+      'Si entras con Google o Facebook, solo recibimos tu nombre y tu correo '
+          'de esa cuenta. Kipu no publica nada ni ve tus contactos.',
       'Datos que tú registras: colegios, cursos, estudiantes, asistencia, '
           'notas, comentarios, horario, planificación y tu diario.',
-      'Datos de tu plan: si estás en la prueba gratis o en un plan de pago y '
-          'sus fechas. Los pagos los procesa Google Play; Kipu no ve ni guarda '
-          'los datos de tu tarjeta.',
+      'Kipu es gratis por ahora. Si más adelante hay planes de pago, los '
+          'cobrará Google Play; Kipu no verá ni guardará los datos de tu '
+          'tarjeta.',
     ]),
     SeccionLegal('2. Dónde se guardan', [
       'Todo lo que registras se guarda en tu dispositivo. Kipu funciona sin '
@@ -59,7 +64,8 @@ const politicaPrivacidad = DocumentoLegal(
           'publicidad y no los envía a ningún servidor de Kipu.',
     ]),
     SeccionLegal('4. Asistente de inteligencia artificial', [
-      'El asistente es opcional. Si lo activas con tu propia clave de un '
+      'El asistente todavía no está disponible. Cuando lo esté será '
+          'opcional: si lo activas con tu propia clave de un '
           'proveedor (Google Gemini, OpenAI, Groq o DeepSeek), el texto que '
           'le pidas se envía a ese proveedor con su propia política de '
           'privacidad.',
@@ -69,7 +75,6 @@ const politicaPrivacidad = DocumentoLegal(
     SeccionLegal('5. Para qué los usamos', [
       'Para que la app funcione: mostrar tus cursos, calcular promedios, '
           'hacer reportes, recordarte tus clases y guardar tus copias.',
-      'Para saber qué plan tienes y cuántos días te quedan de prueba.',
       'No usamos tus datos para publicidad ni los vendemos a nadie.',
     ]),
     SeccionLegal('6. Tus derechos', [
@@ -104,14 +109,11 @@ const terminosUso = DocumentoLegal(
           'acceso a tu cuenta y a tu dispositivo.',
       'Puedes cerrar sesión o borrar tu cuenta cuando quieras desde Mi cuenta.',
     ]),
-    SeccionLegal('3. Prueba gratis y planes', [
-      'Al crear tu cuenta puedes probar Kipu completo gratis durante '
-          '$_diasPrueba días, sin tarjeta.',
-      'Después necesitas un plan de pago: mensual (S/ 15) o anual (S/ 120). '
-          'Los pagos se hacen con Google Play y se renuevan solos hasta que '
-          'los canceles desde Google Play.',
-      'Las devoluciones siguen las reglas de Google Play.',
-      'Si tu prueba o tu plan termina, tus datos no se borran.',
+    SeccionLegal('3. Precio', [
+      'Kipu es gratis por ahora, con todas sus funciones.',
+      'Si más adelante ofrecemos planes de pago, te avisaremos dentro de la '
+          'app antes de cobrarte. Los pagos se harían con Google Play y nunca '
+          'se borrarían tus datos por no pagar.',
     ]),
     SeccionLegal('4. Tus datos', [
       'Los datos que registras son tuyos. Eres responsable de tener permiso '
@@ -142,4 +144,27 @@ const terminosUso = DocumentoLegal(
   ],
 );
 
-const _diasPrueba = 7;
+
+const borrarCuenta = DocumentoLegal(
+  'Borrar tu cuenta de Kipu',
+  'Tu cuenta de Kipu y todos tus datos se guardan solo en tu dispositivo. '
+      'Kipu no tiene una copia en sus servidores, así que el borrado lo haces '
+      'tú, al momento y sin esperar.',
+  [
+    SeccionLegal('Desde la app', [
+      'Abre Kipu y toca tu foto arriba a la derecha › Mi perfil › Borrar mi '
+          'cuenta. Escribe BORRAR para confirmar.',
+      'Se borran tu cuenta, tus colegios, cursos, estudiantes, asistencia, '
+          'notas, planificación, tu diario y las copias de seguridad guardadas '
+          'en el dispositivo.',
+    ]),
+    SeccionLegal('Si ya no tienes la app', [
+      'Desinstalar Kipu borra todos sus datos del dispositivo.',
+      'Si guardaste copias en tu Google Drive, bórralas desde tu Drive: están '
+          'en la carpeta de Kipu.',
+    ]),
+    SeccionLegal('¿Necesitas ayuda?', [
+      'Escríbenos a $correoContacto y te ayudamos.',
+    ]),
+  ],
+);
