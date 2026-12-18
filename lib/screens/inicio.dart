@@ -11,6 +11,7 @@ import '../main.dart';
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
+import '../widgets/para_hoy.dart';
 import '../widgets/ventana.dart';
 import 'asistencia.dart' show estadosAsistencia, fechaClave;
 import 'cuenta.dart' show abrirMenuCuenta;
@@ -232,29 +233,16 @@ class _Campana extends StatelessWidget {
             customBorder: const CircleBorder(),
             onTap: () => ventanaCentrada(
               context: context,
-              builder: (_) => SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Para hoy',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      if (eventos.isEmpty)
-                        const Text(
-                          'No tienes pendientes hoy.',
-                          style: TextStyle(color: KipuColores.gris),
-                        ),
-                      for (final e in eventos) _FilaEvento(evento: e),
-                    ],
-                  ),
+              ancho: 460,
+              builder: (ctx) => SafeArea(
+                child: PanelParaHoy(
+                  eventos: eventos,
+                  ahora: DateTime.now(),
+                  onCerrar: () => Navigator.pop(ctx),
+                  onCalendario: () {
+                    Navigator.pop(ctx);
+                    irASeccion('Mi diario');
+                  },
                 ),
               ),
             ),
@@ -341,12 +329,12 @@ class _SaludoState extends State<_Saludo> {
   String get _frase => _esCumple
       ? '¡Feliz cumpleaños! Que tengas un día increíble.'
       : switch (_ahora.weekday) {
-    DateTime.monday => '¡Que tengas un gran inicio de semana!',
-    DateTime.friday => '¡Último empujón de la semana!',
-    DateTime.saturday ||
-    DateTime.sunday => '¡Disfruta tu descanso, te lo ganaste!',
-    _ => '¡Que tengas un gran día de clases!',
-  };
+          DateTime.monday => '¡Que tengas un gran inicio de semana!',
+          DateTime.friday => '¡Último empujón de la semana!',
+          DateTime.saturday ||
+          DateTime.sunday => '¡Disfruta tu descanso, te lo ganaste!',
+          _ => '¡Que tengas un gran día de clases!',
+        };
 
   @override
   Widget build(BuildContext context) {
@@ -706,7 +694,11 @@ class _Paso extends StatelessWidget {
             if (actual)
               FilledButton(onPressed: onTap, child: const Text('Empezar'))
             else if (!hecho)
-              const KipuIcon(KipuIcono.flecha, size: 18, color: KipuColores.gris),
+              const KipuIcon(
+                KipuIcono.flecha,
+                size: 18,
+                color: KipuColores.gris,
+              ),
           ],
         ),
       ),
@@ -1995,7 +1987,7 @@ class _FilaEvento extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFF3A3650), width: .8)),
+        border: Border(bottom: BorderSide(color: Color(0xFFE7E7EF))),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

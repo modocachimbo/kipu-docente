@@ -9,6 +9,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `lib/theme.dart`: paletas de color (KipuEstilo, KipuColores).
 - `lib/screens/shell.dart`: menú lateral (íconos en cuadritos de color, se pliega a solo íconos y lo recuerda en `menu_plegado`) y secciones (Shell, MenuCajon).
 - `lib/widgets/cuadrito.dart`: `colorSeccion`, `Cuadrito` (ícono en cuadrito de color) y `TituloSeccion` (título de pantalla con su cuadrito).
+- `lib/widgets/para_hoy.dart`: `PanelParaHoy`, ventana de la campanita de Inicio (cumpleaños y agenda de hoy en grupos, próximo evento resaltado, «Abrir Mi calendario»); `iconoTipoEvento`.
 
 ## Datos (lib/data)
 - `database.dart`: tablas Drift, migraciones (`schemaVersion`, `_tabla`/`_columna`) y consultas.
