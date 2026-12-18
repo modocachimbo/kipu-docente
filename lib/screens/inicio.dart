@@ -8,6 +8,7 @@ import '../data/database.dart';
 import '../data/demo.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/ventana.dart';
 import 'asistencia.dart' show estadosAsistencia, fechaClave;
@@ -101,25 +102,11 @@ class _Encabezado extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titulo = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Inicio',
-          style: TextStyle(
-            fontSize: compacto ? 24 : 28,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        Text(
-          'Tu enseñanza, bien organizada',
-          style: TextStyle(
-            color: KipuColores.morado,
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
+    final titulo = TituloSeccion(
+      'Inicio',
+      KipuIcono.inicio,
+      subtitulo: 'Tu enseñanza, bien organizada',
+      compacto: compacto,
     );
     final acciones = Row(
       children: [
@@ -131,9 +118,21 @@ class _Encabezado extends StatelessWidget {
       ],
     );
     if (compacto) {
+      // Celular: título, campana y foto en una fila; el buscador debajo.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [titulo, const SizedBox(height: 14), acciones],
+        children: [
+          Row(
+            children: [
+              Expanded(child: titulo),
+              const _Campana(),
+              const SizedBox(width: 10),
+              const _Avatar(),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const _Buscador(),
+        ],
       );
     }
     return Row(
@@ -734,58 +733,114 @@ class _Contadores extends StatelessWidget {
         final r = snap.data;
         final items = [
           (KipuIcono.colegio, r?.colegios ?? 0, 'Colegios'),
-          (KipuIcono.cursos, r?.cursos ?? 0, 'Cursos / asignaturas'),
+          (KipuIcono.cursos, r?.cursos ?? 0, 'Cursos'),
           (KipuIcono.reportes, r?.secciones ?? 0, 'Secciones'),
           (KipuIcono.estudiantes, r?.estudiantes ?? 0, 'Estudiantes'),
         ];
         return LayoutBuilder(
           builder: (context, c) {
             final columnas = c.maxWidth >= 600 ? 4 : 2;
-            final ancho = (c.maxWidth - 14 * (columnas - 1)) / columnas;
+            final ancho = (c.maxWidth - 12 * (columnas - 1)) / columnas;
             return Wrap(
-              spacing: 14,
-              runSpacing: 14,
+              spacing: 12,
+              runSpacing: 12,
               children: [
-                for (var i = 0; i < items.length; i++)
-                  Container(
+                for (final it in items)
+                  SizedBox(
                     width: ancho,
-                    height: 92,
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      gradient: LinearGradient(colors: KipuColores.tarjetas[i]),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        KipuIcon(items[i].$1, size: 28, color: Colors.white),
-                        const Spacer(),
-                        Text(
-                          '${items[i].$2}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            height: 1.1,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          items[i].$3,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ],
-                    ),
+                    child: _Contador(icono: it.$1, numero: it.$2, texto: it.$3),
                   ),
               ],
             );
           },
         );
       },
+    );
+  }
+}
+
+/// Tarjeta blanca con el cuadrito de color, como en Telegram. Lleva a
+/// Mis cursos.
+class _Contador extends StatefulWidget {
+  final KipuIcono icono;
+  final int numero;
+  final String texto;
+  const _Contador({
+    required this.icono,
+    required this.numero,
+    required this.texto,
+  });
+
+  @override
+  State<_Contador> createState() => _ContadorState();
+}
+
+class _ContadorState extends State<_Contador> {
+  bool _encima = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = colorSeccion(widget.texto.split(' ').first);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _encima = true),
+      onExit: (_) => setState(() => _encima = false),
+      child: GestureDetector(
+        onTap: () => irASeccion('Mis cursos'),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: _encima ? color.withValues(alpha: .5) : Colors.transparent,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: KipuColores.tinta.withValues(alpha: _encima ? .08 : .04),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Cuadrito(widget.icono, color, tam: 42),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: widget.numero.toDouble()),
+                      duration: const Duration(milliseconds: 700),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, v, _) => Text(
+                        '${v.round()}',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          height: 1.1,
+                          fontWeight: FontWeight.w700,
+                          color: KipuColores.tinta,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      widget.texto,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: KipuColores.gris,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1382,28 +1437,33 @@ class _Etiqueta extends StatelessWidget {
 
 // ---------------------------------------------------------------- Columna derecha
 
+/// Cabecera blanca de las tarjetas de la derecha, con su cuadrito de color.
 class _Cabecera extends StatelessWidget {
   final String titulo;
+  final KipuIcono icono;
+  final Color color;
   final Widget? accion;
-  const _Cabecera({required this.titulo, this.accion});
+  const _Cabecera({
+    required this.titulo,
+    required this.icono,
+    required this.color,
+    this.accion,
+  });
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 58,
-    padding: const EdgeInsets.fromLTRB(18, 0, 12, 0),
-    decoration: BoxDecoration(
-      color: KipuColores.morado,
-      borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-    ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
     child: Row(
       children: [
+        Cuadrito(icono, color, tam: 34),
+        const SizedBox(width: 12),
         Expanded(
           child: Text(
             titulo,
             style: const TextStyle(
-              color: Colors.white,
+              color: KipuColores.tinta,
               fontSize: 16,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
@@ -1469,9 +1529,11 @@ class _ClasesDeHoy extends StatelessWidget {
         children: [
           _Cabecera(
             titulo: 'Mis clases de hoy',
+            icono: KipuIcono.horario,
+            color: colorSeccion('Horario'),
             accion: Text(
               _mayuscula(DateFormat('EEEE', 'es_PE').format(ahora)),
-              style: const TextStyle(color: Colors.white70, fontSize: 13),
+              style: const TextStyle(color: KipuColores.gris, fontSize: 13),
             ),
           ),
           StreamBuilder<List<(Horario, CursoConColegio)>>(
@@ -1636,6 +1698,8 @@ class _MiCalendarioState extends State<_MiCalendario> {
         children: [
           _Cabecera(
             titulo: 'Mi calendario',
+            icono: KipuIcono.calendario,
+            color: colorSeccion('Mi diario'),
             accion: _Filtro<int>(
               valor: _dia.month,
               opciones: {
@@ -1648,8 +1712,12 @@ class _MiCalendarioState extends State<_MiCalendario> {
             ),
           ),
           Container(
-            color: const Color(0xFFE9E8F2),
-            padding: const EdgeInsets.fromLTRB(8, 10, 8, 12),
+            margin: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: KipuColores.fondo,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            padding: const EdgeInsets.fromLTRB(4, 10, 4, 12),
             child: StreamBuilder<Set<String>>(
               stream: db.verFechasConEventos(
                 fechaClave(semana.first),
