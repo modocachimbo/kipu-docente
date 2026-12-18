@@ -446,7 +446,7 @@ class _FormularioState extends State<_Formulario> {
                                   onTap: _ocupado ? () {} : _google,
                                 ),
                         if (_hayGoogle && _hayFacebook)
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                         if (_hayFacebook)
                           _BotonSocial(
                             logo: const _LogoFacebook(),
