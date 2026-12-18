@@ -55,16 +55,8 @@ final _secciones = <_Seccion>[
     enBarra: true,
   ),
   _Seccion('Horario', KipuIcono.horario, () => const PantallaHorario()),
-  _Seccion(
-    'Reportes',
-    KipuIcono.reportes,
-    () => const PantallaReportes(),
-  ),
-  _Seccion(
-    'Mi diario',
-    KipuIcono.diario,
-    () => const PantallaDiario(),
-  ),
+  _Seccion('Reportes', KipuIcono.reportes, () => const PantallaReportes()),
+  _Seccion('Mi diario', KipuIcono.diario, () => const PantallaDiario()),
   _Seccion(
     'Planificación',
     KipuIcono.planificacion,
@@ -88,11 +80,7 @@ final _secciones = <_Seccion>[
     () => const Configuracion(),
     grupo: _grupoConfig,
   ),
-  _Seccion(
-    'Sincronizar',
-    KipuIcono.copia,
-    () => const PantallaCopias(),
-  ),
+  _Seccion('Sincronizar', KipuIcono.copia, () => const PantallaCopias()),
 ];
 
 /// Sección abierta del menú; las pantallas a pantalla completa (como el
@@ -227,33 +215,73 @@ class _ShellState extends State<Shell> {
     ];
     final idxBarra = enBarra.indexOf(_actual);
     final elegido = idxBarra == -1 ? enBarra.length : idxBarra;
+    // Barra flotante en forma de píldora, como la de Telegram.
     return Scaffold(
       body: pantalla,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: elegido,
-        onDestinationSelected: (i) {
-          if (i < enBarra.length) {
-            _ir(enBarra[i]);
-          } else {
-            _mostrarMas(context);
-          }
-        },
-        destinations: [
-          for (final i in enBarra)
-            NavigationDestination(
-              icon: KipuIcon(_secciones[i].icono, color: KipuColores.tinta),
-              selectedIcon: KipuIcon(
-                _secciones[i].icono,
-                color: KipuColores.morado,
+      extendBody: false,
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(34),
+            border: Border.all(color: const Color(0xFFE6E5EF)),
+            boxShadow: [
+              BoxShadow(
+                color: KipuColores.tinta.withValues(alpha: .10),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
               ),
-              label: _secciones[i].titulo,
-            ),
-          NavigationDestination(
-            icon: KipuIcon(KipuIcono.mas, color: KipuColores.tinta),
-            selectedIcon: KipuIcon(KipuIcono.mas, color: KipuColores.morado),
-            label: 'Más',
+            ],
           ),
-        ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(34),
+            child: NavigationBar(
+              height: 66,
+              backgroundColor: Colors.white.withValues(alpha: .96),
+              labelTextStyle: WidgetStateProperty.resolveWith(
+                (e) => TextStyle(
+                  fontSize: 12,
+                  fontWeight: e.contains(WidgetState.selected)
+                      ? FontWeight.w700
+                      : FontWeight.w500,
+                  color: e.contains(WidgetState.selected)
+                      ? KipuColores.morado
+                      : KipuColores.tinta,
+                ),
+              ),
+              selectedIndex: elegido,
+              onDestinationSelected: (i) {
+                if (i < enBarra.length) {
+                  _ir(enBarra[i]);
+                } else {
+                  _mostrarMas(context);
+                }
+              },
+              destinations: [
+                for (final i in enBarra)
+                  NavigationDestination(
+                    icon: KipuIcon(
+                      _secciones[i].icono,
+                      color: KipuColores.tinta,
+                    ),
+                    selectedIcon: KipuIcon(
+                      _secciones[i].icono,
+                      color: KipuColores.morado,
+                    ),
+                    label: _secciones[i].titulo,
+                  ),
+                NavigationDestination(
+                  icon: KipuIcon(KipuIcono.mas, color: KipuColores.tinta),
+                  selectedIcon: KipuIcon(
+                    KipuIcono.mas,
+                    color: KipuColores.morado,
+                  ),
+                  label: 'Más',
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -400,7 +428,12 @@ class _MenuLateralState extends State<_MenuLateral> {
         color: Colors.white,
         borderRadius: BorderRadius.horizontal(right: Radius.circular(28)),
       ),
-      padding: EdgeInsets.fromLTRB(plegado ? 14 : 18, 22, plegado ? 14 : 18, 18),
+      padding: EdgeInsets.fromLTRB(
+        plegado ? 14 : 18,
+        22,
+        plegado ? 14 : 18,
+        18,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -541,7 +574,15 @@ class _ItemMenuState extends State<_ItemMenu> {
         width: tam,
         height: tam,
         decoration: BoxDecoration(
-          color: widget.color,
+          // Degradado suave, más claro arriba, como los íconos de Telegram.
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.lerp(widget.color, Colors.white, .22)!,
+              widget.color,
+            ],
+          ),
           borderRadius: BorderRadius.circular(11),
           boxShadow: activo || _encima
               ? [
