@@ -234,6 +234,7 @@ class _Campana extends StatelessWidget {
             onTap: () => ventanaCentrada(
               context: context,
               ancho: 460,
+              fondo: fondoParaHoy,
               builder: (ctx) => SafeArea(
                 child: PanelParaHoy(
                   eventos: eventos,

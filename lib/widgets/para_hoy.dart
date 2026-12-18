@@ -7,6 +7,9 @@ import '../theme.dart';
 import 'cuadrito.dart';
 import 'kipu_icono.dart';
 
+/// Fondo gris de la ventana; los grupos van en blanco encima (Telegram).
+const fondoParaHoy = Color(0xFFF1F2F7);
+
 /// Ícono de cada tipo de evento de la agenda.
 KipuIcono iconoTipoEvento(String tipo) => switch (tipo) {
   'cumple' => KipuIcono.cumple,
@@ -222,7 +225,7 @@ class _Grupo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
-      color: const Color(0xFFF6F6FA),
+      color: Colors.white,
       borderRadius: BorderRadius.circular(18),
     ),
     clipBehavior: Clip.antiAlias,
@@ -343,7 +346,7 @@ class _Vacio extends StatelessWidget {
     width: double.infinity,
     padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
     decoration: BoxDecoration(
-      color: const Color(0xFFF6F6FA),
+      color: Colors.white,
       borderRadius: BorderRadius.circular(18),
     ),
     child: Column(
