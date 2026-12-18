@@ -68,7 +68,7 @@ Future<void> _foto(
             margin: const EdgeInsets.all(14),
             padding: const EdgeInsets.only(top: 18, bottom: 8),
             decoration: BoxDecoration(
-              color: fondoParaHoy,
+              color: Colors.white,
               borderRadius: BorderRadius.circular(28),
             ),
             child: PanelParaHoy(

@@ -106,18 +106,17 @@ class Ventana extends StatelessWidget {
   }
 }
 
-/// Muestra [builder] en una ventana centrada ([fondo] blanco por defecto), en vez de una hoja que
+/// Muestra [builder] en una ventana blanca centrada, en vez de una hoja que
 /// sube desde abajo.
 Future<T?> ventanaCentrada<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   double ancho = 480,
-  Color fondo = Colors.white,
 }) => showDialog<T>(
   context: context,
   barrierColor: const Color(0x661F1B2E),
   builder: (ctx) => Dialog(
-    backgroundColor: fondo,
+    backgroundColor: Colors.white,
     surfaceTintColor: Colors.transparent,
     clipBehavior: Clip.antiAlias,
     insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
