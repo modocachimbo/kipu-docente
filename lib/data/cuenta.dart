@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
@@ -69,8 +70,8 @@ class Cuenta {
         proveedor: m['proveedor'] as String? ?? 'correo',
         nombre: m['nombre'] as String? ?? '',
         correo: m['correo'] as String? ?? '',
-        creada: DateTime.tryParse(m['creada'] as String? ?? '') ??
-            DateTime.now(),
+        creada:
+            DateTime.tryParse(m['creada'] as String? ?? '') ?? DateTime.now(),
         sal: m['sal'] as String?,
         claveHash: m['clave'] as String?,
       );
@@ -216,7 +217,9 @@ extension CuentaDb on KipuDb {
     }
     final cuenta = Cuenta(
       proveedor: proveedor,
-      nombre: nombre.trim().isNotEmpty ? nombre.trim() : existente?.nombre ?? '',
+      nombre: nombre.trim().isNotEmpty
+          ? nombre.trim()
+          : existente?.nombre ?? '',
       correo: c,
       creada: existente?.creada ?? DateTime.now(),
       // Si ya tenía contraseña, la conserva para poder entrar también así.
@@ -273,9 +276,50 @@ extension CuentaDb on KipuDb {
     await guardarAjuste('nombre', nombre.trim());
   }
 
+  /// Datos profesionales del docente (opcionales): salen en los PDF.
+  Future<void> guardarProfesional({
+    required String especialidad,
+    required String nivel,
+    required String dni,
+    required String experiencia,
+  }) async {
+    await guardarAjuste('especialidad', especialidad.trim());
+    await guardarAjuste('nivel', nivel.trim());
+    await guardarAjuste('dni', dni.trim());
+    await guardarAjuste('experiencia', experiencia.trim());
+  }
+
+  /// Firma del docente como PNG; null la quita.
+  Future<void> guardarFirma(Uint8List? png) =>
+      guardarAjuste('firma', png == null ? '' : base64Encode(png));
+
+  Stream<Uint8List?> verFirma() => verAjuste('firma').map(_firmaDe);
+
+  /// Firma, nombre y DNI para el pie de firmas de los PDF.
+  Future<FirmaDocente> leerFirmaDocente() async => FirmaDocente(
+    imagen: _firmaDe(await leerAjuste('firma')),
+    dni: await leerAjuste('dni') ?? '',
+  );
+
   /// Borra la cuenta y todos los datos de este dispositivo.
   Future<void> borrarCuenta() => transaction(() async {
     await borrarTodo();
     await delete(ajustes).go();
   });
+}
+
+Uint8List? _firmaDe(String? v) {
+  if (v == null || v.isEmpty) return null;
+  try {
+    return base64Decode(v);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Lo que va sobre la línea de firma del docente en los PDF.
+class FirmaDocente {
+  final Uint8List? imagen;
+  final String dni;
+  const FirmaDocente({this.imagen, this.dni = ''});
 }

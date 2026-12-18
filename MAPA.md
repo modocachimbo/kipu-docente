@@ -10,10 +10,12 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `lib/screens/shell.dart`: menú lateral (íconos en cuadritos de color, se pliega a solo íconos y lo recuerda en `menu_plegado`) y secciones (Shell, MenuCajon).
 - `lib/widgets/cuadrito.dart`: `colorSeccion`, `Cuadrito` (ícono en cuadrito de color) y `TituloSeccion` (título de pantalla con su cuadrito).
 - `lib/widgets/para_hoy.dart`: `PanelParaHoy`, ventana de la campanita de Inicio (cumpleaños y agenda de hoy en grupos, próximo evento resaltado, «Abrir Mi calendario»); `iconoTipoEvento`.
+- `lib/widgets/elegir_cumple.dart`: `elegirCumple` (día y mes, año opcional; `anioSinDar`), `textoCumple`.
+- `lib/widgets/firma.dart`: `editarFirma` (dibujar o subir foto; PNG en ajuste `firma`), `VistaFirma`.
 
 ## Datos (lib/data)
 - `database.dart`: tablas Drift, migraciones (`schemaVersion`, `_tabla`/`_columna`) y consultas.
-- `cuenta.dart`: cuenta local, sesión y plan, `entrarConProveedor`; flag `cobrosActivos`; `versionLegal`.
+- `cuenta.dart`: cuenta local, sesión y plan, `entrarConProveedor`; flag `cobrosActivos`; `versionLegal`. Datos profesionales (`guardarProfesional`: especialidad, nivel, dni, experiencia) y firma (`guardarFirma`, `leerFirmaDocente` para los PDF).
 - `legal.dart`: textos de privacidad, términos y borrar cuenta. Genera las páginas web con `tool/legal_html.dart`.
 - `respaldo.dart`: crear y restaurar copias (JSON gzip), copia anónima.
 - `copias.dart`: copias automáticas (frecuencia, cuántas guardar, estado).
@@ -40,7 +42,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `entrada.dart`: crear cuenta, iniciar sesión, cuenta de prueba, ElegirPlan.
 - `bienvenida.dart`: completar perfil (paso 2 de 2; PC en tarjeta con vista previa a la izquierda) y editar perfil. Capturas: `tool/capturas/perfil_test.dart`.
 - `inicio.dart`: Inicio (encabezado con buscador de estudiantes que abre su ficha, `BotonCampana` y `FotoPerfil` con insignia de verificado si hay plan pagado; «Empieza en 3 pasos», clases de hoy, contadores, estadísticas). Capturas: `tool/capturas/inicio_test.dart`.
-- `cuenta.dart`: menú de cuenta, Mi perfil, borrar cuenta, planes, PantallaLegal.
+- `cuenta.dart`: menú de cuenta (íconos de color), Mi perfil (cabecera, números, mis datos, datos profesionales, firma, cuenta), borrar cuenta, planes, PantallaLegal. Capturas: `tool/capturas/mi_perfil_test.dart`.
 - `configuracion.dart`: Configuración › General.
 - `mas_ajustes.dart`: tamaño de letra, PIN, «Muy pronto».
 - `config_academica.dart`: año, periodos y escalas.

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../data/academico.dart';
+import '../data/cuenta.dart' show CuentaDb, FirmaDocente;
 import '../data/database.dart';
 import '../data/registro.dart';
 import '../main.dart';
@@ -1639,6 +1640,7 @@ class _HistorialState extends State<_Historial> {
       desde: _p.inicio,
       hasta: _p.fin,
       docente: await db.leerAjuste('nombre') ?? '',
+      firma: await db.leerFirmaDocente(),
       color: ctx.base,
       estudiantes: lista,
       fechas: fechas,

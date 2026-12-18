@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../data/cuenta.dart' show FirmaDocente;
 import '../data/database.dart';
 
 /// Todo lo que va en el reporte de asistencia de un periodo.
@@ -19,6 +20,7 @@ class ReporteAsistencia {
   final List<Estudiante> estudiantes;
   final List<String> fechas;
   final Map<(int, String), Asistencia> marcas;
+  final FirmaDocente firma;
 
   const ReporteAsistencia({
     required this.colegio,
@@ -31,6 +33,7 @@ class ReporteAsistencia {
     required this.estudiantes,
     required this.fechas,
     required this.marcas,
+    this.firma = const FirmaDocente(),
   });
 
   String get titulo =>
@@ -821,18 +824,27 @@ Future<Uint8List> pdfAsistencia(ReporteAsistencia r) async {
         // Firmas
         pw.Row(
           children: [
-            for (final (rol, nombre) in [
+            for (final (rol, nombre, docente) in [
               (
                 'Docente de ${r.curso.nombre}',
                 r.docente.isEmpty ? 'Firma del docente' : r.docente,
+                true,
               ),
-              if (tutor.isNotEmpty) ('Tutor(a) del aula', tutor),
-              ('Dirección', 'Sello y firma'),
+              if (tutor.isNotEmpty) ('Tutor(a) del aula', tutor, false),
+              ('Dirección', 'Sello y firma', false),
             ])
               pw.Expanded(
                 child: pw.Column(
                   children: [
-                    pw.SizedBox(height: 40),
+                    pw.SizedBox(
+                      height: 40,
+                      child: docente && r.firma.imagen != null
+                          ? pw.Image(
+                              pw.MemoryImage(r.firma.imagen!),
+                              fit: pw.BoxFit.contain,
+                            )
+                          : null,
+                    ),
                     pw.Container(
                       height: .7,
                       color: _suave(_tinta, .4),
@@ -841,6 +853,8 @@ Future<Uint8List> pdfAsistencia(ReporteAsistencia r) async {
                     pw.SizedBox(height: 4),
                     texto(nombre, size: 8.3, font: media),
                     texto(rol, size: 7, color: _pdf(_gris)),
+                    if (docente && r.firma.dni.isNotEmpty)
+                      texto('DNI ${r.firma.dni}', size: 7, color: _pdf(_gris)),
                   ],
                 ),
               ),

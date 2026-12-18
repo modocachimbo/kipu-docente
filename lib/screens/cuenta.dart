@@ -7,7 +7,11 @@ import '../data/cuenta.dart';
 import '../data/legal.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
+import '../widgets/elegir_cumple.dart' show textoCumple;
+import '../widgets/firma.dart';
 import '../widgets/kipu_icono.dart';
+import '../widgets/ventana.dart';
 import 'bienvenida.dart' show EditarPerfil;
 import 'cursos.dart' show confirmar;
 import 'shell.dart' show irASeccion;
@@ -16,32 +20,55 @@ const _rojo = Color(0xFFD0384E);
 
 // ------------------------------------------------------------- Foto docente
 
-/// Cara del personaje del docente, recortada en un círculo.
+/// Cara del personaje del docente, recortada en un círculo con un aro de
+/// color (el mismo de la foto del encabezado de Inicio).
 class FotoDocente extends StatelessWidget {
   final double tamano;
   const FotoDocente({super.key, this.tamano = 52});
 
   @override
   Widget build(BuildContext context) {
+    final aro = tamano >= 70 ? 3.5 : 2.5;
     return StreamBuilder<String?>(
       stream: db.verAjuste('genero'),
       builder: (context, genero) => Container(
         width: tamano,
         height: tamano,
+        padding: EdgeInsets.all(aro),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: KipuColores.moradoClaro,
-          border: Border.all(color: KipuColores.morado, width: 1.5),
+          gradient: SweepGradient(
+            colors: [
+              KipuColores.morado,
+              const Color(0xFF8B5CF6),
+              const Color(0xFFFF3B7F),
+              const Color(0xFFFF9500),
+              KipuColores.morado,
+            ],
+          ),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Transform.scale(
-          scale: 2.6,
-          alignment: const Alignment(0, -0.82),
-          child: Image.asset(
-            genero.data == 'profesora'
-                ? 'assets/img/profesora.png'
-                : 'assets/img/profesor.png',
-            fit: BoxFit.contain,
+        child: Container(
+          padding: EdgeInsets.all(aro * .8),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+          ),
+          child: Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: KipuColores.moradoClaro,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Transform.scale(
+              scale: 2.6,
+              alignment: const Alignment(0, -0.82),
+              child: Image.asset(
+                genero.data == 'profesora'
+                    ? 'assets/img/profesora.png'
+                    : 'assets/img/profesor.png',
+                fit: BoxFit.contain,
+              ),
+            ),
           ),
         ),
       ),
@@ -127,18 +154,21 @@ class _MenuCuenta extends StatelessWidget {
         const SizedBox(height: 6),
         _ItemMenu(
           icono: KipuIcono.estudiantes,
+          tono: const Color(0xFF2F7BFF),
           texto: 'Mi perfil',
           onTap: () => abrir(const MiCuenta()),
         ),
         if (cobrosActivos)
           _ItemMenu(
             icono: KipuIcono.estrella,
+            tono: const Color(0xFFF5B400),
             texto: 'Mi plan',
             extra: const _PildoraPlan(),
             onTap: () => abrir(const PantallaPlanes()),
           ),
         _ItemMenu(
           icono: KipuIcono.engranaje,
+          tono: colorSeccion('General'),
           texto: 'Configuración',
           onTap: () {
             cerrar();
@@ -147,7 +177,8 @@ class _MenuCuenta extends StatelessWidget {
           },
         ),
         _ItemMenu(
-          icono: KipuIcono.ayuda,
+          icono: KipuIcono.candado,
+          tono: const Color(0xFF00BFA5),
           texto: 'Términos y privacidad',
           onTap: () => abrir(const PantallaLegal(politicaPrivacidad)),
         ),
@@ -157,6 +188,7 @@ class _MenuCuenta extends StatelessWidget {
         ),
         _ItemMenu(
           icono: KipuIcono.salir,
+          tono: const Color(0xFFFF3B4E),
           texto: 'Cerrar sesión',
           color: _rojo,
           onTap: () async {
@@ -183,6 +215,7 @@ Future<void> pedirCerrarSesion(BuildContext context) async {
 
 class _ItemMenu extends StatelessWidget {
   final KipuIcono icono;
+  final Color tono;
   final String texto;
   final Widget? extra;
   final Color? color;
@@ -190,6 +223,7 @@ class _ItemMenu extends StatelessWidget {
 
   const _ItemMenu({
     required this.icono,
+    required this.tono,
     required this.texto,
     required this.onTap,
     this.extra,
@@ -203,16 +237,13 @@ class _ItemMenu extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
         child: Row(
           children: [
-            KipuIcon(icono, size: 21, color: c),
+            Cuadrito(icono, tono, tam: 32),
             const SizedBox(width: 14),
             Expanded(
-              child: Text(
-                texto,
-                style: TextStyle(fontSize: 15.5, color: c),
-              ),
+              child: Text(texto, style: TextStyle(fontSize: 15, color: c)),
             ),
             ?extra,
           ],
@@ -318,11 +349,7 @@ class _Pildora extends StatelessWidget {
     ),
     child: Text(
       texto,
-      style: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        color: tinta,
-      ),
+      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: tinta),
     ),
   );
 }
@@ -340,86 +367,68 @@ class MiCuenta extends StatelessWidget {
       appBar: AppBar(title: const Text('Mi perfil')),
       body: _Centrado(
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                children: [
-                  const FotoDocente(tamano: 76),
-                  const SizedBox(height: 8),
-                  StreamBuilder<String?>(
-                    stream: db.verAjuste('nombre'),
-                    builder: (context, n) => Text(
-                      'Prof. ${n.data ?? ''}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  StreamBuilder<Cuenta?>(
-                    stream: db.verCuenta(),
-                    builder: (context, c) => Text(
-                      c.data == null
-                          ? ''
-                          : '${c.data!.correo} · entraste con '
-                                '${c.data!.nombreProveedor}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: KipuColores.gris,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+          const _Cabecera(),
+          const SizedBox(height: 12),
+          const _MisNumeros(),
+          _Titulo(
+            'MIS DATOS',
+            accion: TextButton(
+              onPressed: () => ir(const EditarPerfil()),
+              child: const Text('Editar'),
             ),
           ),
-          const _Titulo('MIS DATOS'),
-          const _MisDatos(),
-          const SizedBox(height: 10),
-          OutlinedButton(
-            onPressed: () => ir(const EditarPerfil()),
-            child: const Text('Editar mis datos'),
+          _MisDatos(onTap: () => ir(const EditarPerfil())),
+          const _Titulo('DATOS PROFESIONALES'),
+          const _Profesional(),
+          const _Titulo('MI FIRMA'),
+          const _MiFirma(),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: Text(
+              'Sale sobre la línea «Docente» en tus PDF de asistencia, '
+              'registro y planificación.',
+              style: TextStyle(fontSize: 12.5, color: KipuColores.gris),
+            ),
           ),
           if (cobrosActivos) ...[
             const _Titulo('MI PLAN'),
             const _TarjetaMiPlan(),
           ],
-          const SizedBox(height: 14),
-          Card(
-            child: Column(
-              children: [
-                _Fila(
-                  'Términos de uso',
-                  onTap: () => ir(const PantallaLegal(terminosUso)),
-                ),
-                const Divider(height: 1),
-                _Fila(
-                  'Política de privacidad',
-                  onTap: () => ir(const PantallaLegal(politicaPrivacidad)),
-                ),
-                const Divider(height: 1),
-                _Fila(
-                  'Cerrar sesión',
-                  onTap: () async {
-                    await pedirCerrarSesion(context);
-                    if (context.mounted) {
-                      Navigator.of(context).popUntil((r) => r.isFirst);
-                    }
-                  },
-                ),
-                const Divider(height: 1),
-                _Fila(
-                  'Borrar mi cuenta',
-                  color: _rojo,
-                  sub: 'Borra tu cuenta y todos tus datos',
-                  onTap: () => _borrarCuenta(context),
-                ),
-              ],
+          const _Titulo('CUENTA'),
+          _Grupo([
+            _Fila(
+              'Términos de uso',
+              icono: KipuIcono.libro,
+              tono: const Color(0xFF2F7BFF),
+              onTap: () => ir(const PantallaLegal(terminosUso)),
             ),
-          ),
+            _Fila(
+              'Política de privacidad',
+              icono: KipuIcono.candado,
+              tono: const Color(0xFF00BFA5),
+              onTap: () => ir(const PantallaLegal(politicaPrivacidad)),
+            ),
+            _Fila(
+              'Cerrar sesión',
+              icono: KipuIcono.salir,
+              tono: colorSeccion('General'),
+              onTap: () async {
+                await pedirCerrarSesion(context);
+                if (context.mounted) {
+                  Navigator.of(context).popUntil((r) => r.isFirst);
+                }
+              },
+            ),
+            _Fila(
+              'Borrar mi cuenta',
+              icono: KipuIcono.borrar,
+              tono: const Color(0xFFFF3B4E),
+              color: _rojo,
+              sub: 'Borra tu cuenta y todos tus datos',
+              onTap: () => _borrarCuenta(context),
+            ),
+          ]),
+          const SizedBox(height: 24),
         ],
       ),
     );
@@ -555,48 +564,474 @@ class _DialogoBorrarState extends State<_DialogoBorrar> {
   }
 }
 
+/// Foto grande, nombre, correo con la forma de entrar y desde cuándo usa
+/// Kipu; con cobros activos, también la pastilla del plan.
+class _Cabecera extends StatelessWidget {
+  const _Cabecera();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(22),
+    ),
+    child: StreamBuilder<Cuenta?>(
+      stream: db.verCuenta(),
+      builder: (context, c) => StreamBuilder<String?>(
+        stream: db.verAjuste('nombre'),
+        builder: (context, n) {
+          final cuenta = c.data;
+          final nombre = (n.data?.isNotEmpty ?? false)
+              ? n.data!
+              : (cuenta?.nombre ?? '');
+          final (proveedor, tono) = switch (cuenta?.proveedor) {
+            'google' => ('Google', const Color(0xFF2F7BFF)),
+            'facebook' => ('Facebook', const Color(0xFF1877F2)),
+            'demo' => ('Cuenta de prueba', const Color(0xFFFF9500)),
+            _ => ('Correo', const Color(0xFF12C27E)),
+          };
+          return Column(
+            children: [
+              const FotoDocente(tamano: 96),
+              const SizedBox(height: 12),
+              Text(
+                nombre.isEmpty ? 'Docente' : 'Prof. $nombre',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w700,
+                  color: KipuColores.tinta,
+                ),
+              ),
+              if (cuenta != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  cuenta.correo,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 14, color: KipuColores.gris),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _Pildora(
+                      'Entraste con $proveedor',
+                      tono.withValues(alpha: .12),
+                      tono,
+                    ),
+                    _Pildora(
+                      'En Kipu desde '
+                      '${DateFormat('MMMM y', 'es').format(cuenta.creada)}',
+                      const Color(0xFFF1F2F7),
+                      KipuColores.gris,
+                    ),
+                    if (cobrosActivos) const _PildoraPlan(),
+                  ],
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}
+
+/// Colegios, cursos y estudiantes del docente, como en Inicio.
+class _MisNumeros extends StatelessWidget {
+  const _MisNumeros();
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: db.verResumen(),
+    builder: (context, snap) {
+      final r = snap.data;
+      final items = [
+        (KipuIcono.colegio, r?.colegios ?? 0, 'Colegios'),
+        (KipuIcono.cursos, r?.cursos ?? 0, 'Cursos'),
+        (KipuIcono.estudiantes, r?.estudiantes ?? 0, 'Estudiantes'),
+      ];
+      return Row(
+        children: [
+          for (final (i, it) in items.indexed) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  children: [
+                    Cuadrito(it.$1, colorSeccion(it.$3), tam: 34),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${it.$2}',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: KipuColores.tinta,
+                      ),
+                    ),
+                    Text(
+                      it.$3,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: KipuColores.gris,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      );
+    },
+  );
+}
+
+class _FilaDato extends StatelessWidget {
+  final String clave;
+  final KipuIcono icono;
+  final Color tono;
+  final String titulo;
+  final String Function(String) mostrar;
+  final VoidCallback onTap;
+
+  const _FilaDato(
+    this.clave,
+    this.icono,
+    this.tono,
+    this.titulo,
+    this.mostrar, {
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<String?>(
+    stream: db.verAjuste(clave),
+    builder: (context, v) {
+      final vacio = (v.data ?? '').isEmpty;
+      return _FilaValor(
+        icono: icono,
+        tono: tono,
+        titulo: titulo,
+        onTap: onTap,
+        valor: Text(
+          vacio ? 'Agregar' : mostrar(v.data!),
+          textAlign: TextAlign.end,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 14.5,
+            fontWeight: vacio ? FontWeight.w500 : FontWeight.w600,
+            color: vacio ? KipuColores.morado : KipuColores.tinta,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _FilaValor extends StatelessWidget {
+  final KipuIcono icono;
+  final Color tono;
+  final String titulo;
+  final Widget valor;
+  final VoidCallback onTap;
+
+  const _FilaValor({
+    required this.icono,
+    required this.tono,
+    required this.titulo,
+    required this.valor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Row(
+        children: [
+          Cuadrito(icono, tono, tam: 32),
+          const SizedBox(width: 14),
+          Text(titulo, style: const TextStyle(fontSize: 15)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Align(alignment: Alignment.centerRight, child: valor),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _MisDatos extends StatelessWidget {
-  const _MisDatos();
+  final VoidCallback onTap;
+  const _MisDatos({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => _Grupo([
+    _FilaDato(
+      'genero',
+      KipuIcono.sonrisa,
+      const Color(0xFF8B5CF6),
+      'Te saludamos como',
+      (g) => g == 'profesora' ? 'Profesora' : 'Profesor',
+      onTap: onTap,
+    ),
+    _FilaDato(
+      'cumple',
+      KipuIcono.cumple,
+      const Color(0xFFFF3B7F),
+      'Cumpleaños',
+      (c) {
+        final d = DateTime.tryParse(c);
+        return d == null ? '—' : textoCumple(d);
+      },
+      onTap: onTap,
+    ),
+    _FilaDato(
+      'celular',
+      KipuIcono.celular,
+      const Color(0xFF12C27E),
+      'Celular',
+      (c) => c,
+      onTap: onTap,
+    ),
+    _FilaDato(
+      'lugar',
+      KipuIcono.ubicacion,
+      const Color(0xFFFF9500),
+      'Ciudad',
+      (c) => c,
+      onTap: onTap,
+    ),
+  ]);
+}
+
+/// Especialidad, nivel, DNI y años de experiencia (salen en los PDF).
+class _Profesional extends StatelessWidget {
+  const _Profesional();
 
   @override
   Widget build(BuildContext context) {
-    Widget dato(String clave, String titulo, String Function(String) mostrar) =>
-        StreamBuilder<String?>(
-          stream: db.verAjuste(clave),
-          builder: (context, v) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: 11),
-            child: Row(
+    void editar() => _editarProfesional(context);
+    return _Grupo([
+      _FilaDato(
+        'especialidad',
+        KipuIcono.libro,
+        const Color(0xFF2F7BFF),
+        'Especialidad',
+        (v) => v,
+        onTap: editar,
+      ),
+      _FilaDato(
+        'nivel',
+        KipuIcono.colegio,
+        const Color(0xFF7DBA2E),
+        'Nivel',
+        (v) => v,
+        onTap: editar,
+      ),
+      _FilaDato(
+        'dni',
+        KipuIcono.llave,
+        const Color(0xFF5B6B8C),
+        'DNI',
+        (v) => v,
+        onTap: editar,
+      ),
+      _FilaDato(
+        'experiencia',
+        KipuIcono.estrella,
+        const Color(0xFFF5B400),
+        'Experiencia',
+        (v) => v == '1' ? '1 año' : '$v años',
+        onTap: editar,
+      ),
+    ]);
+  }
+}
+
+const nivelesDocente = ['Inicial', 'Primaria', 'Secundaria', 'Superior'];
+
+Future<void> _editarProfesional(BuildContext context) async {
+  final esp = TextEditingController(text: await db.leerAjuste('especialidad'));
+  final dni = TextEditingController(text: await db.leerAjuste('dni'));
+  final exp = TextEditingController(text: await db.leerAjuste('experiencia'));
+  var nivel = await db.leerAjuste('nivel') ?? '';
+  if (!context.mounted) return;
+  await ventanaCentrada<void>(
+    context: context,
+    ancho: 460,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
-                Text(titulo, style: const TextStyle(color: KipuColores.gris)),
-                const Spacer(),
-                Text(
-                  (v.data ?? '').isEmpty ? '—' : mostrar(v.data!),
-                  style: const TextStyle(fontWeight: FontWeight.w500),
+                Cuadrito(KipuIcono.libro, const Color(0xFF2F7BFF), tam: 42),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Datos profesionales',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  ),
                 ),
               ],
             ),
-          ),
-        );
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        child: Column(
-          children: [
-            dato('genero', 'Te saludamos como', (g) => g == 'profesora' ? 'Profesora' : 'Profesor'),
-            const Divider(height: 1),
-            dato('cumple', 'Cumpleaños', (c) {
-              final d = DateTime.tryParse(c);
-              return d == null ? '—' : DateFormat("d 'de' MMMM", 'es').format(d);
-            }),
-            const Divider(height: 1),
-            dato('celular', 'Celular', (c) => c),
-            const Divider(height: 1),
-            dato('lugar', 'Ciudad', (c) => c),
+            const SizedBox(height: 6),
+            const Text(
+              'Todo es opcional. Tu DNI sale bajo tu firma en los PDF.',
+              style: TextStyle(color: KipuColores.gris, fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: esp,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Especialidad o área',
+                hintText: 'Ej.: Ciencia y Tecnología',
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'NIVEL',
+              style: TextStyle(
+                fontSize: 11.5,
+                letterSpacing: .6,
+                fontWeight: FontWeight.w600,
+                color: KipuColores.gris,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final n in nivelesDocente)
+                  ChoiceChip(
+                    label: Text(n),
+                    selected: nivel == n,
+                    onSelected: (s) => set(() => nivel = s ? n : ''),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: dni,
+                    keyboardType: TextInputType.number,
+                    maxLength: 8,
+                    decoration: const InputDecoration(
+                      labelText: 'DNI',
+                      counterText: '',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: exp,
+                    keyboardType: TextInputType.number,
+                    maxLength: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Años de experiencia',
+                      counterText: '',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancelar'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () async {
+                      await db.guardarProfesional(
+                        especialidad: esp.text,
+                        nivel: nivel,
+                        dni: dni.text.replaceAll(RegExp(r'\D'), ''),
+                        experiencia: exp.text.replaceAll(RegExp(r'\D'), ''),
+                      );
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    child: const Text('Guardar'),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
+}
+
+/// Fila de la firma: muestra la firma guardada y abre el editor.
+class _MiFirma extends StatelessWidget {
+  const _MiFirma();
+
+  @override
+  Widget build(BuildContext context) => _Grupo([
+    _FilaValor(
+      icono: KipuIcono.editar,
+      tono: const Color(0xFF14AEEF),
+      titulo: 'Firma para PDF',
+      valor: const VistaFirma(),
+      onTap: () => editarFirma(context),
+    ),
+  ]);
+}
+
+/// Grupo blanco de filas con separadores que empiezan después del ícono.
+class _Grupo extends StatelessWidget {
+  final List<Widget> filas;
+  const _Grupo(this.filas);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        for (var i = 0; i < filas.length; i++) ...[
+          if (i > 0)
+            const Divider(
+              height: 1,
+              thickness: 1,
+              indent: 60,
+              color: Color(0xFFEDEDF3),
+            ),
+          filas[i],
+        ],
+      ],
+    ),
+  );
 }
 
 /// Abre la página de suscripciones de Google Play.
@@ -774,7 +1209,9 @@ class _SelectorPlanesState extends State<SelectorPlanes> {
                   color: Color(0xFF16A37F),
                 ),
                 const SizedBox(width: 8),
-                Expanded(child: Text(t, style: const TextStyle(fontSize: 14.5))),
+                Expanded(
+                  child: Text(t, style: const TextStyle(fontSize: 14.5)),
+                ),
               ],
             ),
           ),
@@ -810,7 +1247,8 @@ class _SelectorPlanesState extends State<SelectorPlanes> {
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
                 TextSpan(
-                  text: '; sigues usando Kipu hasta el final del periodo pagado.',
+                  text:
+                      '; sigues usando Kipu hasta el final del periodo pagado.',
                 ),
               ],
             ),
@@ -998,35 +1436,81 @@ class _Centrado extends StatelessWidget {
 
 class _Titulo extends StatelessWidget {
   final String texto;
-  const _Titulo(this.texto);
+  final Widget? accion;
+  const _Titulo(this.texto, {this.accion});
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
-    child: Text(
-      texto,
-      style: const TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 1,
-        color: KipuColores.gris,
-      ),
+    padding: EdgeInsets.fromLTRB(8, 22, 4, accion == null ? 8 : 2),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            texto,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: .8,
+              color: KipuColores.gris,
+            ),
+          ),
+        ),
+        ?accion,
+      ],
     ),
   );
 }
 
 class _Fila extends StatelessWidget {
   final String texto;
+  final KipuIcono icono;
+  final Color tono;
   final String? sub;
   final Color? color;
   final VoidCallback onTap;
-  const _Fila(this.texto, {required this.onTap, this.sub, this.color});
+  const _Fila(
+    this.texto, {
+    required this.icono,
+    required this.tono,
+    required this.onTap,
+    this.sub,
+    this.color,
+  });
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    title: Text(texto, style: TextStyle(color: color)),
-    subtitle: sub == null ? null : Text(sub!),
-    trailing: const KipuIcon(KipuIcono.flecha, size: 18, color: KipuColores.gris),
+  Widget build(BuildContext context) => InkWell(
     onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Row(
+        children: [
+          Cuadrito(icono, tono, tam: 32),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  texto,
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: color ?? KipuColores.tinta,
+                  ),
+                ),
+                if (sub != null)
+                  Text(
+                    sub!,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: KipuColores.gris,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const KipuIcon(KipuIcono.derecha, size: 18, color: KipuColores.gris),
+        ],
+      ),
+    ),
   );
 }

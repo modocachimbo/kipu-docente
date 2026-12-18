@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:kipu/data/cuenta.dart' show FirmaDocente;
 import 'package:kipu/data/database.dart';
 import 'package:kipu/screens/asistencia_exportar.dart';
 
@@ -63,6 +65,13 @@ void main() {
       estudiantes: estudiantes,
       fechas: fechas,
       marcas: marcas,
+      // Firma de 1×1 px: basta para comprobar que entra en el PDF.
+      firma: FirmaDocente(
+        imagen: base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+        ),
+        dni: '12345678',
+      ),
     );
     final pdf = await pdfAsistencia(r);
     final xls = excelAsistencia(r);
