@@ -4,22 +4,45 @@ import '../theme.dart';
 import 'kipu_icono.dart';
 
 /// Color de cada sección (menú, títulos de pantalla), como en Telegram.
+/// Cada sección tiene un color distinto; «Cursos» comparte el de
+/// «Mis cursos» porque lleva a esa misma pantalla.
 Color colorSeccion(String titulo) => switch (titulo) {
   'Inicio' => KipuColores.morado,
-  'Mis cursos' || 'Cursos' => const Color(0xFF4F7CF5),
-  'Colegios' => const Color(0xFF7C6CF2),
-  'Asistencia' || 'Estudiantes' => const Color(0xFF22B989),
-  'Horario' => const Color(0xFFE8930C),
-  'Reportes' || 'Secciones' => const Color(0xFF2BA8D8),
-  'Mi diario' => const Color(0xFFE5598F),
-  'Planificación' => const Color(0xFF7C6CF2),
-  'Evaluación' => const Color(0xFFEB6B3D),
-  'Académica' => const Color(0xFFD4A20A),
-  'Sincronizar' => const Color(0xFF16A5B8),
-  _ => const Color(0xFF7A8099),
+  'Mis cursos' || 'Cursos' => const Color(0xFF2F7BFF),
+  'Asistencia' => const Color(0xFF12C27E),
+  'Horario' => const Color(0xFFFF9500),
+  'Reportes' => const Color(0xFF14AEEF),
+  'Mi diario' => const Color(0xFFFF3B7F),
+  'Planificación' => const Color(0xFF8B5CF6),
+  'Evaluación' => const Color(0xFFFF5E3A),
+  'Configuración' => const Color(0xFF5B6B8C),
+  'Académica' => const Color(0xFFF5B400),
+  'General' => const Color(0xFF8E8E93),
+  'Sincronizar' => const Color(0xFF00BFA5),
+  'Ayuda' => const Color(0xFFC13BD9),
+  'Colegios' => const Color(0xFF7DBA2E),
+  'Estudiantes' => const Color(0xFFE5484D),
+  'Secciones' => const Color(0xFFB07A4A),
+  _ => const Color(0xFF8E8E93),
 };
 
-/// Cuadrito de color con el ícono en blanco y un degradado suave.
+/// Degradado vivo de los íconos, como en Telegram: arriba un poco más claro
+/// y saturado, abajo el color algo más profundo (sin mezclar con blanco,
+/// que lo apagaba).
+LinearGradient degradadoSeccion(Color color) {
+  final hsl = HSLColor.fromColor(color);
+  final arriba = hsl
+      .withSaturation((hsl.saturation + .08).clamp(0.0, 1.0))
+      .withLightness((hsl.lightness + .08).clamp(0.0, .72));
+  final abajo = hsl.withLightness((hsl.lightness - .05).clamp(0.0, 1.0));
+  return LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [arriba.toColor(), abajo.toColor()],
+  );
+}
+
+/// Cuadrito de color con el ícono en blanco y un degradado vivo.
 class Cuadrito extends StatelessWidget {
   final KipuIcono icono;
   final Color color;
@@ -39,11 +62,7 @@ class Cuadrito extends StatelessWidget {
     width: tam,
     height: tam,
     decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color.lerp(color, Colors.white, .22)!, color],
-      ),
+      gradient: degradadoSeccion(color),
       borderRadius: BorderRadius.circular(tam * .3),
       boxShadow: sombra,
     ),
