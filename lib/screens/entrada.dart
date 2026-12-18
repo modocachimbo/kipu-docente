@@ -428,23 +428,37 @@ class _FormularioState extends State<_Formulario> {
           ),
           const SizedBox(height: 16),
           if (_haySocial) ...[
-            if (_hayGoogle)
-              InicioGoogle.instancia.conBotonPropio
-                  ? Center(child: botonGoogleWeb())
-                  : _BotonSocial(
-                      letra: 'G',
-                      color: const Color(0xFF4285F4),
-                      texto: 'Continuar con Google',
-                      onTap: _ocupado ? () {} : _google,
+            // Google y Facebook del mismo tamaño (el de Google llega a 400).
+            Center(
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final ancho = c.maxWidth.clamp(200.0, 400.0);
+                  return SizedBox(
+                    width: ancho,
+                    child: Column(
+                      children: [
+                        if (_hayGoogle)
+                          InicioGoogle.instancia.conBotonPropio
+                              ? botonGoogleWeb(ancho)
+                              : _BotonSocial(
+                                  logo: const _LogoGoogle(),
+                                  texto: 'Continuar con Google',
+                                  onTap: _ocupado ? () {} : _google,
+                                ),
+                        if (_hayGoogle && _hayFacebook)
+                          const SizedBox(height: 10),
+                        if (_hayFacebook)
+                          _BotonSocial(
+                            logo: const _LogoFacebook(),
+                            texto: 'Continuar con Facebook',
+                            onTap: _ocupado ? () {} : _facebook,
+                          ),
+                      ],
                     ),
-            if (_hayGoogle && _hayFacebook) const SizedBox(height: 8),
-            if (_hayFacebook)
-              _BotonSocial(
-                letra: 'f',
-                color: const Color(0xFF1877F2),
-                texto: 'Continuar con Facebook',
-                onTap: _ocupado ? () {} : _facebook,
+                  );
+                },
               ),
+            ),
             const _Separador('o con tu correo'),
           ],
           TextFormField(
@@ -592,45 +606,89 @@ class _FormularioState extends State<_Formulario> {
   }
 }
 
+/// Botón con la misma forma que el oficial de Google: píldora de 40 de
+/// alto, logo a la izquierda y texto centrado.
 class _BotonSocial extends StatelessWidget {
-  final String letra;
-  final Color color;
+  final Widget logo;
   final String texto;
   final VoidCallback onTap;
 
   const _BotonSocial({
-    required this.letra,
-    required this.color,
+    required this.logo,
     required this.texto,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: KipuColores.tinta,
-        side: const BorderSide(color: Color(0xFFDAD9E6), width: 1.4),
-        padding: const EdgeInsets.symmetric(vertical: 14),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            letra,
-            style: TextStyle(
-              color: color,
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
+    return SizedBox(
+      height: 40,
+      width: double.infinity,
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: const Color(0xFF1F1F1F),
+          backgroundColor: Colors.white,
+          side: const BorderSide(color: Color(0xFFDADCE0)),
+          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Align(alignment: Alignment.centerLeft, child: logo),
+            Text(
+              texto,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                letterSpacing: .25,
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Text(texto, style: const TextStyle(fontWeight: FontWeight.w600)),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
+
+class _LogoGoogle extends StatelessWidget {
+  const _LogoGoogle();
+
+  @override
+  Widget build(BuildContext context) => const Text(
+    'G',
+    style: TextStyle(
+      color: Color(0xFF4285F4),
+      fontSize: 18,
+      fontWeight: FontWeight.w800,
+    ),
+  );
+}
+
+/// La «f» blanca en el círculo azul de Facebook.
+class _LogoFacebook extends StatelessWidget {
+  const _LogoFacebook();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 20,
+    height: 20,
+    alignment: Alignment.bottomCenter,
+    decoration: const BoxDecoration(
+      color: Color(0xFF1877F2),
+      shape: BoxShape.circle,
+    ),
+    child: const Text(
+      'f',
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: 17,
+        height: 1.05,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
 }
 
 class _Separador extends StatelessWidget {
