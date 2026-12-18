@@ -559,15 +559,7 @@ class _ItemMenuState extends State<_ItemMenu> {
         width: tam,
         height: tam,
         decoration: BoxDecoration(
-          // Degradado suave, más claro arriba, como los íconos de Telegram.
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color.lerp(widget.color, Colors.white, .22)!,
-              widget.color,
-            ],
-          ),
+          gradient: degradadoSeccion(widget.color),
           borderRadius: BorderRadius.circular(11),
           boxShadow: activo || _encima
               ? [
