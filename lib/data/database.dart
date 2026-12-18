@@ -370,50 +370,69 @@ class KipuDb extends _$KipuDb {
   @override
   int get schemaVersion => 14;
 
+  // Las versiones se suben en orden, pero una tabla creada en un paso ya trae
+  // las columnas de pasos siguientes (desde APK muy antiguos). Por eso solo se
+  // crea o agrega lo que aún no existe.
+  Future<void> _tabla(Migrator m, TableInfo t) async {
+    final filas = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: [Variable.withString(t.actualTableName)],
+    ).get();
+    if (filas.isEmpty) await m.createTable(t);
+  }
+
+  Future<void> _columna(Migrator m, TableInfo t, GeneratedColumn c) async {
+    final filas = await customSelect(
+      'PRAGMA table_info("${t.actualTableName}")',
+    ).get();
+    if (filas.any((f) => f.read<String>('name') == c.name)) return;
+    await m.addColumn(t, c);
+  }
+
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
-      if (from < 2) await m.createTable(asistencias);
+      if (from < 2) await _tabla(m, asistencias);
       if (from < 3) {
-        await m.createTable(notas);
-        await m.createTable(eventos);
+        await _tabla(m, notas);
+        await _tabla(m, eventos);
       }
-      if (from < 4) await m.createTable(horarios);
-      if (from < 5) await m.addColumn(colegios, colegios.color);
-      if (from < 6) await m.addColumn(colegios, colegios.pais);
+      if (from < 4) await _tabla(m, horarios);
+      if (from < 5) await _columna(m, colegios, colegios.color);
+      if (from < 6) await _columna(m, colegios, colegios.pais);
       if (from < 7) {
-        await m.addColumn(estudiantes, estudiantes.foto);
-        await m.createTable(registroColumnas);
-        await m.createTable(registroNotas);
-        await m.createTable(conductas);
+        await _columna(m, estudiantes, estudiantes.foto);
+        await _tabla(m, registroColumnas);
+        await _tabla(m, registroNotas);
+        await _tabla(m, conductas);
       }
       if (from < 8) {
-        await m.addColumn(estudiantes, estudiantes.desde);
-        await m.addColumn(estudiantes, estudiantes.hasta);
+        await _columna(m, estudiantes, estudiantes.desde);
+        await _columna(m, estudiantes, estudiantes.hasta);
       }
       if (from < 10) {
-        await m.addColumn(asistencias, asistencias.motivo);
-        await m.addColumn(asistencias, asistencias.nota);
+        await _columna(m, asistencias, asistencias.motivo);
+        await _columna(m, asistencias, asistencias.nota);
       }
-      if (from < 11) await m.createTable(franjas);
+      if (from < 11) await _tabla(m, franjas);
       if (from < 12) {
-        await m.addColumn(eventos, eventos.recordar);
-        await m.addColumn(eventos, eventos.repetir);
-        await m.addColumn(eventos, eventos.cursoId);
-        await m.addColumn(eventos, eventos.detalle);
-        await m.createTable(pendientes);
-        await m.createTable(anecdotas);
-        await m.createTable(clasesDiario);
+        await _columna(m, eventos, eventos.recordar);
+        await _columna(m, eventos, eventos.repetir);
+        await _columna(m, eventos, eventos.cursoId);
+        await _columna(m, eventos, eventos.detalle);
+        await _tabla(m, pendientes);
+        await _tabla(m, anecdotas);
+        await _tabla(m, clasesDiario);
       }
-      if (from < 13) await m.addColumn(eventos, eventos.colegioId);
+      if (from < 13) await _columna(m, eventos, eventos.colegioId);
       if (from < 14) {
-        await m.createTable(unidades);
-        await m.createTable(sesiones);
+        await _tabla(m, unidades);
+        await _tabla(m, sesiones);
       }
       if (from < 9) {
-        await m.addColumn(cursos, cursos.tutor);
-        await m.addColumn(cursos, cursos.tutorCelular);
-        await m.addColumn(registroColumnas, registroColumnas.grupo);
+        await _columna(m, cursos, cursos.tutor);
+        await _columna(m, cursos, cursos.tutorCelular);
+        await _columna(m, registroColumnas, registroColumnas.grupo);
         for (final c in [
           estudiantes.parentesco,
           estudiantes.apoderado2,
@@ -424,7 +443,7 @@ class KipuDb extends _$KipuDb {
           estudiantes.codigo,
           estudiantes.clave,
         ]) {
-          await m.addColumn(estudiantes, c);
+          await _columna(m, estudiantes, c);
         }
       }
     },
