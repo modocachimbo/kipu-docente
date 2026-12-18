@@ -11,12 +11,13 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 
 ## Datos (lib/data)
 - `database.dart`: tablas Drift, migraciones (`schemaVersion`, `_tabla`/`_columna`) y consultas.
-- `cuenta.dart`: cuenta local, sesión y plan; flags `cobrosActivos` e `inicioSocialActivo`; `versionLegal`.
+- `cuenta.dart`: cuenta local, sesión y plan, `entrarConProveedor`; flags `cobrosActivos` e `inicioFacebookActivo`; `versionLegal`.
 - `legal.dart`: textos de privacidad, términos y borrar cuenta. Genera las páginas web con `tool/legal_html.dart`.
 - `respaldo.dart`: crear y restaurar copias (JSON gzip), copia anónima.
 - `copias.dart`: copias automáticas (frecuencia, cuántas guardar, estado).
 - `local/copias_local*.dart`: guardar copias en el equipo (io/web).
-- `drive.dart`: Google Drive (`driveClientIdWeb`, `driveAndroidListo`; subir, listar, bajar).
+- `inicio_google.dart`: inicio de sesión con Google (Android: authenticate; web: botón oficial en `widgets/boton_google*.dart`).
+- `drive.dart`: `iniciarGoogle()` compartido; Google Drive (`driveClientIdWeb`, `driveAndroidListo`; subir, listar, bajar).
 - `academico.dart`: año escolar, periodos (bimestre, trimestre…).
 - `paises.dart`: país, escalas de calificación.
 - `cneb.dart`: competencias del CNEB (Minedu).

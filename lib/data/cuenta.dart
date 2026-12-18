@@ -22,8 +22,9 @@ const versionLegal = '2026-12-18';
 /// planes ni hay prueba de 7 días, y se esconden las pantallas de compra.
 const cobrosActivos = false;
 
-/// Inicio con Google y Facebook. Mientras sea false, no se muestran sus botones.
-const inicioSocialActivo = false;
+/// Inicio con Facebook. Mientras sea false no se muestra su botón. (El de
+/// Google aparece solo cuando Drive tiene sus credenciales: ver drive.dart.)
+const inicioFacebookActivo = false;
 
 /// Precios en soles.
 const precioMensual = 15;
@@ -198,6 +199,35 @@ extension CuentaDb on KipuDb {
         cuenta.claveHash != _hash(cuenta.sal!, clave)) {
       return 'El correo o la contraseña no coinciden.';
     }
+    await _abrirSesion();
+    return null;
+  }
+
+  /// Entra con una cuenta de Google o Facebook. Si en este equipo ya hay una
+  /// cuenta con otro correo, no la reemplaza y devuelve el error.
+  Future<String?> entrarConProveedor({
+    required String proveedor,
+    required String correo,
+    String nombre = '',
+  }) async {
+    final c = normalizarCorreo(correo);
+    final existente = await leerCuenta();
+    if (existente != null &&
+        existente.proveedor != 'demo' &&
+        existente.correo != c) {
+      return 'En este equipo ya hay una cuenta con ${existente.correo}. '
+          'Entra con ella.';
+    }
+    final cuenta = Cuenta(
+      proveedor: proveedor,
+      nombre: nombre.trim().isNotEmpty ? nombre.trim() : existente?.nombre ?? '',
+      correo: c,
+      creada: existente?.creada ?? DateTime.now(),
+      // Si ya tenía contraseña, la conserva para poder entrar también así.
+      sal: existente?.correo == c ? existente?.sal : null,
+      claveHash: existente?.correo == c ? existente?.claveHash : null,
+    );
+    await guardarAjuste(claveCuenta, jsonEncode(cuenta.aJson()));
     await _abrirSesion();
     return null;
   }

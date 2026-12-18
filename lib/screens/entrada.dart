@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../data/cuenta.dart';
 import '../data/demo.dart';
+import '../data/inicio_google.dart';
 import '../data/legal.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/boton_google.dart';
 import '../widgets/kipu_icono.dart';
 import 'cuenta.dart';
 import 'cursos.dart' show confirmar;
@@ -233,6 +237,59 @@ class _FormularioState extends State<_Formulario> {
   final _form = GlobalKey<FormState>();
   final _correo = TextEditingController();
   final _clave = TextEditingController();
+  StreamSubscription<PerfilGoogle>? _googleWeb;
+
+  bool get _hayGoogle => InicioGoogle.instancia.disponible;
+  bool get _haySocial => _hayGoogle || inicioFacebookActivo;
+
+  @override
+  void initState() {
+    super.initState();
+    // En la web Google avisa cuando alguien usa su botón.
+    if (_hayGoogle && InicioGoogle.instancia.conBotonPropio) {
+      _googleWeb = InicioGoogle.instancia.entradas.listen(_entrarGoogle);
+    }
+  }
+
+  @override
+  void dispose() {
+    _googleWeb?.cancel();
+    _correo.dispose();
+    _clave.dispose();
+    super.dispose();
+  }
+
+  Future<void> _google() async {
+    setState(() {
+      _error = null;
+      _ocupado = true;
+    });
+    try {
+      final p = await InicioGoogle.instancia.entrar();
+      if (p != null) return await _entrarGoogle(p);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = 'No se pudo entrar con Google. Revisa tu '
+            'conexión a internet e inténtalo otra vez.');
+      }
+    }
+    if (mounted) setState(() => _ocupado = false);
+  }
+
+  Future<void> _entrarGoogle(PerfilGoogle p) async {
+    final error = await db.entrarConProveedor(
+      proveedor: 'google',
+      correo: p.correo,
+      nombre: p.nombre,
+    );
+    if (error != null) await InicioGoogle.instancia.salir();
+    if (mounted) {
+      setState(() {
+        _ocupado = false;
+        _error = error;
+      });
+    }
+  }
 
   Future<void> _enviar() async {
     setState(() => _error = null);
@@ -353,20 +410,24 @@ class _FormularioState extends State<_Formulario> {
             }),
           ),
           const SizedBox(height: 16),
-          if (inicioSocialActivo) ...[
-            _BotonSocial(
-              letra: 'G',
-              color: const Color(0xFF4285F4),
-              texto: 'Continuar con Google',
-              onTap: () => _social('Google'),
-            ),
-            const SizedBox(height: 8),
-            _BotonSocial(
-              letra: 'f',
-              color: const Color(0xFF1877F2),
-              texto: 'Continuar con Facebook',
-              onTap: () => _social('Facebook'),
-            ),
+          if (_haySocial) ...[
+            if (_hayGoogle)
+              InicioGoogle.instancia.conBotonPropio
+                  ? Center(child: botonGoogleWeb())
+                  : _BotonSocial(
+                      letra: 'G',
+                      color: const Color(0xFF4285F4),
+                      texto: 'Continuar con Google',
+                      onTap: _ocupado ? () {} : _google,
+                    ),
+            if (_hayGoogle && inicioFacebookActivo) const SizedBox(height: 8),
+            if (inicioFacebookActivo)
+              _BotonSocial(
+                letra: 'f',
+                color: const Color(0xFF1877F2),
+                texto: 'Continuar con Facebook',
+                onTap: () => _social('Facebook'),
+              ),
             const _Separador('o con tu correo'),
           ],
           TextFormField(
@@ -478,6 +539,13 @@ class _FormularioState extends State<_Formulario> {
                             : 'Kipu es gratis. Tus datos se guardan en este '
                                   'equipo.',
                       ),
+                      if (_haySocial) ...[
+                        const TextSpan(
+                          text: ' Al continuar con Google aceptas los ',
+                        ),
+                        ...legal,
+                        const TextSpan(text: '.'),
+                      ],
                     ]
                   : [
                       const TextSpan(text: 'Al iniciar sesión aceptas los '),

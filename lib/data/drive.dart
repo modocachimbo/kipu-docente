@@ -60,6 +60,16 @@ class DriveError implements Exception {
   String toString() => mensaje;
 }
 
+Future<void>? _inicioGoogle;
+
+/// Prepara Google una sola vez (lo usan Drive y el inicio con Google).
+/// En Android el ID web va como serverClientId; en la web, como clientId.
+Future<void> iniciarGoogle() => _inicioGoogle ??= GoogleSignIn.instance
+    .initialize(
+      clientId: kIsWeb ? driveClientIdWeb : null,
+      serverClientId: kIsWeb || driveClientIdWeb.isEmpty ? null : driveClientIdWeb,
+    );
+
 class DriveKipu {
   DriveKipu._();
   static final instancia = DriveKipu._();
@@ -68,14 +78,11 @@ class DriveKipu {
       ? driveClientIdWeb.isNotEmpty
       : defaultTargetPlatform == TargetPlatform.android && driveAndroidListo;
 
-  Future<void>? _inicio;
   String? _token;
   DateTime? _vence;
   String? _carpeta;
 
-  Future<void> _iniciar() => _inicio ??= GoogleSignIn.instance.initialize(
-    clientId: kIsWeb ? driveClientIdWeb : null,
-  );
+  Future<void> _iniciar() => iniciarGoogle();
 
   /// Pide permiso (abre la ventana de Google). Debe llamarse desde un toque.
   /// Devuelve el correo de la cuenta conectada.
