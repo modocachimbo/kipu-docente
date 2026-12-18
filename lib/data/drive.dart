@@ -9,7 +9,8 @@ import 'respaldo.dart';
 
 /// ID de cliente OAuth «Aplicación web» de Google Cloud (no es secreto).
 /// Mientras esté vacío, Google Drive aparece como «disponible pronto».
-const driveClientIdWeb = '';
+const driveClientIdWeb =
+    '536154005008-1dqn6o6fkfa15vm1lb35hgef794dnfrr.apps.googleusercontent.com';
 
 /// Se pone en true cuando en Google Cloud ya existe el cliente Android
 /// (paquete pe.kipu.kipu + huella SHA-1 de la llave del APK).
