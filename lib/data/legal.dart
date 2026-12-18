@@ -7,7 +7,7 @@ library;
 
 /// Correo al que los docentes escriben por privacidad o soporte.
 /// TODO(javier): poner el correo definitivo antes de publicar en Play Store.
-const correoContacto = '[correo de contacto]';
+const correoContacto = 'kipudocente.app@gmail.com';
 
 const urlPrivacidad =
     'https://modocachimbo.github.io/kipu-docente/privacidad.html';
