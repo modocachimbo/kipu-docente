@@ -104,6 +104,19 @@ void main() {
     (t) => _foto(t, const Size(390, 800), 'para-hoy-celular.png', _eventos),
   );
   testWidgets(
+    'todos los tipos',
+    (t) => _foto(t, const Size(620, 900), 'para-hoy-tipos.png', [
+      _e(1, null, 'Cumpleaños', 'cumple', 'Estudiante'),
+      _e(2, '07:00', 'Tarea', 'tarea', null),
+      _e(3, '08:00', 'Reunión', 'reunion', null),
+      _e(4, '09:00', 'Entrega de notas', 'entrega', null),
+      _e(5, '10:00', 'Examen', 'examen', null),
+      _e(6, '11:00', 'Actividad del colegio', 'actividad', null),
+      _e(7, null, 'Feriado / sin clases', 'feriado', null),
+      _e(8, '12:00', 'Otro', 'otro', null),
+    ]),
+  );
+  testWidgets(
     'vacio',
     (t) => _foto(t, const Size(620, 420), 'para-hoy-vacio.png', const []),
   );
