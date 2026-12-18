@@ -12,6 +12,7 @@ import '../widgets/kipu_icono.dart';
 import '../widgets/ventana.dart';
 import 'asistencia.dart' show estadosAsistencia, fechaClave;
 import 'cuenta.dart' show abrirMenuCuenta;
+import 'shell.dart' show irASeccion;
 
 String _mayuscula(String s) =>
     s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
@@ -39,6 +40,12 @@ class Inicio extends StatelessWidget {
               const SizedBox(height: 20),
               const _Saludo(),
               const SizedBox(height: 18),
+              const _PrimerosPasos(),
+              // En celular, lo primero que se busca en el aula: la clase.
+              if (!conColumna) ...[
+                const _ClasesDeHoy(),
+                const SizedBox(height: 18),
+              ],
               const _Contadores(),
               const SizedBox(height: 18),
               _Estadisticas(enFila: ancho >= 760),
@@ -46,8 +53,10 @@ class Inicio extends StatelessWidget {
               const _NecesitanApoyo(),
             ];
             final lateral = <Widget>[
-              const _ClasesDeHoy(),
-              const SizedBox(height: 16),
+              if (conColumna) ...[
+                const _ClasesDeHoy(),
+                const SizedBox(height: 16),
+              ],
               const _MiCalendario(),
             ];
             final relleno = EdgeInsets.fromLTRB(
@@ -96,7 +105,7 @@ class _Encabezado extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Dashboard',
+          'Inicio',
           style: TextStyle(
             fontSize: compacto ? 24 : 28,
             fontWeight: FontWeight.w700,
@@ -500,6 +509,213 @@ class _SaludoState extends State<_Saludo> {
             },
           );
         },
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------ Primeros pasos
+
+/// Para el docente nuevo: tres pasos para empezar, con su botón. Se esconde
+/// sola cuando ya hay estudiantes y horario.
+class _PrimerosPasos extends StatelessWidget {
+  const _PrimerosPasos();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder(
+      stream: db.verResumen(),
+      builder: (context, resumen) => StreamBuilder(
+        stream: db.verHorario(),
+        builder: (context, horario) {
+          final r = resumen.data;
+          if (r == null || !horario.hasData) return const SizedBox.shrink();
+          final pasos = [
+            (
+              KipuIcono.colegio,
+              'Agrega tu colegio y tu curso',
+              'Con su grado y sección.',
+              r.cursos > 0,
+              'Mis cursos',
+            ),
+            (
+              KipuIcono.estudiantes,
+              'Agrega a tus estudiantes',
+              'Escríbelos o pégalos desde Excel.',
+              r.estudiantes > 0,
+              'Mis cursos',
+            ),
+            (
+              KipuIcono.horario,
+              'Arma tu horario',
+              'Kipu te avisará antes de cada clase.',
+              horario.data!.isNotEmpty,
+              'Horario',
+            ),
+          ];
+          final hechos = pasos.where((p) => p.$4).length;
+          if (hechos == pasos.length) return const SizedBox.shrink();
+          final siguiente = pasos.indexWhere((p) => !p.$4);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: _Tarjeta(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Empieza en 3 pasos',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '$hechos de ${pasos.length}',
+                        style: TextStyle(
+                          color: KipuColores.morado,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: hechos / pasos.length,
+                      minHeight: 6,
+                      color: KipuColores.morado,
+                      backgroundColor: KipuColores.moradoClaro,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (var i = 0; i < pasos.length; i++)
+                    _Paso(
+                      numero: i + 1,
+                      icono: pasos[i].$1,
+                      titulo: pasos[i].$2,
+                      detalle: pasos[i].$3,
+                      hecho: pasos[i].$4,
+                      actual: i == siguiente,
+                      onTap: () => irASeccion(pasos[i].$5),
+                    ),
+                  if (r.estudiantes == 0) ...[
+                    const Divider(height: 20),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            '¿Quieres ver cómo se ve Kipu con datos?',
+                            style: TextStyle(
+                              color: KipuColores.gris,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => cargarDatosDeEjemplo(db),
+                          child: const Text('Ver ejemplo'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Paso extends StatelessWidget {
+  final int numero;
+  final KipuIcono icono;
+  final String titulo;
+  final String detalle;
+  final bool hecho;
+  final bool actual;
+  final VoidCallback onTap;
+
+  const _Paso({
+    required this.numero,
+    required this.icono,
+    required this.titulo,
+    required this.detalle,
+    required this.hecho,
+    required this.actual,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: hecho ? null : onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: hecho
+                    ? const Color(0xFF2FCB9C)
+                    : actual
+                    ? KipuColores.morado
+                    : KipuColores.moradoClaro,
+              ),
+              child: Center(
+                child: hecho
+                    ? const KipuIcon(
+                        KipuIcono.check,
+                        size: 20,
+                        color: Colors.white,
+                      )
+                    : KipuIcon(
+                        icono,
+                        size: 20,
+                        color: actual ? Colors.white : KipuColores.morado,
+                      ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$numero. $titulo',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                      color: hecho ? KipuColores.gris : KipuColores.tinta,
+                      decoration: hecho ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                  Text(
+                    hecho ? 'Listo' : detalle,
+                    style: const TextStyle(
+                      color: KipuColores.gris,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (actual)
+              FilledButton(onPressed: onTap, child: const Text('Empezar'))
+            else if (!hecho)
+              const KipuIcon(KipuIcono.flecha, size: 18, color: KipuColores.gris),
+          ],
+        ),
       ),
     );
   }

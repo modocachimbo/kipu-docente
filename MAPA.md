@@ -11,7 +11,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 
 ## Datos (lib/data)
 - `database.dart`: tablas Drift, migraciones (`schemaVersion`, `_tabla`/`_columna`) y consultas.
-- `cuenta.dart`: cuenta local, sesión y plan, `entrarConProveedor`; flags `cobrosActivos` e `inicioFacebookActivo`; `versionLegal`.
+- `cuenta.dart`: cuenta local, sesión y plan, `entrarConProveedor`; flag `cobrosActivos`; `versionLegal`.
 - `legal.dart`: textos de privacidad, términos y borrar cuenta. Genera las páginas web con `tool/legal_html.dart`.
 - `respaldo.dart`: crear y restaurar copias (JSON gzip), copia anónima.
 - `copias.dart`: copias automáticas (frecuencia, cuántas guardar, estado).
@@ -37,7 +37,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 ## Pantallas (lib/screens)
 - `entrada.dart`: crear cuenta, iniciar sesión, cuenta de prueba, ElegirPlan.
 - `bienvenida.dart`: completar perfil (paso 2 de 2; PC en tarjeta con vista previa a la izquierda) y editar perfil. Capturas: `tool/capturas/perfil_test.dart`.
-- `inicio.dart`: dashboard (encabezado, buscador, estadísticas).
+- `inicio.dart`: Inicio (encabezado, «Empieza en 3 pasos» para docente nuevo, clases de hoy, contadores, estadísticas). Capturas: `tool/capturas/inicio_test.dart`.
 - `cuenta.dart`: menú de cuenta, Mi perfil, borrar cuenta, planes, PantallaLegal.
 - `configuracion.dart`: Configuración › General.
 - `mas_ajustes.dart`: tamaño de letra, PIN, «Muy pronto».

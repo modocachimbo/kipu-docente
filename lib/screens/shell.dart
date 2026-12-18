@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../data/database.dart';
 import '../main.dart' show db;
@@ -40,7 +41,7 @@ class _Seccion {
 const _grupoConfig = 'Configuración';
 
 final _secciones = <_Seccion>[
-  _Seccion('Dashboard', KipuIcono.inicio, () => const Inicio(), enBarra: true),
+  _Seccion('Inicio', KipuIcono.inicio, () => const Inicio(), enBarra: true),
   _Seccion(
     'Mis cursos',
     KipuIcono.cursos,
@@ -244,7 +245,7 @@ class _ShellState extends State<Shell> {
                 _secciones[i].icono,
                 color: KipuColores.morado,
               ),
-              label: i == 0 ? 'Inicio' : _secciones[i].titulo,
+              label: _secciones[i].titulo,
             ),
           NavigationDestination(
             icon: KipuIcon(KipuIcono.mas, color: KipuColores.tinta),
@@ -379,29 +380,13 @@ class _MenuLateralState extends State<_MenuLateral> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: KipuColores.morado,
-                  shape: BoxShape.circle,
-                ),
-                child: const Center(
-                  child: KipuIcon(
-                    KipuIcono.cursos,
-                    size: 26,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Text(
-                'Kipu',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w500),
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: SvgPicture.asset(
+              'assets/logo/kipu-logo-horizontal.svg',
+              height: 46,
+              semanticsLabel: 'Kipu Docente',
+            ),
           ),
           const SizedBox(height: 30),
           Expanded(
@@ -476,7 +461,7 @@ Future<void> mostrarAyuda(BuildContext context) {
       KipuIcono.horario,
       'Horario y planificación',
       'Arma tu horario por colegio y planifica unidades y sesiones; el '
-          'Dashboard te muestra tu próxima clase.',
+          'Inicio te muestra tu próxima clase.',
     ),
     (
       KipuIcono.reportes,
