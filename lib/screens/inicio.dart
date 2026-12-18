@@ -4,7 +4,10 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../data/academico.dart';
 import '../data/colores_notas.dart';
+import '../data/cuenta.dart' show Plan, cobrosActivos, CuentaDb;
+import '../data/registro.dart' show RegistroDb;
 import '../data/database.dart';
 import '../data/demo.dart';
 import '../main.dart';
@@ -15,6 +18,8 @@ import '../widgets/para_hoy.dart';
 import '../widgets/ventana.dart';
 import 'asistencia.dart' show estadosAsistencia, fechaClave;
 import 'cuenta.dart' show abrirMenuCuenta;
+import 'cursos.dart' show colorColegio;
+import 'ficha_estudiante.dart' show abrirFicha;
 import 'shell.dart' show irASeccion;
 
 String _mayuscula(String s) =>
@@ -153,66 +158,297 @@ class _Buscador extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ancho = MediaQuery.sizeOf(context).width;
     return SearchAnchor(
-      viewHintText: 'Buscar alumno por nombre o apellido',
-      builder: (context, controller) => Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(30),
-          onTap: controller.openView,
-          child: Container(
-            height: 52,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: Row(
-              children: [
-                KipuIcon(KipuIcono.buscar, size: 22, color: KipuColores.morado),
-                SizedBox(width: 10),
-                Text(
-                  'Buscar alumno',
-                  style: TextStyle(color: KipuColores.morado, fontSize: 15),
-                ),
-              ],
-            ),
-          ),
-        ),
+      viewHintText: 'Nombre o apellido del estudiante',
+      isFullScreen: ancho < 600,
+      viewBackgroundColor: Colors.white,
+      viewSurfaceTintColor: Colors.transparent,
+      viewElevation: 8,
+      viewSide: BorderSide.none,
+      dividerColor: const Color(0xFFE7E7EF),
+      viewShape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ancho < 600 ? 0 : 24),
       ),
-      suggestionsBuilder: (context, controller) async {
-        if (controller.text.trim().length < 2) {
+      viewConstraints: const BoxConstraints(
+        minWidth: 380,
+        maxWidth: 560,
+        minHeight: 240,
+        maxHeight: 520,
+      ),
+      headerHintStyle: const TextStyle(color: KipuColores.gris, fontSize: 15),
+      builder: (context, controller) => _CajaBuscar(onTap: controller.openView),
+      suggestionsBuilder: (ctx, controller) async {
+        final texto = controller.text.trim();
+        if (texto.length < 2) {
           return const [
-            ListTile(
-              title: Text(
-                'Escribe al menos 2 letras',
-                style: TextStyle(color: KipuColores.gris),
-              ),
+            _AvisoBuscar(
+              icono: KipuIcono.buscar,
+              color: Color(0xFF2F7BFF),
+              titulo: 'Busca a cualquier estudiante',
+              texto:
+                  'Escribe al menos 2 letras de su nombre o apellido. Al '
+                  'tocarlo se abre su ficha con notas, asistencia y datos.',
             ),
           ];
         }
-        final r = await db.buscarEstudiantes(controller.text);
+        final r = await db.buscarEstudiantes(texto);
         if (r.isEmpty) {
-          return const [ListTile(title: Text('Sin resultados'))];
+          return [
+            _AvisoBuscar(
+              icono: KipuIcono.estudiantes,
+              color: const Color(0xFF8E8E93),
+              titulo: 'Sin resultados para «$texto»',
+              texto: 'Revisa cómo está escrito o busca por el apellido.',
+            ),
+          ];
         }
         return [
-          for (final (e, c) in r)
-            ListTile(
-              leading: CircleAvatar(
-                backgroundColor: KipuColores.moradoClaro,
-                child: KipuIcon(
-                  KipuIcono.estudiantes,
-                  size: 20,
-                  color: KipuColores.morado,
-                ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+            child: Text(
+              r.length == 1 ? '1 ESTUDIANTE' : '${r.length} ESTUDIANTES',
+              style: const TextStyle(
+                fontSize: 11.5,
+                letterSpacing: .6,
+                fontWeight: FontWeight.w600,
+                color: KipuColores.gris,
               ),
-              title: Text('${e.apellidos}, ${e.nombres}'),
-              subtitle: c == null
-                  ? null
-                  : Text(
-                      '${c.curso.grado} ${c.curso.seccion} · ${c.curso.nombre} · ${c.colegio.nombre}',
+            ),
+          ),
+          for (final (e, c) in r)
+            _ResultadoEstudiante(
+              estudiante: e,
+              curso: c,
+              onTap: () {
+                controller.closeView(null);
+                if (c == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Este estudiante ya no tiene curso.'),
                     ),
-              onTap: () => controller.closeView(null),
+                  );
+                  return;
+                }
+                _abrirFichaDe(context, e, c);
+              },
             ),
         ];
       },
+    );
+  }
+}
+
+/// Abre la ficha del estudiante (la misma del registro) con el periodo en el
+/// que se quedó ese curso y el color de su colegio.
+Future<void> _abrirFichaDe(
+  BuildContext context,
+  Estudiante e,
+  CursoConColegio c,
+) async {
+  final anio = await db.verAnioActivo().first;
+  final config = await db.verConfigAcademica(anio).first;
+  final periodo = await db.periodoRegistro(c.curso.id);
+  final colegios = await db.verColegios().first;
+  if (!context.mounted) return;
+  await abrirFicha(
+    context,
+    datos: c,
+    estudiante: e,
+    periodo: periodo,
+    periodos: config.periodos,
+    color: colorColegio(colegios, c.colegio.id),
+  );
+}
+
+class _CajaBuscar extends StatefulWidget {
+  final VoidCallback onTap;
+  const _CajaBuscar({required this.onTap});
+
+  @override
+  State<_CajaBuscar> createState() => _CajaBuscarState();
+}
+
+class _CajaBuscarState extends State<_CajaBuscar> {
+  bool _encima = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    cursor: SystemMouseCursors.click,
+    onEnter: (_) => setState(() => _encima = true),
+    onExit: (_) => setState(() => _encima = false),
+    child: GestureDetector(
+      onTap: widget.onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        height: 52,
+        padding: const EdgeInsets.only(left: 8, right: 18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(
+            color: _encima ? KipuColores.morado : Colors.transparent,
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: KipuColores.tinta.withValues(alpha: _encima ? .08 : .04),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Cuadrito(KipuIcono.buscar, const Color(0xFF2F7BFF), tam: 36),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text(
+                'Buscar estudiante',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: KipuColores.gris, fontSize: 15),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _AvisoBuscar extends StatelessWidget {
+  final KipuIcono icono;
+  final Color color;
+  final String titulo;
+  final String texto;
+
+  const _AvisoBuscar({
+    required this.icono,
+    required this.color,
+    required this.titulo,
+    required this.texto,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+    child: Column(
+      children: [
+        Cuadrito(icono, color, tam: 52),
+        const SizedBox(height: 12),
+        Text(
+          titulo,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: KipuColores.tinta,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          texto,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 13, color: KipuColores.gris),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Fila de un estudiante encontrado: iniciales en un círculo de color,
+/// nombre, curso y colegio, y una flecha que invita a abrir su ficha.
+class _ResultadoEstudiante extends StatelessWidget {
+  final Estudiante estudiante;
+  final CursoConColegio? curso;
+  final VoidCallback onTap;
+
+  const _ResultadoEstudiante({
+    required this.estudiante,
+    required this.curso,
+    required this.onTap,
+  });
+
+  static const _tonos = [
+    Color(0xFF2F7BFF),
+    Color(0xFF12C27E),
+    Color(0xFFFF9500),
+    Color(0xFF14AEEF),
+    Color(0xFFFF3B7F),
+    Color(0xFF8B5CF6),
+    Color(0xFFFF5E3A),
+    Color(0xFF00BFA5),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final e = estudiante;
+    final c = curso;
+    String ini(String t) => t.trim().isEmpty ? '' : t.trim()[0].toUpperCase();
+    final iniciales = '${ini(e.nombres)}${ini(e.apellidos)}';
+    final color = _tonos[e.id % _tonos.length];
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: degradadoSeccion(color),
+              ),
+              child: Text(
+                iniciales,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${e.apellidos}, ${e.nombres}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: KipuColores.tinta,
+                    ),
+                  ),
+                  if (c != null)
+                    Text(
+                      '${c.curso.grado} ${c.curso.seccion} · '
+                      '${c.curso.nombre} · ${c.colegio.nombre}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: KipuColores.gris,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const KipuIcon(
+              KipuIcono.derecha,
+              size: 18,
+              color: KipuColores.gris,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -226,65 +462,141 @@ class _Campana extends StatelessWidget {
       stream: db.verEventos(fechaClave(DateTime.now())),
       builder: (context, snap) {
         final eventos = snap.data ?? [];
-        return Material(
-          color: Colors.white,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () => ventanaCentrada(
-              context: context,
-              ancho: 460,
-              builder: (ctx) => SafeArea(
-                child: PanelParaHoy(
-                  eventos: eventos,
-                  ahora: DateTime.now(),
-                  onCerrar: () => Navigator.pop(ctx),
-                  onCalendario: () {
-                    Navigator.pop(ctx);
-                    irASeccion('Mi diario');
-                  },
-                ),
-              ),
-            ),
-            child: SizedBox(
-              width: 52,
-              height: 52,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  KipuIcon(
-                    KipuIcono.campana,
-                    size: 24,
-                    color: KipuColores.morado,
-                  ),
-                  if (eventos.isNotEmpty)
-                    Positioned(
-                      top: 8,
-                      right: 9,
-                      child: Container(
-                        width: 17,
-                        height: 17,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFE5394B),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text(
-                          '${eventos.length}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+        return BotonCampana(
+          cuantos: eventos.length,
+          onTap: () => ventanaCentrada(
+            context: context,
+            ancho: 460,
+            builder: (ctx) => SafeArea(
+              child: PanelParaHoy(
+                eventos: eventos,
+                ahora: DateTime.now(),
+                onCerrar: () => Navigator.pop(ctx),
+                onCalendario: () {
+                  Navigator.pop(ctx);
+                  irASeccion('Mi diario');
+                },
               ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+/// Campanita del encabezado: círculo blanco con sombra suave, se mece al
+/// llegar avisos y muestra cuántos hay en una burbuja roja con borde blanco.
+class BotonCampana extends StatefulWidget {
+  final int cuantos;
+  final VoidCallback onTap;
+  const BotonCampana({super.key, required this.cuantos, required this.onTap});
+
+  @override
+  State<BotonCampana> createState() => _BotonCampanaState();
+}
+
+class _BotonCampanaState extends State<BotonCampana>
+    with SingleTickerProviderStateMixin {
+  late final _mecer = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+  bool _encima = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.cuantos > 0) _mecer.forward();
+  }
+
+  @override
+  void didUpdateWidget(BotonCampana old) {
+    super.didUpdateWidget(old);
+    if (widget.cuantos > old.cuantos) _mecer.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _mecer.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.cuantos;
+    return Tooltip(
+      message: n == 0 ? 'Sin avisos para hoy' : 'Avisos de hoy',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _encima = true),
+        onExit: (_) => setState(() => _encima = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: _encima ? KipuColores.moradoClaro : Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: KipuColores.tinta.withValues(alpha: .06),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                AnimatedBuilder(
+                  animation: _mecer,
+                  builder: (_, hijo) => Transform.rotate(
+                    // Se mece 3 veces y se detiene.
+                    angle:
+                        sin(_mecer.value * pi * 6) * (1 - _mecer.value) * .35,
+                    alignment: Alignment.topCenter,
+                    child: hijo,
+                  ),
+                  child: KipuIcon(
+                    KipuIcono.campana,
+                    size: 24,
+                    color: KipuColores.morado,
+                  ),
+                ),
+                if (n > 0)
+                  Positioned(
+                    top: 2,
+                    right: 0,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 22),
+                      height: 22,
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        gradient: degradadoSeccion(const Color(0xFFFF3B4E)),
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: Colors.white, width: 2.5),
+                      ),
+                      child: Text(
+                        n > 9 ? '9+' : '$n',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          height: 1,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1567,6 +1879,7 @@ class _Cabecera extends StatelessWidget {
 }
 
 /// Foto pequeña del docente en el encabezado; al tocarla se edita el perfil.
+/// Con un plan pagado activo lleva la insignia de verificado.
 class _Avatar extends StatelessWidget {
   const _Avatar();
 
@@ -1574,28 +1887,127 @@ class _Avatar extends StatelessWidget {
   Widget build(BuildContext context) {
     return StreamBuilder<String?>(
       stream: db.verAjuste('genero'),
-      builder: (context, genero) => Tooltip(
-        message: 'Mi perfil y mi plan',
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: () => abrirMenuCuenta(context),
-          child: Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: KipuColores.moradoClaro,
-              border: Border.all(color: KipuColores.morado, width: 1.5),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Transform.scale(
-              scale: 2.6,
-              alignment: const Alignment(0, -0.82),
-              child: Image.asset(
-                genero.data == 'profesora'
-                    ? 'assets/img/profesora.png'
-                    : 'assets/img/profesor.png',
-                fit: BoxFit.contain,
+      builder: (context, genero) => StreamBuilder<Plan?>(
+        stream: db.verPlan(),
+        builder: (context, plan) {
+          final p = plan.data;
+          return FotoPerfil(
+            profesora: genero.data == 'profesora',
+            verificado:
+                cobrosActivos && p != null && !p.esPrueba && !p.vencido(),
+            onTap: () => abrirMenuCuenta(context),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Foto del docente con un aro de color; [verificado] añade la insignia azul.
+class FotoPerfil extends StatefulWidget {
+  final bool profesora;
+  final bool verificado;
+  final VoidCallback onTap;
+
+  const FotoPerfil({
+    super.key,
+    required this.profesora,
+    required this.verificado,
+    required this.onTap,
+  });
+
+  @override
+  State<FotoPerfil> createState() => _FotoPerfilState();
+}
+
+class _FotoPerfilState extends State<FotoPerfil> {
+  bool _encima = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: widget.verificado
+          ? 'Mi perfil · plan activo'
+          : 'Mi perfil y mi plan',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _encima = true),
+        onExit: (_) => setState(() => _encima = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedScale(
+            scale: _encima ? 1.05 : 1,
+            duration: const Duration(milliseconds: 160),
+            child: SizedBox(
+              width: 52,
+              height: 52,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // Aro de color, un espacio blanco y la foto.
+                  Container(
+                    width: 52,
+                    height: 52,
+                    padding: const EdgeInsets.all(2.5),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: SweepGradient(
+                        colors: [
+                          KipuColores.morado,
+                          const Color(0xFF8B5CF6),
+                          const Color(0xFFFF3B7F),
+                          const Color(0xFFFF9500),
+                          KipuColores.morado,
+                        ],
+                      ),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: KipuColores.moradoClaro,
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Transform.scale(
+                          scale: 2.6,
+                          alignment: const Alignment(0, -0.82),
+                          child: Image.asset(
+                            widget.profesora
+                                ? 'assets/img/profesora.png'
+                                : 'assets/img/profesor.png',
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (widget.verificado)
+                    Positioned(
+                      right: -2,
+                      bottom: -2,
+                      child: Container(
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: degradadoSeccion(const Color(0xFF1D9BF0)),
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
+                        child: const Center(
+                          child: KipuIcon(
+                            KipuIcono.check,
+                            size: 11,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
