@@ -74,6 +74,7 @@ dev_dependencies:
 flutter:
   assets:
     - assets/img/
+    - assets/logo/
   fonts:
     - family: Outfit
       fonts:

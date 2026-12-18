@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../data/cuenta.dart';
 import '../data/demo.dart';
@@ -30,8 +31,23 @@ class Entrada extends StatelessWidget {
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(40),
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 440),
-                        child: const _Formulario(),
+                        constraints: const BoxConstraints(maxWidth: 460),
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(32, 30, 32, 28),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: KipuColores.moradoClaro),
+                            boxShadow: [
+                              BoxShadow(
+                                color: KipuColores.morado.withValues(alpha: .08),
+                                blurRadius: 30,
+                                offset: const Offset(0, 12),
+                              ),
+                            ],
+                          ),
+                          child: const _Formulario(conTitulo: true),
+                        ),
                       ),
                     ),
                   ),
@@ -48,19 +64,19 @@ class Entrada extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const _Logo(centrado: true),
-                      const SizedBox(height: 8),
-                      const SizedBox(height: 150, child: _Personajes()),
-                      const SizedBox(height: 8),
+                      const _Logo(centrado: true, alto: 46),
+                      const SizedBox(height: 12),
+                      const SizedBox(height: 96, child: _Personajes()),
+                      const SizedBox(height: 10),
                       const Text(
                         'Tu enseñanza, bien organizada',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: 19,
+                          fontSize: 17,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 16),
                       const _Formulario(),
                     ],
                   ),
@@ -72,6 +88,41 @@ class Entrada extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Beneficio extends StatelessWidget {
+  final KipuIcono icono;
+  final String texto;
+  const _Beneficio(this.icono, this.texto);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .16),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Center(child: KipuIcon(icono, size: 20, color: Colors.white)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            texto,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _PanelMorado extends StatelessWidget {
@@ -110,8 +161,12 @@ class _PanelMorado extends StatelessWidget {
             'Cursos, asistencia, notas, horario y planificación.',
             style: TextStyle(color: Colors.white70, fontSize: 15),
           ),
+          SizedBox(height: 28),
+          _Beneficio(KipuIcono.asistencia, 'Pasa lista en segundos'),
+          _Beneficio(KipuIcono.notas, 'Registro de notas con promedios automáticos'),
+          _Beneficio(KipuIcono.planificacion, 'Planifica tu año, unidades y sesiones'),
           Spacer(),
-          SizedBox(height: 330, child: _Personajes()),
+          Flexible(flex: 0, child: SizedBox(height: 280, child: _Personajes())),
         ],
       ),
     );
@@ -140,49 +195,30 @@ class _Personajes extends StatelessWidget {
   }
 }
 
+/// Logo de Kipu Docente (assets/logo). En fondos de color va en blanco.
 class _Logo extends StatelessWidget {
   final bool claro;
   final bool centrado;
-  const _Logo({this.claro = false, this.centrado = false});
+  final double alto;
+  const _Logo({this.claro = false, this.centrado = false, this.alto = 52});
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: centrado
-          ? MainAxisAlignment.center
-          : MainAxisAlignment.start,
-      children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: claro ? Colors.white : KipuColores.morado,
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: Center(
-            child: KipuIcon(
-              KipuIcono.cursos,
-              size: 24,
-              color: claro ? KipuColores.morado : Colors.white,
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Text(
-          'Kipu',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: claro ? Colors.white : KipuColores.tinta,
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Align(
+    alignment: centrado ? Alignment.center : Alignment.centerLeft,
+    child: SvgPicture.asset(
+      claro
+          ? 'assets/logo/kipu-logo-horizontal-blanco.svg'
+          : 'assets/logo/kipu-logo-horizontal.svg',
+      height: alto,
+      semanticsLabel: 'Kipu Docente',
+    ),
+  );
 }
 
 class _Formulario extends StatefulWidget {
-  const _Formulario();
+  /// En la computadora el formulario lleva su propio título.
+  final bool conTitulo;
+  const _Formulario({this.conTitulo = false});
 
   @override
   State<_Formulario> createState() => _FormularioState();
@@ -290,6 +326,20 @@ class _FormularioState extends State<_Formulario> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (widget.conTitulo) ...[
+            Text(
+              _crear ? 'Crea tu cuenta' : 'Ingresa a tu cuenta',
+              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _crear
+                  ? 'Empieza a organizar tus clases en minutos.'
+                  : 'Qué bueno verte de nuevo.',
+              style: const TextStyle(fontSize: 14.5, color: KipuColores.gris),
+            ),
+            const SizedBox(height: 20),
+          ],
           SegmentedButton<bool>(
             showSelectedIcon: false,
             segments: const [
@@ -355,7 +405,6 @@ class _FormularioState extends State<_Formulario> {
             InkWell(
               onTap: () => setState(() => _acepto = !_acepto),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Checkbox(
                     value: _acepto,
@@ -363,7 +412,7 @@ class _FormularioState extends State<_Formulario> {
                   ),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 12),
+                      padding: EdgeInsets.zero,
                       child: Text.rich(
                         TextSpan(
                           style: const TextStyle(fontSize: 13.5, height: 1.4),

@@ -58,6 +58,10 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 ## Widgets (lib/widgets)
 - `kipu_icono.dart`: íconos propios. `graficos.dart`: dona y barras. `calendario_rango.dart`: elegir rango de fechas. `selector_color.dart`: colores y segmentos. `ventana.dart`: diálogo con cabecera.
 
+## Marca
+- `assets/logo/`: logo SVG (horizontal, horizontal blanco, vertical, ícono). Lo usa `entrada.dart` con flutter_svg.
+- Íconos: `android/app/src/main/res/mipmap-*` (ic_launcher y ic_launcher_foreground, adaptable en `mipmap-anydpi-v26`), `web/icons/`, `web/favicon.png`.
+
 ## Web y Android
 - `web/index.html`: entrada web. `web/privacidad.html`, `terminos.html`, `borrar-cuenta.html`: generados por `dart run tool/legal_html.dart`.
 - `android/app/build.gradle.kts`: paquete, targetSdk ≥ 36 y llave (secretos KIPU_KEYSTORE_*).
@@ -65,7 +69,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 
 ## Pruebas y herramientas
 - `test/*.dart`: pruebas por tema (calculo, respaldo, migracion, demo, reportes…). Se corren con `flutter test`.
-- `tool/capturas/*_test.dart`: capturas de pantalla (workflow Capturas).
+- `tool/capturas/*_test.dart`: capturas de pantalla (workflow Capturas). `login_test.dart`: login en PC y celular.
 - `tool/legal_html.dart`: genera las páginas legales.
 
 ## GitHub Actions
