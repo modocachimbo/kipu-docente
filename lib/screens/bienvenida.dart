@@ -39,7 +39,8 @@ class CompletarPerfil extends StatelessWidget {
                 SizedBox(height: ancho ? 22 : 18),
                 FormularioPerfil(
                   titulo: 'Completa tu perfil',
-                  subtitulo: 'Así Kipu sabrá cómo saludarte. Puedes cambiarlo '
+                  subtitulo:
+                      'Así Kipu sabrá cómo saludarte. Puedes cambiarlo '
                       'después en Mi perfil.',
                   boton: 'Entrar a Kipu',
                   dosColumnas: ancho,
@@ -67,7 +68,9 @@ class CompletarPerfil extends StatelessWidget {
                             border: Border.all(color: KipuColores.moradoClaro),
                             boxShadow: [
                               BoxShadow(
-                                color: KipuColores.morado.withValues(alpha: .08),
+                                color: KipuColores.morado.withValues(
+                                  alpha: .08,
+                                ),
                                 blurRadius: 30,
                                 offset: const Offset(0, 12),
                               ),
@@ -275,13 +278,28 @@ class _FormularioPerfilState extends State<FormularioPerfil> {
           ],
         ),
         const SizedBox(height: 16),
-        Text(
-          _saludo,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: grande ? 22 : 20,
-            fontWeight: FontWeight.w700,
-            color: KipuColores.tinta,
+        // Al elegir Profesora o Profesor el saludo entra con un fundido.
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 260),
+          transitionBuilder: (child, a) => FadeTransition(
+            opacity: a,
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(0, .25),
+                end: Offset.zero,
+              ).animate(a),
+              child: child,
+            ),
+          ),
+          child: Text(
+            _saludo,
+            key: ValueKey(_genero),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: grande ? 22 : 20,
+              fontWeight: FontWeight.w700,
+              color: KipuColores.tinta,
+            ),
           ),
         ),
         const SizedBox(height: 2),
@@ -312,7 +330,10 @@ class _FormularioPerfilState extends State<FormularioPerfil> {
             controller: _nombre,
             textCapitalization: TextCapitalization.words,
             onChanged: (_) => setState(() {}),
-            decoration: _sinBorde('Nombres y apellidos', 'Ej. Lucía Ramos Flores'),
+            decoration: _sinBorde(
+              'Nombres y apellidos',
+              'Ej. Lucía Ramos Flores',
+            ),
             validator: (v) =>
                 (v == null || v.trim().isEmpty) ? 'Escribe tu nombre' : null,
           ),
@@ -450,55 +471,65 @@ class _Avatar extends StatelessWidget {
           opacity: apagado ? .45 : 1,
           child: Column(
             children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    width: tam,
-                    height: tam,
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: elegido
-                            ? KipuColores.morado
-                            : const Color(0xFFE2E1EC),
-                        width: elegido ? 3 : 1.5,
-                      ),
-                    ),
-                    child: Container(
+              // El elegido crece un poco con un pequeño rebote.
+              AnimatedScale(
+                scale: elegido ? 1.06 : 1,
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutBack,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      width: tam,
+                      height: tam,
+                      padding: const EdgeInsets.all(3),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: KipuColores.moradoClaro,
+                        border: Border.all(
+                          color: elegido
+                              ? KipuColores.morado
+                              : const Color(0xFFE2E1EC),
+                          width: elegido ? 3 : 1.5,
+                        ),
                       ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Transform.scale(
-                        scale: 2.4,
-                        alignment: const Alignment(0, -0.85),
-                        child: Image.asset(imagen, fit: BoxFit.contain),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: KipuColores.moradoClaro,
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Transform.scale(
+                          scale: 2.4,
+                          alignment: const Alignment(0, -0.85),
+                          child: Image.asset(imagen, fit: BoxFit.contain),
+                        ),
                       ),
                     ),
-                  ),
-                  if (elegido)
                     Positioned(
                       right: 0,
                       bottom: 2,
-                      child: Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          color: KipuColores.morado,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
-                        ),
-                        child: const Icon(
-                          Icons.check,
-                          size: 16,
-                          color: Colors.white,
+                      child: AnimatedScale(
+                        scale: elegido ? 1 : 0,
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutBack,
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: KipuColores.morado,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: const Icon(
+                            Icons.check,
+                            size: 16,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 8),
               Text(
