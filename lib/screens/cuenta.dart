@@ -383,8 +383,10 @@ class MiCuenta extends StatelessWidget {
             onPressed: () => ir(const EditarPerfil()),
             child: const Text('Editar mis datos'),
           ),
-          const _Titulo('MI PLAN'),
-          const _TarjetaMiPlan(),
+          if (cobrosActivos) ...[
+            const _Titulo('MI PLAN'),
+            const _TarjetaMiPlan(),
+          ],
           const SizedBox(height: 14),
           Card(
             child: Column(

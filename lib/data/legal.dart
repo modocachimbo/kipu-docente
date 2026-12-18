@@ -13,7 +13,11 @@ const urlPrivacidad =
     'https://modocachimbo.github.io/kipu-docente/privacidad.html';
 const urlTerminos = 'https://modocachimbo.github.io/kipu-docente/terminos.html';
 
-const actualizacionLegal = '11 de noviembre de 2026';
+/// Página para pedir que se borre la cuenta (la pide Google Play).
+const urlBorrarCuenta =
+    'https://modocachimbo.github.io/kipu-docente/borrar-cuenta.html';
+
+const actualizacionLegal = '18 de diciembre de 2026';
 
 class SeccionLegal {
   final String titulo;
@@ -58,7 +62,8 @@ const politicaPrivacidad = DocumentoLegal(
           'publicidad y no los envía a ningún servidor de Kipu.',
     ]),
     SeccionLegal('4. Asistente de inteligencia artificial', [
-      'El asistente es opcional. Si lo activas con tu propia clave de un '
+      'El asistente todavía no está disponible. Cuando lo esté será '
+          'opcional: si lo activas con tu propia clave de un '
           'proveedor (Google Gemini, OpenAI, Groq o DeepSeek), el texto que '
           'le pidas se envía a ese proveedor con su propia política de '
           'privacidad.',
@@ -68,7 +73,6 @@ const politicaPrivacidad = DocumentoLegal(
     SeccionLegal('5. Para qué los usamos', [
       'Para que la app funcione: mostrar tus cursos, calcular promedios, '
           'hacer reportes, recordarte tus clases y guardar tus copias.',
-      'Para saber qué plan tienes y cuántos días te quedan de prueba.',
       'No usamos tus datos para publicidad ni los vendemos a nadie.',
     ]),
     SeccionLegal('6. Tus derechos', [
@@ -138,3 +142,27 @@ const terminosUso = DocumentoLegal(
   ],
 );
 
+
+const borrarCuenta = DocumentoLegal(
+  'Borrar tu cuenta de Kipu',
+  'Tu cuenta de Kipu y todos tus datos se guardan solo en tu dispositivo. '
+      'Kipu no tiene una copia en sus servidores, así que el borrado lo haces '
+      'tú, al momento y sin esperar.',
+  [
+    SeccionLegal('Desde la app', [
+      'Abre Kipu y toca tu foto arriba a la derecha › Mi perfil › Borrar mi '
+          'cuenta. Escribe BORRAR para confirmar.',
+      'Se borran tu cuenta, tus colegios, cursos, estudiantes, asistencia, '
+          'notas, planificación, tu diario y las copias de seguridad guardadas '
+          'en el dispositivo.',
+    ]),
+    SeccionLegal('Si ya no tienes la app', [
+      'Desinstalar Kipu borra todos sus datos del dispositivo.',
+      'Si guardaste copias en tu Google Drive, bórralas desde tu Drive: están '
+          'en la carpeta de Kipu.',
+    ]),
+    SeccionLegal('¿Necesitas ayuda?', [
+      'Escríbenos a $correoContacto y te ayudamos.',
+    ]),
+  ],
+);
