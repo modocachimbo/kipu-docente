@@ -55,7 +55,7 @@ Future<void> _foto(WidgetTester t, Size s, double dpr, String nombre,
   await t.pumpAndSettle();
   if (lleno) {
     await t.enterText(find.byType(TextFormField).first, 'Lucía Ramos Flores');
-    await t.tap(find.text('Profesora').last);
+    await t.tap(find.text('Profesora'));
     await t.pumpAndSettle();
   }
   await expectLater(find.byType(MaterialApp), matchesGoldenFile(nombre));
