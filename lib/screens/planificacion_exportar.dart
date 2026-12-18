@@ -9,6 +9,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../data/academico.dart';
 import '../data/cneb.dart';
+import '../data/cuenta.dart' show CuentaDb, FirmaDocente;
 import '../data/database.dart';
 import '../data/evaluacion_db.dart';
 import '../data/planificacion.dart';
@@ -209,6 +210,7 @@ class _DescargarState extends State<_Descargar> {
             bloques: bloques,
             periodos: widget.periodos,
             docente: await db.leerAjuste('nombre') ?? '',
+            firma: await db.leerFirmaDocente(),
             simple: widget.privado,
           ),
           mimeType: 'application/pdf',
@@ -418,6 +420,7 @@ Future<Uint8List> pdfPlanificacion({
   required List<BloqueUnidad> bloques,
   required List<Periodo> periodos,
   required String docente,
+  FirmaDocente firma = const FirmaDocente(),
   bool simple = false,
 }) async {
   Future<pw.Font> fuente(String f) async =>
@@ -821,6 +824,15 @@ Future<Uint8List> pdfPlanificacion({
             for (final f in ['Docente', 'V.° B.° Dirección'])
               pw.Column(
                 children: [
+                  if (f == 'Docente' && firma.imagen != null)
+                    pw.SizedBox(
+                      width: 150,
+                      height: 40,
+                      child: pw.Image(
+                        pw.MemoryImage(firma.imagen!),
+                        fit: pw.BoxFit.contain,
+                      ),
+                    ),
                   pw.Container(width: 150, height: .6, color: _pdf(_gris)),
                   pw.SizedBox(height: 3),
                   t(f, size: 8.5, color: _gris),

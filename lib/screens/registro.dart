@@ -15,6 +15,7 @@ import '../data/calculo.dart' show Calculo, TipoCalculo, validarFormula;
 import '../data/cneb.dart';
 import '../data/columnas.dart';
 import '../data/columnas_db.dart';
+import '../data/cuenta.dart' show CuentaDb;
 import '../data/database.dart';
 import '../data/evaluacion_db.dart';
 import '../data/instrumentos.dart';
@@ -1421,6 +1422,7 @@ Future<void> _descargarRegistro(
     colegio: datos.colegio.nombre,
     curso: cur,
     docente: await db.leerAjuste('nombre') ?? '',
+    firma: await db.leerFirmaDocente(),
     color: colores.calculadas,
     alcance: elegidos.length > 1
         ? 'Año completo'

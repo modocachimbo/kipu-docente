@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../data/cuenta.dart' show FirmaDocente;
 import '../data/database.dart';
 import '../data/paises.dart';
 import '../data/registro.dart';
@@ -39,6 +40,7 @@ class ReporteRegistro {
   final String alcance; // "1.° bimestre" o "Año completo"
   final List<HojaRegistro> hojas;
   final Escala? Function(RegistroColumna) escalaDe;
+  final FirmaDocente firma;
 
   const ReporteRegistro({
     required this.colegio,
@@ -48,6 +50,7 @@ class ReporteRegistro {
     required this.alcance,
     required this.hojas,
     required this.escalaDe,
+    this.firma = const FirmaDocente(),
   });
 
   String get titulo =>
@@ -429,18 +432,27 @@ Future<Uint8List> pdfRegistro(ReporteRegistro r) async {
 
   final firmas = pw.Row(
     children: [
-      for (final (rol, nombre) in [
+      for (final (rol, nombre, docente) in [
         (
           'Docente de ${r.curso.nombre}',
           r.docente.isEmpty ? 'Firma del docente' : r.docente,
+          true,
         ),
-        if (tutor.isNotEmpty) ('Tutor(a) del aula', tutor),
-        ('Dirección', 'Sello y firma'),
+        if (tutor.isNotEmpty) ('Tutor(a) del aula', tutor, false),
+        ('Dirección', 'Sello y firma', false),
       ])
         pw.Expanded(
           child: pw.Column(
             children: [
-              pw.SizedBox(height: 40),
+              pw.SizedBox(
+                height: 40,
+                child: docente && r.firma.imagen != null
+                    ? pw.Image(
+                        pw.MemoryImage(r.firma.imagen!),
+                        fit: pw.BoxFit.contain,
+                      )
+                    : null,
+              ),
               pw.Container(
                 height: .7,
                 color: _suave(_tinta, .4),
@@ -449,6 +461,8 @@ Future<Uint8List> pdfRegistro(ReporteRegistro r) async {
               pw.SizedBox(height: 4),
               texto(nombre, size: 8.3, font: media),
               texto(rol, size: 7, color: _pdf(_gris)),
+              if (docente && r.firma.dni.isNotEmpty)
+                texto('DNI ${r.firma.dni}', size: 7, color: _pdf(_gris)),
             ],
           ),
         ),

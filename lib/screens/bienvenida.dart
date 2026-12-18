@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../data/cuenta.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/elegir_cumple.dart';
 
 /// Último paso al crear la cuenta: los datos del docente. El personaje
 /// (profesora o profesor) se elige solo según el sexo.
@@ -195,14 +196,7 @@ class _FormularioPerfilState extends State<FormularioPerfil> {
   }
 
   Future<void> _elegirCumple() async {
-    final d = await showDatePicker(
-      context: context,
-      initialDate: _cumple ?? DateTime(1990, 1, 1),
-      firstDate: DateTime(1940),
-      lastDate: DateTime.now(),
-      initialEntryMode: DatePickerEntryMode.input,
-      helpText: 'Tu cumpleaños',
-    );
+    final d = await elegirCumple(context, _cumple);
     if (d != null) {
       setState(() {
         _cumple = d;
@@ -211,8 +205,7 @@ class _FormularioPerfilState extends State<FormularioPerfil> {
     }
   }
 
-  String get _textoCumple =>
-      _cumple == null ? '' : DateFormat('dd/MM/yyyy').format(_cumple!);
+  String get _textoCumple => _cumple == null ? '' : textoCumple(_cumple!);
 
   @override
   void dispose() {
