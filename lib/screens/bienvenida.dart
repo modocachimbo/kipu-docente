@@ -13,7 +13,11 @@ class CompletarPerfil extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // En celular el fondo es blanco, como en Telegram; en PC la tarjeta
+    // blanca va sobre el fondo de Kipu.
+    final pc = MediaQuery.sizeOf(context).width >= 900;
     return Scaffold(
+      backgroundColor: pc ? KipuColores.fondo : Colors.white,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, c) {
@@ -237,172 +241,126 @@ class _FormularioPerfilState extends State<FormularioPerfil> {
     return '¡Hola, ${_genero == 'profesora' ? 'Profesora' : 'Profesor'}$nombre!';
   }
 
-  /// Vista previa: el personaje y el saludo cambian solos.
+  void _elegir(String g) => setState(() {
+    _genero = g;
+    _faltaSexo = false;
+  });
+
+  /// Arriba, como en Telegram: los dos avatares para elegir y el saludo,
+  /// que cambia solo.
   Widget _vistaPrevia({required bool grande}) {
-    final personajes = _genero == null
-        ? ['assets/img/profesora.png', 'assets/img/profesor.png']
-        : [
-            _genero == 'profesora'
-                ? 'assets/img/profesora.png'
-                : 'assets/img/profesor.png',
-          ];
-    final figura = SizedBox(
-      height: grande ? 250 : 120,
-      width: (grande ? 120.0 : 56.0) * personajes.length,
-      child: Row(
-        children: [
-          for (final p in personajes)
-            Expanded(
-              child: Image.asset(p, alignment: Alignment.bottomCenter),
+    final tam = grande ? 112.0 : 92.0;
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _Avatar(
+              imagen: 'assets/img/profesora.png',
+              texto: 'Profesora',
+              tam: tam,
+              elegido: _genero == 'profesora',
+              apagado: _genero == 'profesor',
+              onTap: () => _elegir('profesora'),
             ),
-        ],
-      ),
-    );
-    final textos = [
-      const Text(
-        'Así te saludará Kipu',
-        style: TextStyle(fontSize: 13, color: KipuColores.gris),
-      ),
-      const SizedBox(height: 2),
-      Text(
-        _saludo,
-        textAlign: grande ? TextAlign.center : TextAlign.start,
-        style: TextStyle(
-          fontSize: grande ? 22 : 18,
-          fontWeight: FontWeight.w700,
-          color: KipuColores.tinta,
+            SizedBox(width: grande ? 28 : 24),
+            _Avatar(
+              imagen: 'assets/img/profesor.png',
+              texto: 'Profesor',
+              tam: tam,
+              elegido: _genero == 'profesor',
+              apagado: _genero == 'profesora',
+              onTap: () => _elegir('profesor'),
+            ),
+          ],
         ),
-      ),
-    ];
-    return Container(
-      padding: grande
-          ? const EdgeInsets.fromLTRB(20, 28, 20, 24)
-          : const EdgeInsets.fromLTRB(14, 12, 16, 12),
-      decoration: BoxDecoration(
-        color: KipuColores.moradoClaro.withValues(alpha: .55),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: grande
-          ? Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [figura, const SizedBox(height: 18), ...textos],
-            )
-          : Row(
-              children: [
-                figura,
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: textos,
-                  ),
-                ),
-              ],
-            ),
+        const SizedBox(height: 16),
+        Text(
+          _saludo,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: grande ? 22 : 20,
+            fontWeight: FontWeight.w700,
+            color: KipuColores.tinta,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          _faltaSexo
+              ? 'Toca Profesora o Profesor para seguir'
+              : _genero == null
+              ? 'Toca cómo quieres que te salude Kipu'
+              : 'Así te saludará Kipu',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13.5,
+            color: _faltaSexo ? const Color(0xFFD0384E) : KipuColores.gris,
+            fontWeight: _faltaSexo ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
+      ],
     );
   }
 
   Widget _campos() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      TextFormField(
-        controller: _nombre,
-        textCapitalization: TextCapitalization.words,
-        onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(
-          labelText: 'Nombres y apellidos',
-          hintText: 'Ej. Lucía Ramos Flores',
-          prefixIcon: Icon(Icons.person_outline),
-        ),
-        validator: (v) =>
-            (v == null || v.trim().isEmpty) ? 'Escribe tu nombre' : null,
-      ),
-      const SizedBox(height: 16),
-      const Text(
-        'Te saludaremos como',
-        style: TextStyle(fontWeight: FontWeight.w600),
-      ),
-      const SizedBox(height: 8),
-      Row(
-        children: [
-          _OpcionSexo(
-            imagen: 'assets/img/profesora.png',
-            texto: 'Profesora',
-            elegido: _genero == 'profesora',
-            onTap: () => setState(() {
-              _genero = 'profesora';
-              _faltaSexo = false;
-            }),
-          ),
-          const SizedBox(width: 10),
-          _OpcionSexo(
-            imagen: 'assets/img/profesor.png',
-            texto: 'Profesor',
-            elegido: _genero == 'profesor',
-            onTap: () => setState(() {
-              _genero = 'profesor';
-              _faltaSexo = false;
-            }),
-          ),
-        ],
-      ),
-      if (_faltaSexo)
-        const Padding(
-          padding: EdgeInsets.only(top: 6, left: 12),
-          child: Text(
-            'Elige cómo quieres que te saludemos',
-            style: TextStyle(color: Color(0xFFD0384E), fontSize: 12.5),
+      _Grupo([
+        _Fila(
+          icono: Icons.person_outline,
+          child: TextFormField(
+            controller: _nombre,
+            textCapitalization: TextCapitalization.words,
+            onChanged: (_) => setState(() {}),
+            decoration: _sinBorde('Nombres y apellidos', 'Ej. Lucía Ramos Flores'),
+            validator: (v) =>
+                (v == null || v.trim().isEmpty) ? 'Escribe tu nombre' : null,
           ),
         ),
-      const SizedBox(height: 16),
-      LayoutBuilder(
-        builder: (context, c) {
-          final cumple = TextFormField(
+      ]),
+      const _Titulo('OPCIONAL'),
+      _Grupo([
+        _Fila(
+          icono: Icons.cake_outlined,
+          child: TextFormField(
             controller: _cumpleTexto,
             readOnly: true,
             onTap: _elegirCumple,
-            decoration: const InputDecoration(
-              labelText: 'Cumpleaños (opcional)',
-              hintText: 'Elegir fecha',
-              prefixIcon: Icon(Icons.cake_outlined),
-            ),
-          );
-          final celular = TextFormField(
+            decoration: _sinBorde('Cumpleaños', 'Elegir fecha'),
+          ),
+        ),
+        _Fila(
+          icono: Icons.phone_outlined,
+          child: TextFormField(
             controller: _celular,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(
-              labelText: 'Celular (opcional)',
-              prefixIcon: Icon(Icons.phone_outlined),
-            ),
-          );
-          // En celular van uno debajo del otro para que se lean completos.
-          if (c.maxWidth < 460) {
-            return Column(
-              children: [cumple, const SizedBox(height: 16), celular],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(child: cumple),
-              const SizedBox(width: 10),
-              Expanded(child: celular),
-            ],
-          );
-        },
-      ),
-      const SizedBox(height: 16),
-      TextFormField(
-        controller: _lugar,
-        textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(
-          labelText: 'Ciudad (opcional)',
-          hintText: 'Ej. Huacho, Perú',
-          prefixIcon: Icon(Icons.location_on_outlined),
+            decoration: _sinBorde('Celular', 'Ej. 987 654 321'),
+          ),
         ),
-      ),
+        _Fila(
+          icono: Icons.location_on_outlined,
+          child: TextFormField(
+            controller: _lugar,
+            textCapitalization: TextCapitalization.words,
+            decoration: _sinBorde('Ciudad', 'Ej. Huacho, Perú'),
+          ),
+        ),
+      ]),
       const SizedBox(height: 22),
       FilledButton(onPressed: _guardar, child: Text(widget.boton)),
     ],
+  );
+
+  InputDecoration _sinBorde(String etiqueta, String ejemplo) => InputDecoration(
+    labelText: etiqueta,
+    hintText: ejemplo,
+    filled: false,
+    border: InputBorder.none,
+    enabledBorder: InputBorder.none,
+    focusedBorder: InputBorder.none,
+    errorBorder: InputBorder.none,
+    focusedErrorBorder: InputBorder.none,
+    contentPadding: const EdgeInsets.symmetric(vertical: 12),
   );
 
   @override
@@ -428,11 +386,18 @@ class _FormularioPerfilState extends State<FormularioPerfil> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: 320,
-                  height: 470,
-                  child: _vistaPrevia(grande: true),
+                  width: 300,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 70),
+                    child: _vistaPrevia(grande: true),
+                  ),
                 ),
-                const SizedBox(width: 32),
+                Container(
+                  width: 1,
+                  height: 440,
+                  margin: const EdgeInsets.symmetric(horizontal: 32),
+                  color: const Color(0xFFECEBF3),
+                ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -446,7 +411,7 @@ class _FormularioPerfilState extends State<FormularioPerfil> {
               children: [
                 ...cabecera,
                 _vistaPrevia(grande: false),
-                const SizedBox(height: 18),
+                const SizedBox(height: 22),
                 _campos(),
               ],
             ),
@@ -454,58 +419,93 @@ class _FormularioPerfilState extends State<FormularioPerfil> {
   }
 }
 
-class _OpcionSexo extends StatelessWidget {
+/// Avatar redondo para elegir Profesora o Profesor.
+class _Avatar extends StatelessWidget {
   final String imagen;
   final String texto;
+  final double tam;
   final bool elegido;
+  final bool apagado;
   final VoidCallback onTap;
 
-  const _OpcionSexo({
+  const _Avatar({
     required this.imagen,
     required this.texto,
+    required this.tam,
     required this.elegido,
+    required this.apagado,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: InkWell(
+    return Semantics(
+      button: true,
+      selected: elegido,
+      label: texto,
+      child: GestureDetector(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: AnimatedContainer(
+        child: AnimatedOpacity(
           duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color: elegido ? KipuColores.moradoClaro : Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: elegido ? KipuColores.morado : const Color(0xFFCFCDE0),
-              width: elegido ? 2 : 1.2,
-            ),
-          ),
-          child: Row(
+          opacity: apagado ? .45 : 1,
+          child: Column(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white,
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Transform.scale(
-                  scale: 2.6,
-                  alignment: const Alignment(0, -0.82),
-                  child: Image.asset(imagen, fit: BoxFit.contain),
-                ),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    width: tam,
+                    height: tam,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: elegido
+                            ? KipuColores.morado
+                            : const Color(0xFFE2E1EC),
+                        width: elegido ? 3 : 1.5,
+                      ),
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: KipuColores.moradoClaro,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Transform.scale(
+                        scale: 2.4,
+                        alignment: const Alignment(0, -0.85),
+                        child: Image.asset(imagen, fit: BoxFit.contain),
+                      ),
+                    ),
+                  ),
+                  if (elegido)
+                    Positioned(
+                      right: 0,
+                      bottom: 2,
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: KipuColores.morado,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
+                        child: const Icon(
+                          Icons.check,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                ],
               ),
-              const SizedBox(width: 10),
+              const SizedBox(height: 8),
               Text(
                 texto,
                 style: TextStyle(
-                  fontWeight: FontWeight.w600,
                   fontSize: 15,
+                  fontWeight: elegido ? FontWeight.w700 : FontWeight.w600,
                   color: elegido ? KipuColores.moradoOscuro : KipuColores.tinta,
                 ),
               ),
@@ -515,4 +515,66 @@ class _OpcionSexo extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Encabezado chico de un grupo, como en los ajustes de Telegram.
+class _Titulo extends StatelessWidget {
+  final String texto;
+  const _Titulo(this.texto);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+    child: Text(
+      texto,
+      style: const TextStyle(
+        fontSize: 12.5,
+        letterSpacing: .6,
+        fontWeight: FontWeight.w600,
+        color: KipuColores.gris,
+      ),
+    ),
+  );
+}
+
+/// Grupo de filas con líneas finas entre ellas.
+class _Grupo extends StatelessWidget {
+  final List<Widget> filas;
+  const _Grupo(this.filas);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFE6E5EF)),
+    ),
+    child: Column(
+      children: [
+        for (var i = 0; i < filas.length; i++) ...[
+          if (i > 0)
+            const Divider(height: 1, indent: 56, color: Color(0xFFEDECF4)),
+          filas[i],
+        ],
+      ],
+    ),
+  );
+}
+
+class _Fila extends StatelessWidget {
+  final IconData icono;
+  final Widget child;
+  const _Fila({required this.icono, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
+    child: Row(
+      children: [
+        Icon(icono, color: KipuColores.morado, size: 22),
+        const SizedBox(width: 18),
+        Expanded(child: child),
+      ],
+    ),
+  );
 }
