@@ -7,6 +7,7 @@ import '../data/database.dart';
 import '../main.dart' show db;
 
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/ventana.dart';
 import 'asistencia.dart';
@@ -341,22 +342,6 @@ class _ShellState extends State<Shell> {
   }
 }
 
-/// Color del cuadrito de cada ícono del menú, como en los ajustes de
-/// Telegram.
-Color _colorSeccion(String titulo) => switch (titulo) {
-  'Inicio' => KipuColores.morado,
-  'Mis cursos' => const Color(0xFF4F7CF5),
-  'Asistencia' => const Color(0xFF22B989),
-  'Horario' => const Color(0xFFE8930C),
-  'Reportes' => const Color(0xFF2BA8D8),
-  'Mi diario' => const Color(0xFFE5598F),
-  'Planificación' => const Color(0xFF7C6CF2),
-  'Evaluación' => const Color(0xFFEB6B3D),
-  'Académica' => const Color(0xFFD4A20A),
-  'Sincronizar' => const Color(0xFF16A5B8),
-  _ => const Color(0xFF7A8099),
-};
-
 /// Menú de la PC. Se pliega a una barrita de íconos y recuerda cómo lo
 /// dejó el docente.
 class _MenuLateral extends StatefulWidget {
@@ -408,7 +393,7 @@ class _MenuLateralState extends State<_MenuLateral> {
     return _ItemMenu(
       titulo: titulo,
       icono: icono,
-      color: _colorSeccion(titulo),
+      color: colorSeccion(titulo),
       activo: activo,
       plegado: _plegado,
       hijo: hijo,

@@ -4,10 +4,12 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../data/colores_notas.dart';
 import '../data/database.dart';
 import '../data/demo.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/ventana.dart';
 import 'asistencia.dart' show estadosAsistencia, fechaClave;
@@ -16,13 +18,6 @@ import 'shell.dart' show irASeccion;
 
 String _mayuscula(String s) =>
     s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-
-const _nombresNivel = {
-  'AD': 'Logro destacado (AD)',
-  'A': 'Logro esperado (A)',
-  'B': 'En proceso (B)',
-  'C': 'En inicio (C)',
-};
 
 class Inicio extends StatelessWidget {
   const Inicio({super.key});
@@ -101,25 +96,11 @@ class _Encabezado extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titulo = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Inicio',
-          style: TextStyle(
-            fontSize: compacto ? 24 : 28,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        Text(
-          'Tu enseñanza, bien organizada',
-          style: TextStyle(
-            color: KipuColores.morado,
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
+    final titulo = TituloSeccion(
+      'Inicio',
+      KipuIcono.inicio,
+      subtitulo: 'Tu enseñanza, bien organizada',
+      compacto: compacto,
     );
     final acciones = Row(
       children: [
@@ -131,9 +112,21 @@ class _Encabezado extends StatelessWidget {
       ],
     );
     if (compacto) {
+      // Celular: título, campana y foto en una fila; el buscador debajo.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [titulo, const SizedBox(height: 14), acciones],
+        children: [
+          Row(
+            children: [
+              Expanded(child: titulo),
+              const _Campana(),
+              const SizedBox(width: 10),
+              const _Avatar(),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const _Buscador(),
+        ],
       );
     }
     return Row(
@@ -734,58 +727,114 @@ class _Contadores extends StatelessWidget {
         final r = snap.data;
         final items = [
           (KipuIcono.colegio, r?.colegios ?? 0, 'Colegios'),
-          (KipuIcono.cursos, r?.cursos ?? 0, 'Cursos / asignaturas'),
+          (KipuIcono.cursos, r?.cursos ?? 0, 'Cursos'),
           (KipuIcono.reportes, r?.secciones ?? 0, 'Secciones'),
           (KipuIcono.estudiantes, r?.estudiantes ?? 0, 'Estudiantes'),
         ];
         return LayoutBuilder(
           builder: (context, c) {
             final columnas = c.maxWidth >= 600 ? 4 : 2;
-            final ancho = (c.maxWidth - 14 * (columnas - 1)) / columnas;
+            final ancho = (c.maxWidth - 12 * (columnas - 1)) / columnas;
             return Wrap(
-              spacing: 14,
-              runSpacing: 14,
+              spacing: 12,
+              runSpacing: 12,
               children: [
-                for (var i = 0; i < items.length; i++)
-                  Container(
+                for (final it in items)
+                  SizedBox(
                     width: ancho,
-                    height: 92,
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      gradient: LinearGradient(colors: KipuColores.tarjetas[i]),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        KipuIcon(items[i].$1, size: 28, color: Colors.white),
-                        const Spacer(),
-                        Text(
-                          '${items[i].$2}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            height: 1.1,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          items[i].$3,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ],
-                    ),
+                    child: _Contador(icono: it.$1, numero: it.$2, texto: it.$3),
                   ),
               ],
             );
           },
         );
       },
+    );
+  }
+}
+
+/// Tarjeta blanca con el cuadrito de color, como en Telegram. Lleva a
+/// Mis cursos.
+class _Contador extends StatefulWidget {
+  final KipuIcono icono;
+  final int numero;
+  final String texto;
+  const _Contador({
+    required this.icono,
+    required this.numero,
+    required this.texto,
+  });
+
+  @override
+  State<_Contador> createState() => _ContadorState();
+}
+
+class _ContadorState extends State<_Contador> {
+  bool _encima = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = colorSeccion(widget.texto.split(' ').first);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _encima = true),
+      onExit: (_) => setState(() => _encima = false),
+      child: GestureDetector(
+        onTap: () => irASeccion('Mis cursos'),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: _encima ? color.withValues(alpha: .5) : Colors.transparent,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: KipuColores.tinta.withValues(alpha: _encima ? .08 : .04),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Cuadrito(widget.icono, color, tam: 42),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: widget.numero.toDouble()),
+                      duration: const Duration(milliseconds: 700),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, v, _) => Text(
+                        '${v.round()}',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          height: 1.1,
+                          fontWeight: FontWeight.w700,
+                          color: KipuColores.tinta,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      widget.texto,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: KipuColores.gris,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -961,10 +1010,20 @@ class _EstadisticaDonaState extends State<_EstadisticaDona> {
                     Row(
                       children: [
                         SizedBox(
-                          width: 150,
-                          height: 150,
-                          child: CustomPaint(
-                            painter: _Dona(enLogro / total),
+                          width: 116,
+                          height: 116,
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: 1),
+                            duration: const Duration(milliseconds: 800),
+                            curve: Curves.easeOutCubic,
+                            builder: (context, t, child) => CustomPaint(
+                              painter: _Dona(
+                                [for (final k in _niveles) (n[k] ?? 0) / total],
+                                [for (final k in _niveles) _colorNivel(k)],
+                                t,
+                              ),
+                              child: child,
+                            ),
                             child: Center(
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
@@ -975,8 +1034,8 @@ class _EstadisticaDonaState extends State<_EstadisticaDona> {
                                         TextSpan(
                                           text: '$pct',
                                           style: const TextStyle(
-                                            fontSize: 34,
-                                            fontWeight: FontWeight.w500,
+                                            fontSize: 26,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
                                         const TextSpan(
@@ -987,12 +1046,12 @@ class _EstadisticaDonaState extends State<_EstadisticaDona> {
                                     ),
                                   ),
                                   const Text(
-                                    'EN LOGRO\nESPERADO',
+                                    'logran lo\nesperado',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      fontSize: 10.5,
+                                      fontSize: 11,
                                       height: 1.2,
-                                      fontWeight: FontWeight.w600,
+                                      color: KipuColores.gris,
                                     ),
                                   ),
                                 ],
@@ -1000,35 +1059,17 @@ class _EstadisticaDonaState extends State<_EstadisticaDona> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 22),
+                        const SizedBox(width: 16),
                         Expanded(
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              for (final k in ['AD', 'A', 'B', 'C'])
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 6),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${n[k] ?? 0}',
-                                        style: const TextStyle(
-                                          fontSize: 22,
-                                          height: 1.1,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      Text(
-                                        _nombresNivel[k]!,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: KipuColores.morado,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                              for (final k in _niveles)
+                                _FilaNivel(
+                                  codigo: k,
+                                  nombre: _nombresCortos[k]!,
+                                  cantidad: n[k] ?? 0,
+                                  total: total,
+                                  color: _colorNivel(k),
                                 ),
                             ],
                           ),
@@ -1045,46 +1086,148 @@ class _EstadisticaDonaState extends State<_EstadisticaDona> {
   }
 }
 
+const _niveles = ['AD', 'A', 'B', 'C'];
+const _nombresCortos = {
+  'AD': 'Destacado',
+  'A': 'Esperado',
+  'B': 'En proceso',
+  'C': 'En inicio',
+};
+
+/// Los mismos colores que el registro de notas (Configuración › Colores).
+Color _colorNivel(String k) {
+  final t = coloresNotas.value.tramos;
+  const def = ColoresNotas.tramosPorDefecto;
+  final l = t.length == 4 ? t : def;
+  final i = 3 - _niveles.indexOf(k); // los tramos van de C a AD
+  return Color(l[i].color);
+}
+
+class _FilaNivel extends StatelessWidget {
+  final String codigo;
+  final String nombre;
+  final int cantidad;
+  final int total;
+  final Color color;
+  const _FilaNivel({
+    required this.codigo,
+    required this.nombre,
+    required this.cantidad,
+    required this.total,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final f = total == 0 ? 0.0 : cantidad / total;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  codigo,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  nombre,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+              ),
+              Text(
+                '$cantidad',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              SizedBox(
+                width: 36,
+                child: Text(
+                  '${(f * 100).round()}%',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(fontSize: 12, color: KipuColores.gris),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: f,
+              minHeight: 5,
+              color: color,
+              backgroundColor: color.withValues(alpha: .12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dona con un tramo por nivel; [avance] la dibuja de a pocos al abrir.
 class _Dona extends CustomPainter {
-  final double valor;
-  _Dona(this.valor);
+  final List<double> partes;
+  final List<Color> colores;
+  final double avance;
+  _Dona(this.partes, this.colores, this.avance);
 
   @override
   void paint(Canvas canvas, Size size) {
-    const grosor = 11.0;
-    final rect = Offset.zero & size;
-    final arco = rect.deflate(grosor / 2);
+    const grosor = 12.0;
+    final arco = (Offset.zero & size).deflate(grosor / 2);
     canvas.drawArc(
       arco,
       0,
       2 * pi,
       false,
       Paint()
-        ..color = KipuColores.moradoClaro
+        ..color = const Color(0xFFEFEEF6)
         ..style = PaintingStyle.stroke
         ..strokeWidth = grosor,
     );
-    canvas.drawArc(
-      arco,
-      -pi / 2,
-      2 * pi * valor,
-      false,
-      Paint()
-        ..shader = SweepGradient(
-          colors: [
-            KipuColores.moradoOscuro,
-            KipuColores.morado,
-            KipuColores.moradoOscuro,
-          ],
-        ).createShader(rect)
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = grosor,
-    );
+    var inicio = -pi / 2;
+    const hueco = 0.035;
+    for (var i = 0; i < partes.length; i++) {
+      final barrido = 2 * pi * partes[i] * avance;
+      if (barrido > hueco * 2) {
+        canvas.drawArc(
+          arco,
+          inicio + hueco / 2,
+          barrido - hueco,
+          false,
+          Paint()
+            ..color = colores[i]
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = grosor,
+        );
+      }
+      inicio += barrido;
+    }
   }
 
   @override
-  bool shouldRepaint(_Dona old) => old.valor != valor;
+  bool shouldRepaint(_Dona old) =>
+      old.avance != avance || old.partes.toString() != partes.toString();
 }
 
 class _AsistenciaSemana extends StatelessWidget {
@@ -1185,8 +1328,11 @@ class _AsistenciaSemana extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            '${suma(e.codigo)} ${e.codigo}',
-                            style: const TextStyle(fontSize: 11.5),
+                            '${suma(e.codigo)} ${e.nombre.toLowerCase()}${suma(e.codigo) == 1 ? '' : 's'}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: KipuColores.gris,
+                            ),
                           ),
                         ],
                       ),
@@ -1215,6 +1361,11 @@ class _BarraDia extends StatelessWidget {
   Widget build(BuildContext context) {
     final total = conteo.values.fold(0, (a, b) => a + b);
     final pct = total == 0 ? 0.0 : (conteo['P'] ?? 0) / total;
+    final color = pct >= .85
+        ? estadosAsistencia[0].color
+        : pct >= .7
+        ? estadosAsistencia[1].color
+        : estadosAsistencia[2].color;
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
@@ -1228,18 +1379,23 @@ class _BarraDia extends StatelessWidget {
           height: 70,
           alignment: Alignment.bottomCenter,
           decoration: BoxDecoration(
-            color: KipuColores.moradoClaro,
+            color: const Color(0xFFEFEEF6),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: FractionallySizedBox(
-            heightFactor: pct,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: pct),
+            duration: const Duration(milliseconds: 700),
+            curve: Curves.easeOutCubic,
+            builder: (context, v, child) =>
+                FractionallySizedBox(heightFactor: v, child: child),
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
+                // Verde si casi todos vinieron, ámbar o rojo si faltaron más.
                 gradient: LinearGradient(
                   begin: Alignment.bottomCenter,
                   end: Alignment.topCenter,
-                  colors: [KipuColores.moradoOscuro, KipuColores.morado],
+                  colors: [color, Color.lerp(color, Colors.white, .25)!],
                 ),
               ),
             ),
@@ -1382,28 +1538,33 @@ class _Etiqueta extends StatelessWidget {
 
 // ---------------------------------------------------------------- Columna derecha
 
+/// Cabecera blanca de las tarjetas de la derecha, con su cuadrito de color.
 class _Cabecera extends StatelessWidget {
   final String titulo;
+  final KipuIcono icono;
+  final Color color;
   final Widget? accion;
-  const _Cabecera({required this.titulo, this.accion});
+  const _Cabecera({
+    required this.titulo,
+    required this.icono,
+    required this.color,
+    this.accion,
+  });
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 58,
-    padding: const EdgeInsets.fromLTRB(18, 0, 12, 0),
-    decoration: BoxDecoration(
-      color: KipuColores.morado,
-      borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-    ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
     child: Row(
       children: [
+        Cuadrito(icono, color, tam: 34),
+        const SizedBox(width: 12),
         Expanded(
           child: Text(
             titulo,
             style: const TextStyle(
-              color: Colors.white,
+              color: KipuColores.tinta,
               fontSize: 16,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
@@ -1469,9 +1630,11 @@ class _ClasesDeHoy extends StatelessWidget {
         children: [
           _Cabecera(
             titulo: 'Mis clases de hoy',
+            icono: KipuIcono.horario,
+            color: colorSeccion('Horario'),
             accion: Text(
               _mayuscula(DateFormat('EEEE', 'es_PE').format(ahora)),
-              style: const TextStyle(color: Colors.white70, fontSize: 13),
+              style: const TextStyle(color: KipuColores.gris, fontSize: 13),
             ),
           ),
           StreamBuilder<List<(Horario, CursoConColegio)>>(
@@ -1586,18 +1749,68 @@ class _FilaClase extends StatelessWidget {
                 ],
               ),
             ),
-            if (enCurso)
-              const Text(
-                'Ahora',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
+            if (estado != 2)
+              _EstadoAsistenciaClase(
+                cursoId: datos.curso.id,
+                sobreColor: enCurso,
               ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// ¿Ya se tomó asistencia hoy en esta clase? Si falta, lleva a tomarla.
+class _EstadoAsistenciaClase extends StatelessWidget {
+  final int cursoId;
+  final bool sobreColor;
+  const _EstadoAsistenciaClase({
+    required this.cursoId,
+    required this.sobreColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<Map<int, String>>(
+      stream: db.verAsistencia(cursoId, fechaClave(DateTime.now())),
+      builder: (context, snap) {
+        if (!snap.hasData) return const SizedBox.shrink();
+        final hecha = snap.data!.isNotEmpty;
+        final verde = estadosAsistencia[0].color;
+        if (hecha) {
+          return Tooltip(
+            message: 'Asistencia tomada',
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: sobreColor ? Colors.white : verde.withValues(alpha: .15),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.check, size: 16, color: verde),
+            ),
+          );
+        }
+        return Material(
+          color: sobreColor ? Colors.white : KipuColores.morado,
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => irASeccion('Asistencia'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Text(
+                'Tomar asistencia',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: sobreColor ? KipuColores.morado : Colors.white,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -1636,6 +1849,8 @@ class _MiCalendarioState extends State<_MiCalendario> {
         children: [
           _Cabecera(
             titulo: 'Mi calendario',
+            icono: KipuIcono.calendario,
+            color: colorSeccion('Mi diario'),
             accion: _Filtro<int>(
               valor: _dia.month,
               opciones: {
@@ -1648,8 +1863,12 @@ class _MiCalendarioState extends State<_MiCalendario> {
             ),
           ),
           Container(
-            color: const Color(0xFFE9E8F2),
-            padding: const EdgeInsets.fromLTRB(8, 10, 8, 12),
+            margin: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: KipuColores.fondo,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            padding: const EdgeInsets.fromLTRB(4, 10, 4, 12),
             child: StreamBuilder<Set<String>>(
               stream: db.verFechasConEventos(
                 fechaClave(semana.first),
