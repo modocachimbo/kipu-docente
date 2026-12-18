@@ -303,20 +303,22 @@ class _FormularioState extends State<_Formulario> {
             }),
           ),
           const SizedBox(height: 16),
-          _BotonSocial(
-            letra: 'G',
-            color: const Color(0xFF4285F4),
-            texto: 'Continuar con Google',
-            onTap: () => _social('Google'),
-          ),
-          const SizedBox(height: 8),
-          _BotonSocial(
-            letra: 'f',
-            color: const Color(0xFF1877F2),
-            texto: 'Continuar con Facebook',
-            onTap: () => _social('Facebook'),
-          ),
-          const _Separador('o con tu correo'),
+          if (inicioSocialActivo) ...[
+            _BotonSocial(
+              letra: 'G',
+              color: const Color(0xFF4285F4),
+              texto: 'Continuar con Google',
+              onTap: () => _social('Google'),
+            ),
+            const SizedBox(height: 8),
+            _BotonSocial(
+              letra: 'f',
+              color: const Color(0xFF1877F2),
+              texto: 'Continuar con Facebook',
+              onTap: () => _social('Facebook'),
+            ),
+            const _Separador('o con tu correo'),
+          ],
           TextFormField(
             controller: _correo,
             keyboardType: TextInputType.emailAddress,
@@ -386,10 +388,9 @@ class _FormularioState extends State<_Formulario> {
                   builder: (ctx) => AlertDialog(
                     title: const Text('¿Olvidaste tu contraseña?'),
                     content: const Text(
-                      'Por ahora tu cuenta se guarda solo en este equipo, así '
-                      'que la contraseña no se puede recuperar por correo. '
-                      'Cuando se active el inicio con Google podrás entrar sin '
-                      'contraseña.',
+                      'Tu cuenta se guarda solo en este equipo. Para poner una '
+                      'contraseña nueva, toca «Crear cuenta» y escribe el '
+                      'mismo correo: tus datos se mantienen.',
                     ),
                     actions: [
                       FilledButton(
@@ -420,17 +421,17 @@ class _FormularioState extends State<_Formulario> {
             TextSpan(
               style: const TextStyle(fontSize: 12.5, color: KipuColores.gris),
               children: _crear
-                  ? const [
+                  ? [
                       TextSpan(
-                        text:
-                            'Después eliges: probar 7 días gratis o comprar '
-                            'tu plan.',
+                        text: cobrosActivos
+                            ? 'Después eliges: probar $diasPrueba días gratis '
+                                  'o comprar tu plan.'
+                            : 'Kipu es gratis. Tus datos se guardan en este '
+                                  'equipo.',
                       ),
                     ]
                   : [
-                      const TextSpan(
-                        text: 'Al continuar con Google o Facebook aceptas los ',
-                      ),
+                      const TextSpan(text: 'Al iniciar sesión aceptas los '),
                       ...legal,
                       const TextSpan(text: '.'),
                     ],

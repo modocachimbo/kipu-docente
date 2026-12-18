@@ -36,14 +36,13 @@ const politicaPrivacidad = DocumentoLegal(
       'Personales del Perú.',
   [
     SeccionLegal('1. Qué datos usamos', [
-      'Datos de tu cuenta: tu nombre, tu correo y, si entras con Google o '
-          'Facebook, el identificador que esa cuenta nos comparte. Si usas '
-          'contraseña, solo guardamos una versión cifrada de ella.',
+      'Datos de tu cuenta: tu nombre y tu correo. De tu contraseña solo '
+          'guardamos una versión cifrada, en tu dispositivo.',
       'Datos que tú registras: colegios, cursos, estudiantes, asistencia, '
           'notas, comentarios, horario, planificación y tu diario.',
-      'Datos de tu plan: si estás en la prueba gratis o en un plan de pago y '
-          'sus fechas. Los pagos los procesa Google Play; Kipu no ve ni guarda '
-          'los datos de tu tarjeta.',
+      'Kipu es gratis por ahora. Si más adelante hay planes de pago, los '
+          'cobrará Google Play; Kipu no verá ni guardará los datos de tu '
+          'tarjeta.',
     ]),
     SeccionLegal('2. Dónde se guardan', [
       'Todo lo que registras se guarda en tu dispositivo. Kipu funciona sin '
@@ -104,14 +103,11 @@ const terminosUso = DocumentoLegal(
           'acceso a tu cuenta y a tu dispositivo.',
       'Puedes cerrar sesión o borrar tu cuenta cuando quieras desde Mi cuenta.',
     ]),
-    SeccionLegal('3. Prueba gratis y planes', [
-      'Al crear tu cuenta puedes probar Kipu completo gratis durante '
-          '$_diasPrueba días, sin tarjeta.',
-      'Después necesitas un plan de pago: mensual (S/ 15) o anual (S/ 120). '
-          'Los pagos se hacen con Google Play y se renuevan solos hasta que '
-          'los canceles desde Google Play.',
-      'Las devoluciones siguen las reglas de Google Play.',
-      'Si tu prueba o tu plan termina, tus datos no se borran.',
+    SeccionLegal('3. Precio', [
+      'Kipu es gratis por ahora, con todas sus funciones.',
+      'Si más adelante ofrecemos planes de pago, te avisaremos dentro de la '
+          'app antes de cobrarte. Los pagos se harían con Google Play y nunca '
+          'se borrarían tus datos por no pagar.',
     ]),
     SeccionLegal('4. Tus datos', [
       'Los datos que registras son tuyos. Eres responsable de tener permiso '
@@ -142,4 +138,3 @@ const terminosUso = DocumentoLegal(
   ],
 );
 
-const _diasPrueba = 7;

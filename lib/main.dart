@@ -175,7 +175,9 @@ class _Puerta extends StatelessWidget {
             if (plan.connectionState == ConnectionState.waiting) {
               return _cargando;
             }
-            if (plan.data == null) return const ElegirPlan();
+            if (cobrosActivos && plan.data == null) {
+              return const ElegirPlan();
+            }
             return StreamBuilder<String?>(
               stream: db.verAjuste('nombre'),
               builder: (context, nombre) {
