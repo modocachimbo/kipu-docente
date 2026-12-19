@@ -300,20 +300,24 @@ class _ShellState extends State<Shell> {
                 ExpansionTile(
                   shape: const Border(),
                   initiallyExpanded: _secciones[_actual].grupo == _grupoConfig,
-                  leading: KipuIcon(
+                  leading: Cuadrito(
                     KipuIcono.ajustes,
-                    color: KipuColores.morado,
+                    colorSeccion(_grupoConfig),
+                    tam: 32,
                   ),
-                  title: const Text(_grupoConfig),
+                  title: const Text(
+                    _grupoConfig,
+                    style: TextStyle(fontWeight: FontWeight.w500),
+                  ),
                   children: [
                     for (var j = 0; j < _secciones.length; j++)
                       if (_secciones[j].grupo == _secciones[i].grupo)
                         ListTile(
                           contentPadding: const EdgeInsets.only(left: 56),
-                          leading: KipuIcon(
+                          leading: Cuadrito(
                             _secciones[j].icono,
-                            size: 20,
-                            color: KipuColores.morado,
+                            colorSeccion(_secciones[j].titulo),
+                            tam: 28,
                           ),
                           title: Text(_secciones[j].titulo),
                           onTap: () {
@@ -325,11 +329,15 @@ class _ShellState extends State<Shell> {
                 )
               else if (!_secciones[i].enBarra && _secciones[i].grupo == null)
                 ListTile(
-                  leading: KipuIcon(
+                  leading: Cuadrito(
                     _secciones[i].icono,
-                    color: KipuColores.morado,
+                    colorSeccion(_secciones[i].titulo),
+                    tam: 32,
                   ),
-                  title: Text(_secciones[i].titulo),
+                  title: Text(
+                    _secciones[i].titulo,
+                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  ),
                   onTap: () {
                     Navigator.pop(ctx);
                     _ir(i);

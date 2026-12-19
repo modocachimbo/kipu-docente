@@ -7,6 +7,7 @@ import '../data/cuenta.dart' show CuentaDb;
 import '../data/database.dart';
 import '../main.dart' show db;
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/ventana.dart';
 import 'cursos.dart' show colorColegio;
@@ -607,17 +608,22 @@ Future<Colegio?> _elegirColegio(
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
         ),
-        for (final c in colegios)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 22),
-            leading: CircleAvatar(
-              radius: 8,
-              backgroundColor: colorColegio(colegios, c.id),
-            ),
-            title: Text(c.nombre),
-            subtitle: c.lugar == null ? null : Text(c.lugar!),
-            onTap: () => Navigator.pop(ctx, c),
-          ),
+        _GrupoOpciones(
+          children: [
+            for (final c in colegios)
+              _OpcionFila(
+                icono: Cuadrito(
+                  KipuIcono.colegio,
+                  colorColegio(colegios, c.id),
+                  tam: 38,
+                ),
+                titulo: c.nombre,
+                detalle: c.lugar,
+                onTap: () => Navigator.pop(ctx, c),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
       ],
     ),
   );
@@ -649,36 +655,128 @@ Future<CursoConColegio?> _elegirCurso(
           ],
         ),
       ),
-      for (final c in cursos)
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 22),
-          selected: c.curso.id == actual,
-          leading: Container(
-            width: 44,
-            height: 30,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: claroDe(color),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              aula(c.curso),
-              style: TextStyle(
-                color: oscuroDe(color),
-                fontWeight: FontWeight.w700,
-                fontSize: 12.5,
+      _GrupoOpciones(
+        children: [
+          for (final c in cursos)
+            _OpcionFila(
+              icono: Container(
+                width: 44,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: claroDe(color),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Text(
+                  aula(c.curso),
+                  style: TextStyle(
+                    color: oscuroDe(color),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                  ),
+                ),
               ),
+              titulo: c.curso.nombre,
+              detalle: '${c.curso.grado} ${c.curso.seccion} · ${c.curso.nivel}',
+              elegida: c.curso.id == actual,
+              color: color,
+              onTap: () => Navigator.pop(ctx, c),
             ),
-          ),
-          title: Text(c.curso.nombre),
-          subtitle: Text(
-            '${c.curso.grado} ${c.curso.seccion} · ${c.curso.nivel}',
-          ),
-          onTap: () => Navigator.pop(ctx, c),
-        ),
+        ],
+      ),
+      const SizedBox(height: 8),
     ],
   ),
 );
+
+/// Lista agrupada (fondo gris claro, separadores) para las ventanas de elegir.
+class _GrupoOpciones extends StatelessWidget {
+  final List<Widget> children;
+  const _GrupoOpciones({required this.children});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Material(
+      color: const Color(0xFFF6F6FA),
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              const Divider(
+                height: 1,
+                thickness: 1,
+                indent: 66,
+                color: Color(0xFFE9E9F1),
+              ),
+            children[i],
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+class _OpcionFila extends StatelessWidget {
+  final Widget icono;
+  final String titulo;
+  final String? detalle;
+  final bool elegida;
+  final Color? color;
+  final VoidCallback onTap;
+  const _OpcionFila({
+    required this.icono,
+    required this.titulo,
+    this.detalle,
+    this.elegida = false,
+    this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Row(
+        children: [
+          SizedBox(width: 44, child: Center(child: icono)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  titulo,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                  ),
+                ),
+                if ((detalle ?? '').isNotEmpty)
+                  Text(
+                    detalle!,
+                    style: TextStyle(fontSize: 12.5, color: KipuColores.gris),
+                  ),
+              ],
+            ),
+          ),
+          if (elegida)
+            KipuIcon(
+              KipuIcono.check,
+              size: 20,
+              color: color ?? KipuColores.morado,
+            )
+          else
+            KipuIcon(KipuIcono.derecha, size: 18, color: KipuColores.gris),
+        ],
+      ),
+    ),
+  );
+}
 
 class _Datos {
   final List<Colegio> colegios;
@@ -750,22 +848,13 @@ class _Menu extends StatelessWidget {
       KipuIcono icono,
       String titulo,
       String detalle,
+      Color color,
     ) => PopupMenuItem(
       value: id,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       child: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: KipuColores.moradoClaro,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Center(
-              child: KipuIcon(icono, size: 19, color: KipuColores.morado),
-            ),
-          ),
+          Cuadrito(icono, color, tam: 34),
           const SizedBox(width: 12),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -782,27 +871,37 @@ class _Menu extends StatelessWidget {
     );
     return PopupMenuButton<String>(
       tooltip: 'Más opciones',
-      color: Colors.white,
-      surfaceTintColor: Colors.transparent,
-      position: PopupMenuPosition.under,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       onSelected: onElegir,
       itemBuilder: (_) => [
-        item('clase', KipuIcono.agregar, 'Agregar clase', 'Curso, día y hora'),
+        item(
+          'clase',
+          KipuIcono.agregar,
+          'Agregar clase',
+          'Curso, día y hora',
+          ColorAccion.agregar,
+        ),
         item(
           'franjas',
           KipuIcono.horario,
           'Horas y recreos',
           'De cada colegio',
+          ColorAccion.mover,
         ),
         item(
           'aviso',
           KipuIcono.campana,
           'Recordatorios',
           'Antes de cada clase',
+          const Color(0xFFE84393),
         ),
         const PopupMenuDivider(),
-        item('pdf', KipuIcono.descargar, 'Descargar PDF', 'Lo que ves ahora'),
+        item(
+          'pdf',
+          KipuIcono.descargar,
+          'Descargar PDF',
+          'Lo que ves ahora',
+          ColorAccion.pdf,
+        ),
       ],
       child: Container(
         width: 46,
