@@ -12,7 +12,8 @@ import 'package:kipu/data/database.dart';
 import 'package:kipu/main.dart' as app;
 import 'package:kipu/data/cuenta.dart';
 import 'package:kipu/data/demo.dart';
-import 'package:kipu/screens/inicio.dart' show BotonCampana, FotoPerfil;
+import 'package:kipu/screens/inicio.dart'
+    show BotonCampana, FotoPerfil, relojClases;
 import 'package:kipu/screens/shell.dart';
 import 'package:kipu/theme.dart';
 
@@ -103,6 +104,8 @@ Future<void> _foto(
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   setUpAll(() async {
+    // Viernes a media mañana: una clase terminada, una en curso y una por venir.
+    relojClases = () => DateTime(2026, 12, 18, 10, 20);
     await initializeDateFormatting('es_PE');
     await _fuentes();
   });
