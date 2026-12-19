@@ -644,24 +644,25 @@ class _PantallaEvaluacionState extends State<PantallaEvaluacion> {
             : const Text('Evaluación'),
         actions: [
           if (_buscando)
-            IconButton(
+            _BotonBarra(
               tooltip: 'Cerrar búsqueda',
-              onPressed: _cerrarBusqueda,
-              icon: KipuIcon(KipuIcono.cerrar, color: KipuColores.tinta),
+              icono: KipuIcono.cerrar,
+              onTap: _cerrarBusqueda,
             )
           else ...[
-            IconButton(
+            _BotonBarra(
               tooltip: 'Buscar',
-              onPressed: () => setState(() => _buscando = true),
-              icon: KipuIcon(KipuIcono.buscar, color: KipuColores.tinta),
+              icono: KipuIcono.buscar,
+              onTap: () => setState(() => _buscando = true),
             ),
-            IconButton(
+            const SizedBox(width: 8),
+            _BotonBarra(
               tooltip: 'Conversión a notas',
-              onPressed: () => editarTramos(context),
-              icon: KipuIcon(KipuIcono.ajustes, color: KipuColores.tinta),
+              icono: KipuIcono.ajustes,
+              onTap: () => editarTramos(context),
             ),
           ],
-          const SizedBox(width: 6),
+          const SizedBox(width: 14),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -881,9 +882,31 @@ class _PantallaEvaluacionState extends State<PantallaEvaluacion> {
       Row(
         children: [
           const Expanded(child: _Titulo('MIS CARPETAS')),
-          TextButton(
-            onPressed: _nuevaCarpeta,
-            child: const Text('+ Nueva carpeta'),
+          Material(
+            color: Color.lerp(ColorAccion.agregar, Colors.white, .88),
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: _nuevaCarpeta,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 7, 12, 7),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Cuadrito(KipuIcono.agregar, ColorAccion.agregar, tam: 24),
+                    const SizedBox(width: 7),
+                    Text(
+                      'Nueva carpeta',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color.lerp(ColorAccion.agregar, Colors.black, .3),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -1165,6 +1188,45 @@ class _Aviso extends StatelessWidget {
   );
 }
 
+/// Color propio de cada pestaña.
+Color _colorVista(_Vista v) => switch (v) {
+  _Vista.mios => const Color(0xFF4F5BD5),
+  _Vista.cneb => const Color(0xFF12A58C),
+  _Vista.libre => const Color(0xFFF39C12),
+};
+
+/// Botón cuadrado blanco de la barra de arriba.
+class _BotonBarra extends StatelessWidget {
+  final String tooltip;
+  final KipuIcono icono;
+  final VoidCallback onTap;
+  const _BotonBarra({
+    required this.tooltip,
+    required this.icono,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(13),
+        onTap: onTap,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Center(
+            child: KipuIcon(icono, size: 19, color: KipuColores.tinta),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class _Pestanas extends StatelessWidget {
   final List<(_Vista, String)> pestanas;
   final _Vista actual;
@@ -1188,7 +1250,7 @@ class _Pestanas extends StatelessWidget {
           for (final (v, t) in pestanas)
             Expanded(
               child: Material(
-                color: v == actual ? KipuColores.morado : Colors.transparent,
+                color: v == actual ? _colorVista(v) : Colors.transparent,
                 borderRadius: BorderRadius.circular(30),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(30),
@@ -1198,16 +1260,33 @@ class _Pestanas extends StatelessWidget {
                       vertical: 11,
                       horizontal: 6,
                     ),
-                    child: Text(
-                      t,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: v == actual ? Colors.white : KipuColores.tinta,
-                      ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (MediaQuery.sizeOf(context).width >= 520) ...[
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: v == actual ? Colors.white : _colorVista(v),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        ],
+                        Flexible(
+                          child: Text(
+                            t,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: v == actual ? Colors.white : KipuColores.tinta,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -1320,13 +1399,14 @@ class _CabeceraCarpeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      IconButton(
+      _BotonBarra(
         tooltip: 'Volver a mis carpetas',
-        onPressed: onVolver,
-        icon: KipuIcon(KipuIcono.izquierda, color: KipuColores.tinta),
+        icono: KipuIcono.izquierda,
+        onTap: onVolver,
       ),
-      KipuIcon(KipuIcono.carpeta, color: color, size: 26),
-      const SizedBox(width: 8),
+      const SizedBox(width: 10),
+      Cuadrito(KipuIcono.carpeta, color, tam: 38),
+      const SizedBox(width: 10),
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
