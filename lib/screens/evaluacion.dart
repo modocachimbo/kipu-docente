@@ -11,6 +11,7 @@ import '../data/instrumentos_excel.dart';
 import '../data/paises.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/ventana.dart';
 import 'cursos.dart' show confirmar;
@@ -1260,15 +1261,12 @@ class _TarjetaCarpeta extends StatelessWidget {
                         color: KipuColores.gris,
                       ),
                       onSelected: onAccion,
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: 'editar',
-                          child: Text('Renombrar o cambiar color'),
-                        ),
-                        PopupMenuItem(
-                          value: 'eliminar',
-                          child: Text('Eliminar carpeta'),
-                        ),
+                      itemBuilder: (_) => [
+                        itemMenu('editar', KipuIcono.editar,
+                            'Renombrar o cambiar color', ColorAccion.editar),
+                        itemMenu('eliminar', KipuIcono.borrar,
+                            'Eliminar carpeta', ColorAccion.borrar,
+                            peligro: true),
                       ],
                     )
                   else
@@ -1343,9 +1341,11 @@ class _CabeceraCarpeta extends StatelessWidget {
           tooltip: 'Opciones de la carpeta',
           onSelected: onAccion,
           icon: const Icon(Icons.more_vert),
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'editar', child: Text('Renombrar o cambiar color')),
-            PopupMenuItem(value: 'eliminar', child: Text('Eliminar carpeta')),
+          itemBuilder: (_) => [
+            itemMenu('editar', KipuIcono.editar, 'Renombrar o cambiar color',
+                ColorAccion.editar),
+            itemMenu('eliminar', KipuIcono.borrar, 'Eliminar carpeta',
+                ColorAccion.borrar, peligro: true),
           ],
         ),
     ],
@@ -1698,16 +1698,20 @@ class _TarjetaInstrumento extends StatelessWidget {
                   tooltip: 'Opciones',
                   onSelected: onAccion,
                   icon: const Icon(Icons.more_vert),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'editar', child: Text('Editar')),
-                    PopupMenuItem(value: 'mover', child: Text('Mover a carpeta')),
-                    PopupMenuItem(value: 'duplicar', child: Text('Duplicar')),
-                    PopupMenuItem(value: 'pdf', child: Text('Descargar PDF')),
-                    PopupMenuItem(
-                      value: 'excel',
-                      child: Text('Descargar en Excel'),
-                    ),
-                    PopupMenuItem(value: 'eliminar', child: Text('Eliminar')),
+                  itemBuilder: (_) => [
+                    itemMenu('editar', KipuIcono.editar, 'Editar',
+                        ColorAccion.editar),
+                    itemMenu('mover', KipuIcono.carpeta, 'Mover a carpeta',
+                        ColorAccion.mover),
+                    itemMenu('duplicar', KipuIcono.copiar, 'Duplicar',
+                        ColorAccion.copiar),
+                    itemMenu('pdf', KipuIcono.descargar, 'Descargar PDF',
+                        ColorAccion.pdf),
+                    itemMenu('excel', KipuIcono.descargar,
+                        'Descargar en Excel', ColorAccion.excel),
+                    const PopupMenuDivider(),
+                    itemMenu('eliminar', KipuIcono.borrar, 'Eliminar',
+                        ColorAccion.borrar, peligro: true),
                   ],
                 ),
             ],

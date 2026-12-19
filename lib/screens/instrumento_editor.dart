@@ -9,6 +9,7 @@ import '../data/paises.dart';
 import '../data/registro.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
 import 'cursos.dart' show confirmar;
 import 'evaluacion.dart' show colorNivel, numeroCorto;
@@ -715,10 +716,11 @@ class _Preguntas extends StatelessWidget {
                       },
                       itemBuilder: (_) => [
                         if (i > 0)
-                          const PopupMenuItem(value: 'arriba', child: Text('Subir')),
+                          itemMenu('arriba', KipuIcono.arriba, 'Subir', ColorAccion.subir),
                         if (i < x.items.length - 1)
-                          const PopupMenuItem(value: 'abajo', child: Text('Bajar')),
-                        const PopupMenuItem(value: 'quitar', child: Text('Quitar')),
+                          itemMenu('abajo', KipuIcono.abajo, 'Bajar', ColorAccion.subir),
+                        itemMenu('quitar', KipuIcono.borrar, 'Quitar', ColorAccion.borrar,
+                            peligro: true),
                       ],
                     ),
                   ],
@@ -1164,10 +1166,11 @@ class _Items extends StatelessWidget {
                   },
                   itemBuilder: (_) => [
                     if (i > 0)
-                      const PopupMenuItem(value: 'arriba', child: Text('Subir')),
+                      itemMenu('arriba', KipuIcono.arriba, 'Subir', ColorAccion.subir),
                     if (i < x.items.length - 1)
-                      const PopupMenuItem(value: 'abajo', child: Text('Bajar')),
-                    const PopupMenuItem(value: 'quitar', child: Text('Quitar')),
+                      itemMenu('abajo', KipuIcono.abajo, 'Bajar', ColorAccion.subir),
+                    itemMenu('quitar', KipuIcono.borrar, 'Quitar', ColorAccion.borrar,
+                        peligro: true),
                   ],
                 ),
               ],
@@ -1451,19 +1454,13 @@ class _TablaRubrica extends StatelessWidget {
                                     },
                                     itemBuilder: (_) => [
                                       if (i > 0)
-                                        const PopupMenuItem(
-                                          value: 'arriba',
-                                          child: Text('Subir'),
-                                        ),
+                                        itemMenu('arriba', KipuIcono.arriba, 'Subir',
+                                            ColorAccion.subir),
                                       if (i < x.items.length - 1)
-                                        const PopupMenuItem(
-                                          value: 'abajo',
-                                          child: Text('Bajar'),
-                                        ),
-                                      const PopupMenuItem(
-                                        value: 'quitar',
-                                        child: Text('Quitar criterio'),
-                                      ),
+                                        itemMenu('abajo', KipuIcono.abajo, 'Bajar',
+                                            ColorAccion.subir),
+                                      itemMenu('quitar', KipuIcono.borrar, 'Quitar criterio',
+                                          ColorAccion.borrar, peligro: true),
                                     ],
                                   ),
                                 ],

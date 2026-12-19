@@ -9,6 +9,7 @@ import '../data/evaluacion_db.dart';
 import '../data/planificacion.dart';
 import '../main.dart' show db;
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/calendario_rango.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/ventana.dart';
@@ -246,25 +247,12 @@ class _MenuAnio extends StatelessWidget {
     icon: KipuIcon(KipuIcono.menu, color: KipuColores.tinta),
     onSelected: onElegir,
     itemBuilder: (_) => [
-      PopupMenuItem(
-        value: 'descargar',
-        child: Row(
-          children: [
-            KipuIcon(KipuIcono.descargar, size: 20, color: KipuColores.morado),
-            const SizedBox(width: 12),
-            const Text('Descargar'),
-          ],
-        ),
-      ),
-      PopupMenuItem(
-        value: 'copiar',
-        child: Row(
-          children: [
-            KipuIcon(KipuIcono.copiar, size: 20, color: KipuColores.morado),
-            const SizedBox(width: 12),
-            const Text('Copiar a otra sección'),
-          ],
-        ),
+      itemMenu('descargar', KipuIcono.descargar, 'Descargar', ColorAccion.pdf),
+      itemMenu(
+        'copiar',
+        KipuIcono.copiar,
+        'Copiar a otra sección',
+        ColorAccion.copiar,
       ),
     ],
   );

@@ -9,6 +9,7 @@ import '../data/registro.dart' show tituloNombre;
 import '../data/reportes.dart';
 import '../main.dart' show db;
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/graficos.dart';
 import '../widgets/kipu_icono.dart';
 import 'cursos.dart' show colorColegio;
@@ -145,9 +146,11 @@ class _PantallaReportesState extends State<PantallaReportes> {
               enabled: s.hasData && s.data!.isNotEmpty,
               icon: KipuIcon(KipuIcono.descargar, color: KipuColores.tinta),
               onSelected: (f) => _descargar(f, s.data!, cfg, anio),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'pdf', child: Text('Reporte de notas (PDF)')),
-                PopupMenuItem(value: 'xlsx', child: Text('Reporte de notas (Excel)')),
+              itemBuilder: (_) => [
+                itemMenu('pdf', KipuIcono.descargar, 'Reporte de notas (PDF)',
+                    ColorAccion.pdf),
+                itemMenu('xlsx', KipuIcono.descargar,
+                    'Reporte de notas (Excel)', ColorAccion.excel),
               ],
             ),
           ),

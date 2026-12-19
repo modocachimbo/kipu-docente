@@ -12,6 +12,7 @@ import '../data/instrumentos.dart';
 import '../data/planificacion.dart';
 import '../main.dart' show db;
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/calendario_rango.dart';
 import '../widgets/kipu_icono.dart';
 import 'horario_datos.dart';
@@ -192,9 +193,20 @@ class _PantallaUnidadState extends State<PantallaUnidad> {
           if (o == 'borrar') _borrar(context, c);
           if (o == 'mover') _mover(context, c);
         },
-        itemBuilder: (_) => const [
-          PopupMenuItem(value: 'mover', child: Text('Cambiar de periodo')),
-          PopupMenuItem(value: 'borrar', child: Text('Borrar unidad')),
+        itemBuilder: (_) => [
+          itemMenu(
+            'mover',
+            KipuIcono.calendario,
+            'Cambiar de periodo',
+            ColorAccion.mover,
+          ),
+          itemMenu(
+            'borrar',
+            KipuIcono.borrar,
+            'Borrar unidad',
+            ColorAccion.borrar,
+            peligro: true,
+          ),
         ],
       ),
       const SizedBox(width: 8),

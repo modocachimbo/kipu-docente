@@ -178,6 +178,21 @@ ThemeData kipuTema() {
         const TextStyle(fontFamily: 'Outfit', fontSize: 12),
       ),
     ),
+    // Todos los menús ⋮ de la app: blancos, redondeados y debajo del botón.
+    popupMenuTheme: PopupMenuThemeData(
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      elevation: 8,
+      shadowColor: Colors.black26,
+      position: PopupMenuPosition.under,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      textStyle: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        color: KipuColores.tinta,
+      ),
+    ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: KipuColores.morado,
       foregroundColor: Colors.white,
