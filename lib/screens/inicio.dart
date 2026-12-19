@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:file_picker/file_picker.dart';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../data/academico.dart';
 import '../data/colores_notas.dart';
 import '../data/cuenta.dart' show Plan, cobrosActivos, CuentaDb;
-import '../data/registro.dart' show RegistroDb;
+import '../data/registro.dart' show RegistroDb, tituloNombre;
+import '../data/reportes.dart';
 import '../data/database.dart';
 import '../data/demo.dart';
 import '../data/frases.dart';
@@ -18,10 +21,12 @@ import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/para_hoy.dart';
 import '../widgets/ventana.dart';
+import 'apoyo_exportar.dart';
 import 'asistencia.dart' show estadosAsistencia, fechaClave;
 import 'cuenta.dart' show abrirMenuCuenta;
 import 'cursos.dart' show colorColegio;
 import 'ficha_estudiante.dart' show abrirFicha;
+import 'estudiantes.dart' show AvatarEstudiante;
 import 'shell.dart' show irASeccion;
 
 String _mayuscula(String s) =>
@@ -1920,96 +1925,149 @@ class _BarraDia extends StatelessWidget {
 
 // ---------------------------------------------------------------- Necesitan apoyo
 
-class _NecesitanApoyo extends StatelessWidget {
+/// Estudiantes que necesitan apoyo en el año, con los mismos criterios de
+/// Reportes. Muestra los más urgentes y descarga el PDF por colegio, grado
+/// y sección.
+class _NecesitanApoyo extends StatefulWidget {
   const _NecesitanApoyo();
 
   @override
+  State<_NecesitanApoyo> createState() => _NecesitanApoyoState();
+}
+
+class _NecesitanApoyoState extends State<_NecesitanApoyo> {
+  late final Future<(List<Riesgo>, List<CursoConColegio>, int)> _carga =
+      _cargar();
+
+  Future<(List<Riesgo>, List<CursoConColegio>, int)> _cargar() async {
+    final anio = await db.verAnioActivo().first;
+    final cfg = await db.verConfigAcademica(anio).first;
+    final cursos = await db.verCursos().first;
+    final r = <Riesgo>[];
+    // De a uno: cada curso recalcula sus promedios antes de leerlos.
+    for (final c in cursos) {
+      r.addAll(enRiesgo(await db.datosCurso(c, cfg), null, anio));
+    }
+    r.sort((a, b) => b.peso.compareTo(a.peso));
+    return (r, cursos, anio);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return StreamBuilder(
-      stream: db.verNecesitanApoyo(),
+    return FutureBuilder(
+      future: _carga,
       builder: (context, snap) {
-        final lista = snap.data ?? [];
-        if (lista.isEmpty) return const SizedBox.shrink();
+        final d = snap.data;
+        if (d == null) return const SizedBox.shrink();
+        final (lista, cursos, anio) = d;
+        if (cursos.every((c) => c.totalEstudiantes == 0)) {
+          return const SizedBox.shrink();
+        }
+        final color = colorSeccion('Estudiantes');
         return _Tarjeta(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: KipuColores.morado,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const KipuIcon(
-                      KipuIcono.estudiantes,
-                      size: 20,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'NECESITAN APOYO',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        Text(
-                          'Más notas en inicio (C) y más faltas',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: KipuColores.gris,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              _TituloTarjeta(
+                titulo: 'Necesitan apoyo',
+                icono: KipuIcono.aviso,
+                color: color,
+                accion: _BotonPdf(
+                  color: color,
+                  onTap: () => _descargarApoyo(context, lista, cursos, anio),
+                ),
               ),
-              const SizedBox(height: 8),
-              for (final a in lista)
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: Color(0xFFE6E3F5), width: 1),
-                    ),
-                  ),
-                  child: Row(
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.only(left: 46),
+                child: Text.rich(
+                  TextSpan(
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${a.estudiante.apellidos}, ${a.estudiante.nombres}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            if (a.curso != null)
-                              Text(
-                                '${a.curso!.curso.nombre} · ${a.curso!.curso.grado} ${a.curso!.curso.seccion} · ${a.curso!.colegio.nombre}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: KipuColores.morado,
-                                ),
-                              ),
-                          ],
+                      TextSpan(
+                        text: lista.isEmpty
+                            ? 'Nadie por ahora. '
+                            : '${lista.length} '
+                                  '${lista.length == 1 ? 'estudiante' : 'estudiantes'}'
+                                  ' en el año. ',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: KipuColores.tinta,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      _Etiqueta('${a.c} C', const Color(0xFFF2994A)),
-                      const SizedBox(width: 6),
-                      _Etiqueta('${a.faltas} F', const Color(0xFFE5566B)),
+                      const TextSpan(text: 'Por notas, faltas o conducta.'),
                     ],
+                  ),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: KipuColores.gris,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (lista.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF6F6FA),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Row(
+                    children: [
+                      KipuIcon(
+                        KipuIcono.sonrisa,
+                        size: 26,
+                        color: Color(0xFF12C27E),
+                      ),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          '¡Todos van bien! Nadie tiene notas desaprobadas '
+                          'ni muchas faltas.',
+                          style: TextStyle(color: KipuColores.tinta),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF6F6FA),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < lista.length && i < 5; i++) ...[
+                        if (i > 0)
+                          const Divider(
+                            height: 1,
+                            thickness: 1,
+                            indent: 66,
+                            color: Color(0xFFE7E7EF),
+                          ),
+                        _FilaApoyo(riesgo: lista[i]),
+                      ],
+                    ],
+                  ),
+                ),
+              if (lista.length > 5)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => irASeccion('Reportes'),
+                    style: TextButton.styleFrom(foregroundColor: color),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Ver los ${lista.length} en Reportes',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(width: 4),
+                        const KipuIcon(KipuIcono.derecha, size: 16),
+                      ],
+                    ),
                   ),
                 ),
             ],
@@ -2020,22 +2078,388 @@ class _NecesitanApoyo extends StatelessWidget {
   }
 }
 
-class _Etiqueta extends StatelessWidget {
+class _BotonPdf extends StatelessWidget {
+  final Color color;
+  final VoidCallback onTap;
+  const _BotonPdf({required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: color.withValues(alpha: .1),
+    borderRadius: BorderRadius.circular(20),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 36),
+        padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            KipuIcon(KipuIcono.descargar, size: 17, color: color),
+            const SizedBox(width: 6),
+            Text(
+              'PDF',
+              style: TextStyle(
+                color: color,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _FilaApoyo extends StatelessWidget {
+  final Riesgo riesgo;
+  const _FilaApoyo({required this.riesgo});
+
+  Color _colorMotivo(String m) => m.startsWith('Promedio')
+      ? const Color(0xFFE5484D)
+      : m.startsWith('Bajó')
+      ? const Color(0xFFF08A24)
+      : m.contains('faltas')
+      ? const Color(0xFFC13BD9)
+      : const Color(0xFF8B5CF6);
+
+  @override
+  Widget build(BuildContext context) {
+    final e = riesgo.estudiante;
+    final c = riesgo.curso.curso;
+    final (prioridad, colorP) = prioridadApoyo(riesgo.peso);
+    return InkWell(
+      onTap: () => _abrirFichaDe(context, e, c),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Row(
+          children: [
+            AvatarEstudiante(e, tam: 40),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${tituloNombre(e.apellidos)}, ${tituloNombre(e.nombres)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: KipuColores.tinta,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    '${c.curso.nombre} · ${c.curso.grado} ${c.curso.seccion} · ${c.colegio.nombre}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: KipuColores.gris,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 4,
+                    children: [
+                      for (final m in riesgo.motivos)
+                        _Motivo(m, _colorMotivo(m)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            _PastillaClase(prioridad, colorP),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Motivo extends StatelessWidget {
   final String texto;
   final Color color;
-  const _Etiqueta(this.texto, this.color);
+  const _Motivo(this.texto, this.color);
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
     decoration: BoxDecoration(
-      color: color.withValues(alpha: .14),
+      color: color.withValues(alpha: .1),
       borderRadius: BorderRadius.circular(8),
     ),
     child: Text(
       texto,
-      style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
+      style: TextStyle(
+        color: color,
+        fontSize: 11.5,
+        fontWeight: FontWeight.w600,
+      ),
     ),
+  );
+}
+
+/// Ventana para elegir colegio, grado y sección y descargar el PDF.
+Future<void> _descargarApoyo(
+  BuildContext context,
+  List<Riesgo> lista,
+  List<CursoConColegio> cursos,
+  int anio,
+) async {
+  final r = await ventanaCentrada<(List<Riesgo>, String)>(
+    context: context,
+    ancho: 440,
+    builder: (_) => _FiltroApoyo(lista: lista, cursos: cursos),
+  );
+  if (r == null) return;
+  final (elegidos, filtro) = r;
+  final docente = await db.leerAjuste('nombre') ?? '';
+  final bytes = await pdfApoyo(
+    lista: elegidos,
+    filtro: filtro,
+    docente: docente,
+    anio: anio,
+    firma: await db.leerFirmaDocente(),
+  );
+  final nombre = filtro
+      .replaceAll('·', '')
+      .replaceAll(RegExp(r'[^A-Za-zÁÉÍÓÚáéíóúÑñ0-9 ]'), '')
+      .trim()
+      .replaceAll(RegExp(r'\s+'), '-');
+  await FilePicker.saveFile(
+    fileName: 'Necesitan-apoyo-$nombre.pdf',
+    bytes: bytes,
+    mimeType: 'application/pdf',
+  );
+}
+
+class _FiltroApoyo extends StatefulWidget {
+  final List<Riesgo> lista;
+  final List<CursoConColegio> cursos;
+  const _FiltroApoyo({required this.lista, required this.cursos});
+
+  @override
+  State<_FiltroApoyo> createState() => _FiltroApoyoState();
+}
+
+class _FiltroApoyoState extends State<_FiltroApoyo> {
+  int? _colegio;
+  String? _grado;
+  String? _seccion;
+
+  bool _pasa(CursoConColegio c) =>
+      (_colegio == null || c.colegio.id == _colegio) &&
+      (_grado == null || c.curso.grado == _grado) &&
+      (_seccion == null || c.curso.seccion == _seccion);
+
+  @override
+  Widget build(BuildContext context) {
+    final color = colorSeccion('Estudiantes');
+    final colegios = {
+      for (final c in widget.cursos) c.colegio.id: c.colegio.nombre,
+    };
+    final grados = {
+      for (final c in widget.cursos)
+        if (_colegio == null || c.colegio.id == _colegio) c.curso.grado,
+    }.toList()..sort();
+    final secciones = {
+      for (final c in widget.cursos)
+        if ((_colegio == null || c.colegio.id == _colegio) &&
+            (_grado == null || c.curso.grado == _grado))
+          c.curso.seccion,
+    }.toList()..sort();
+    final elegidos = [
+      for (final r in widget.lista)
+        if (_pasa(r.curso.curso)) r,
+    ];
+    final filtro = [
+      _colegio == null ? 'Todos los colegios' : colegios[_colegio]!,
+      if (_grado != null) _grado!,
+      if (_seccion != null) 'Sección $_seccion',
+    ].join(' · ');
+    final en = filtro.replaceFirst('Todos los', 'todos los');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Cuadrito(KipuIcono.descargar, color, tam: 34),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Descargar PDF',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: KipuColores.tinta,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Elige de quiénes. Deja «Todos» para incluir a todos.',
+            style: TextStyle(fontSize: 13, color: KipuColores.gris),
+          ),
+          const SizedBox(height: 14),
+          _CampoFiltro<int>(
+            etiqueta: 'Colegio',
+            valor: _colegio,
+            opciones: colegios,
+            onCambio: (v) => setState(() {
+              _colegio = v;
+              _grado = null;
+              _seccion = null;
+            }),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _CampoFiltro<String>(
+                  etiqueta: 'Grado',
+                  valor: _grado,
+                  opciones: {for (final g in grados) g: g},
+                  onCambio: (v) => setState(() {
+                    _grado = v;
+                    _seccion = null;
+                  }),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _CampoFiltro<String>(
+                  etiqueta: 'Sección',
+                  valor: _seccion,
+                  opciones: {for (final s in secciones) s: s},
+                  onCambio: (v) => setState(() => _seccion = v),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .08),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                KipuIcon(KipuIcono.estudiantes, size: 20, color: color),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    elegidos.isEmpty
+                        ? 'Nadie necesita apoyo en $en.'
+                        : '${elegidos.length} '
+                              '${elegidos.length == 1 ? 'estudiante' : 'estudiantes'}'
+                              ' en $en.',
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      color: KipuColores.tinta,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                  ),
+                  child: const Text('Cancelar'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: elegidos.isEmpty
+                      ? null
+                      : () => Navigator.pop(context, (elegidos, filtro)),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: color,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                  ),
+                  icon: const KipuIcon(
+                    KipuIcono.descargar,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                  label: const Text(
+                    'Descargar',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lista desplegable con «Todos» como primera opción (valor null).
+class _CampoFiltro<T> extends StatelessWidget {
+  final String etiqueta;
+  final T? valor;
+  final Map<T, String> opciones;
+  final ValueChanged<T?> onCambio;
+  const _CampoFiltro({
+    required this.etiqueta,
+    required this.valor,
+    required this.opciones,
+    required this.onCambio,
+  });
+
+  @override
+  Widget build(BuildContext context) => DropdownButtonFormField<T?>(
+    initialValue: valor,
+    isExpanded: true,
+    borderRadius: BorderRadius.circular(16),
+    dropdownColor: Colors.white,
+    decoration: InputDecoration(
+      labelText: etiqueta,
+      filled: true,
+      fillColor: const Color(0xFFF6F6FA),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+    ),
+    items: [
+      const DropdownMenuItem(value: null, child: Text('Todos')),
+      for (final o in opciones.entries)
+        DropdownMenuItem(
+          value: o.key,
+          child: Text(o.value, overflow: TextOverflow.ellipsis),
+        ),
+    ],
+    onChanged: onCambio,
   );
 }
 

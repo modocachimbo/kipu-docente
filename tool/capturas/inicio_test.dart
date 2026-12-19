@@ -55,6 +55,7 @@ Future<void> _foto(
   bool demo = false,
   bool plegado = false,
   String? buscar,
+  bool pdf = false,
 }) async {
   await _tam(t, s, dpr);
   await t.runAsync(() async {
@@ -95,6 +96,17 @@ Future<void> _foto(
       }
     }
     await t.pump(const Duration(seconds: 1));
+  }
+  if (pdf) {
+    debugDisableShadows = false;
+    addTearDown(() => debugDisableShadows = true);
+    await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 2)));
+    await t.pump(const Duration(seconds: 1));
+    if (nombre.contains('ventana')) {
+      await t.tap(find.text('PDF'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+    }
   }
   await expectLater(find.byType(MaterialApp), matchesGoldenFile(nombre));
   await t.pumpWidget(const SizedBox());
@@ -204,5 +216,27 @@ void main() {
   testWidgets(
     'celular',
     (t) => _foto(t, const Size(390, 844), 2, 'inicio-celular.png', demo: true),
+  );
+  testWidgets(
+    'apoyo',
+    (t) => _foto(
+      t,
+      const Size(1366, 1500),
+      1,
+      'inicio-apoyo.png',
+      demo: true,
+      pdf: true,
+    ),
+  );
+  testWidgets(
+    'apoyo ventana',
+    (t) => _foto(
+      t,
+      const Size(1366, 1500),
+      1,
+      'inicio-apoyo-ventana.png',
+      demo: true,
+      pdf: true,
+    ),
   );
 }
