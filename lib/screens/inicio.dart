@@ -10,6 +10,7 @@ import '../data/cuenta.dart' show Plan, cobrosActivos, CuentaDb;
 import '../data/registro.dart' show RegistroDb;
 import '../data/database.dart';
 import '../data/demo.dart';
+import '../data/diario_db.dart' show colorTipoEvento, nombreTipoEvento;
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
@@ -58,7 +59,7 @@ class Inicio extends StatelessWidget {
                 const _ClasesDeHoy(),
                 const SizedBox(height: 16),
               ],
-              const _MiCalendario(),
+              const MiCalendario(),
             ];
             final relleno = EdgeInsets.fromLTRB(
               ancho < 640 ? 16 : 24,
@@ -1175,9 +1176,40 @@ class _Filtro<T> extends StatelessWidget {
     return PopupMenuButton<T>(
       initialValue: valor,
       onSelected: onCambio,
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      elevation: 8,
+      shadowColor: const Color(0x331F1B2E),
+      position: PopupMenuPosition.under,
+      constraints: const BoxConstraints(minWidth: 180, maxHeight: 360),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       itemBuilder: (_) => [
         for (final o in opciones.entries)
-          PopupMenuItem(value: o.key, child: Text(o.value)),
+          PopupMenuItem(
+            value: o.key,
+            height: 44,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    o.value,
+                    style: TextStyle(
+                      color: KipuColores.tinta,
+                      fontWeight: o.key == valor
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                    ),
+                  ),
+                ),
+                if (o.key == valor)
+                  KipuIcon(
+                    KipuIcono.check,
+                    size: 18,
+                    color: KipuColores.morado,
+                  ),
+              ],
+            ),
+          ),
       ],
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
@@ -2395,30 +2427,48 @@ class _EstadoAsistenciaClase extends StatelessWidget {
   }
 }
 
-class _MiCalendario extends StatefulWidget {
-  const _MiCalendario();
+/// Tarjeta «Mi calendario» de Inicio: semana con flechas, selector de mes en
+/// cuadrícula y la agenda del día en un grupo con íconos por tipo.
+class MiCalendario extends StatefulWidget {
+  const MiCalendario({super.key});
 
   @override
-  State<_MiCalendario> createState() => _MiCalendarioState();
+  State<MiCalendario> createState() => _MiCalendarioState();
 }
 
-class _MiCalendarioState extends State<_MiCalendario> {
-  DateTime _dia = DateUtils.dateOnly(DateTime.now());
+class _MiCalendarioState extends State<MiCalendario> {
+  late DateTime _dia = DateUtils.dateOnly(relojClases());
 
   DateTime get _domingo => _dia.subtract(Duration(days: _dia.weekday % 7));
 
-  void _cambiarMes(int mes) {
-    final ultimo = DateUtils.getDaysInMonth(_dia.year, mes);
-    setState(() => _dia = DateTime(_dia.year, mes, min(_dia.day, ultimo)));
+  void _moverSemana(int n) =>
+      setState(() => _dia = DateUtils.addDaysToDate(_dia, 7 * n));
+
+  Future<void> _elegirMes(Color color) async {
+    final hoy = DateUtils.dateOnly(relojClases());
+    final r = await ventanaCentrada<DateTime>(
+      context: context,
+      ancho: 380,
+      builder: (_) => _ElegirMes(inicial: _dia, hoy: hoy, color: color),
+    );
+    if (r == null || !mounted) return;
+    setState(
+      () => _dia = r.year == hoy.year && r.month == hoy.month
+          ? hoy
+          : DateTime(r.year, r.month, 1),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final color = colorSeccion('Mi diario');
+    final ahora = relojClases();
+    final hoy = DateUtils.dateOnly(ahora);
     final semana = [
-      for (var i = 0; i < 7; i++) _domingo.add(Duration(days: i)),
+      for (var i = 0; i < 7; i++) DateUtils.addDaysToDate(_domingo, i),
     ];
-    const letras = ['Dom', 'Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab'];
-    final hoy = DateUtils.dateOnly(DateTime.now());
+    const letras = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+    final mes = _mayuscula(DateFormat('MMMM y', 'es_PE').format(_dia));
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -2430,25 +2480,15 @@ class _MiCalendarioState extends State<_MiCalendario> {
           _Cabecera(
             titulo: 'Mi calendario',
             icono: KipuIcono.calendario,
-            color: colorSeccion('Mi diario'),
-            accion: _Filtro<int>(
-              valor: _dia.month,
-              opciones: {
-                for (var m = 1; m <= 12; m++)
-                  m: _mayuscula(
-                    DateFormat('MMMM', 'es_PE').format(DateTime(2000, m)),
-                  ),
-              },
-              onCambio: _cambiarMes,
+            color: color,
+            accion: _BotonMes(
+              texto: mes,
+              color: color,
+              onTap: () => _elegirMes(color),
             ),
           ),
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: KipuColores.fondo,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            padding: const EdgeInsets.fromLTRB(4, 10, 4, 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             child: StreamBuilder<Set<String>>(
               stream: db.verFechasConEventos(
                 fechaClave(semana.first),
@@ -2458,96 +2498,142 @@ class _MiCalendarioState extends State<_MiCalendario> {
                 final conEventos = snap.data ?? {};
                 return Row(
                   children: [
+                    _Flecha(
+                      icono: KipuIcono.izquierda,
+                      tooltip: 'Semana anterior',
+                      onTap: () => _moverSemana(-1),
+                    ),
                     for (var i = 0; i < 7; i++)
                       Expanded(
-                        child: GestureDetector(
-                          onTap: () => setState(() => _dia = semana[i]),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            margin: const EdgeInsets.symmetric(horizontal: 2),
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            decoration: BoxDecoration(
-                              color: semana[i] == _dia
-                                  ? KipuColores.morado
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  letras[i],
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: semana[i] == _dia
-                                        ? Colors.white
-                                        : KipuColores.tinta,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  '${semana[i].day}',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    color: semana[i] == _dia
-                                        ? Colors.white
-                                        : (semana[i] == hoy
-                                              ? KipuColores.morado
-                                              : KipuColores.tinta),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Container(
-                                  width: 5,
-                                  height: 5,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color:
-                                        conEventos.contains(
-                                          fechaClave(semana[i]),
-                                        )
-                                        ? (semana[i] == _dia
-                                              ? Colors.white
-                                              : KipuColores.morado)
-                                        : Colors.transparent,
-                                  ),
-                                ),
-                              ],
-                            ),
+                        child: _DiaSemana(
+                          letra: letras[i],
+                          dia: semana[i],
+                          elegido: semana[i] == _dia,
+                          esHoy: semana[i] == hoy,
+                          conEventos: conEventos.contains(
+                            fechaClave(semana[i]),
                           ),
+                          color: color,
+                          onTap: () => setState(() => _dia = semana[i]),
                         ),
                       ),
+                    _Flecha(
+                      icono: KipuIcono.derecha,
+                      tooltip: 'Semana siguiente',
+                      onTap: () => _moverSemana(1),
+                    ),
                   ],
                 );
               },
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
             child: StreamBuilder<List<Evento>>(
               stream: db.verEventos(fechaClave(_dia)),
               builder: (context, snap) {
                 final eventos = snap.data ?? [];
+                final esHoy = _dia == hoy;
+                final cuantos = eventos.length;
                 return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      DateFormat("MMMM, d", 'es_PE').format(_dia).toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: _mayuscula(
+                                    DateFormat(
+                                      "EEEE d 'de' MMMM",
+                                      'es_PE',
+                                    ).format(_dia),
+                                  ),
+                                ),
+                                if (cuantos > 0)
+                                  TextSpan(
+                                    text:
+                                        '  ·  $cuantos '
+                                        '${cuantos == 1 ? 'evento' : 'eventos'}',
+                                    style: const TextStyle(
+                                      color: KipuColores.gris,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              color: KipuColores.tinta,
+                            ),
+                          ),
+                        ),
+                        if (esHoy)
+                          _PastillaClase('Hoy', color)
+                        else
+                          _AccionChica(
+                            texto: 'Ir a hoy',
+                            color: color,
+                            onTap: () => setState(() => _dia = hoy),
+                          ),
+                      ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
                     if (eventos.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 14),
-                        child: Text(
-                          'Sin pendientes este día.',
-                          style: TextStyle(color: KipuColores.gris),
+                      _SinEventos(color: color)
+                    else
+                      Container(
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF6F6FA),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < eventos.length; i++) ...[
+                              if (i > 0)
+                                const Divider(
+                                  height: 1,
+                                  thickness: 1,
+                                  indent: 62,
+                                  color: Color(0xFFE7E7EF),
+                                ),
+                              _FilaEvento(
+                                evento: eventos[i],
+                                pasado:
+                                    esHoy &&
+                                    eventos[i].hora != null &&
+                                    eventos[i].hora!.compareTo(
+                                          DateFormat('HH:mm').format(ahora),
+                                        ) <
+                                        0,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
-                    for (final e in eventos) _FilaEvento(evento: e),
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => irASeccion('Mi diario'),
+                        style: TextButton.styleFrom(foregroundColor: color),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Ver mi calendario',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            SizedBox(width: 4),
+                            KipuIcon(KipuIcono.derecha, size: 16),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 );
               },
@@ -2559,83 +2645,488 @@ class _MiCalendarioState extends State<_MiCalendario> {
   }
 }
 
-class _FilaEvento extends StatelessWidget {
-  final Evento evento;
-  const _FilaEvento({required this.evento});
+/// Botón del mes en la cabecera: abre la cuadrícula de meses.
+class _BotonMes extends StatelessWidget {
+  final String texto;
+  final Color color;
+  final VoidCallback onTap;
+  const _BotonMes({
+    required this.texto,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: color.withValues(alpha: .1),
+    borderRadius: BorderRadius.circular(20),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 36),
+        padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              texto,
+              style: TextStyle(
+                color: color,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 2),
+            KipuIcon(KipuIcono.abajo, size: 18, color: color),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _Flecha extends StatelessWidget {
+  final KipuIcono icono;
+  final String tooltip;
+  final VoidCallback onTap;
+  const _Flecha({
+    required this.icono,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    onPressed: onTap,
+    tooltip: tooltip,
+    constraints: const BoxConstraints(minWidth: 36, minHeight: 48),
+    padding: EdgeInsets.zero,
+    icon: KipuIcon(icono, size: 20, color: KipuColores.gris),
+  );
+}
+
+class _DiaSemana extends StatelessWidget {
+  final String letra;
+  final DateTime dia;
+  final bool elegido;
+  final bool esHoy;
+  final bool conEventos;
+  final Color color;
+  final VoidCallback onTap;
+  const _DiaSemana({
+    required this.letra,
+    required this.dia,
+    required this.elegido,
+    required this.esHoy,
+    required this.conEventos,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(14),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        children: [
+          Text(
+            letra,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: esHoy ? color : KipuColores.gris,
+            ),
+          ),
+          const SizedBox(height: 6),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: elegido ? degradadoSeccion(color) : null,
+              border: !elegido && esHoy
+                  ? Border.all(color: color, width: 1.6)
+                  : null,
+              boxShadow: elegido
+                  ? [
+                      BoxShadow(
+                        color: color.withValues(alpha: .35),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Text(
+              '${dia.day}',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: elegido || esHoy
+                    ? FontWeight.w700
+                    : FontWeight.w500,
+                color: elegido
+                    ? Colors.white
+                    : (esHoy ? color : KipuColores.tinta),
+              ),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: conEventos ? color : Colors.transparent,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _AccionChica extends StatelessWidget {
+  final String texto;
+  final Color color;
+  final VoidCallback onTap;
+  const _AccionChica({
+    required this.texto,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(20),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        border: Border.all(color: color.withValues(alpha: .5)),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        texto,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
+    ),
+  );
+}
+
+class _SinEventos extends StatelessWidget {
+  final Color color;
+  const _SinEventos({required this.color});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF6F6FA),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
+      children: [
+        Container(
+          width: 48,
+          height: 48,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: .12),
+            shape: BoxShape.circle,
+          ),
+          child: KipuIcon(KipuIcono.calendario, size: 24, color: color),
+        ),
+        const SizedBox(height: 10),
+        const Text(
+          'Día libre',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: KipuColores.tinta,
+          ),
+        ),
+        const SizedBox(height: 2),
+        const Text(
+          'No tienes eventos ni cumpleaños este día.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13, color: KipuColores.gris),
+        ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: () => irASeccion('Mi diario'),
+          style: FilledButton.styleFrom(
+            backgroundColor: color,
+            foregroundColor: Colors.white,
+            minimumSize: const Size(0, 42),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(21),
+            ),
+          ),
+          icon: const KipuIcon(
+            KipuIcono.agregar,
+            size: 18,
+            color: Colors.white,
+          ),
+          label: const Text(
+            'Agregar evento',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Ventana para elegir mes y año en una cuadrícula.
+class _ElegirMes extends StatefulWidget {
+  final DateTime inicial;
+  final DateTime hoy;
+  final Color color;
+  const _ElegirMes({
+    required this.inicial,
+    required this.hoy,
+    required this.color,
+  });
+
+  @override
+  State<_ElegirMes> createState() => _ElegirMesState();
+}
+
+class _ElegirMesState extends State<_ElegirMes> {
+  late int _anio = widget.inicial.year;
 
   @override
   Widget build(BuildContext context) {
+    final color = widget.color;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Cuadrito(KipuIcono.calendario, color, tam: 34),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Elige el mes',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: KipuColores.tinta,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFFF6F6FA),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                _Flecha(
+                  icono: KipuIcono.izquierda,
+                  tooltip: 'Año anterior',
+                  onTap: () => setState(() => _anio--),
+                ),
+                Expanded(
+                  child: Text(
+                    '$_anio',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: KipuColores.tinta,
+                    ),
+                  ),
+                ),
+                _Flecha(
+                  icono: KipuIcono.derecha,
+                  tooltip: 'Año siguiente',
+                  onTap: () => setState(() => _anio++),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 2.3,
+            children: [
+              for (var m = 1; m <= 12; m++)
+                _CeldaMes(
+                  texto: _mayuscula(
+                    DateFormat(
+                      'MMM',
+                      'es_PE',
+                    ).format(DateTime(2000, m)).substring(0, 3),
+                  ),
+                  elegido:
+                      _anio == widget.inicial.year && m == widget.inicial.month,
+                  actual: _anio == widget.hoy.year && m == widget.hoy.month,
+                  color: color,
+                  onTap: () => Navigator.pop(context, DateTime(_anio, m)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, widget.hoy),
+                style: TextButton.styleFrom(foregroundColor: color),
+                child: const Text(
+                  'Ir a hoy',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              const Spacer(),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                style: TextButton.styleFrom(foregroundColor: KipuColores.gris),
+                child: const Text('Cancelar'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CeldaMes extends StatelessWidget {
+  final String texto;
+  final bool elegido;
+  final bool actual;
+  final Color color;
+  final VoidCallback onTap;
+  const _CeldaMes({
+    required this.texto,
+    required this.elegido,
+    required this.actual,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(14),
+    child: Container(
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: elegido ? degradadoSeccion(color) : null,
+        color: elegido ? null : const Color(0xFFF6F6FA),
+        border: !elegido && actual
+            ? Border.all(color: color, width: 1.6)
+            : null,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
+        texto,
+        style: TextStyle(
+          fontSize: 14.5,
+          fontWeight: FontWeight.w600,
+          color: elegido ? Colors.white : (actual ? color : KipuColores.tinta),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Un evento del día: ícono del tipo, título, detalle y la hora a la derecha.
+class _FilaEvento extends StatelessWidget {
+  final Evento evento;
+  final bool pasado;
+  const _FilaEvento({required this.evento, this.pasado = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Color(colorTipoEvento(evento.tipo));
     final cumple = evento.tipo == 'cumple';
+    final titulo = cumple ? _nombrePropio(evento.titulo) : evento.titulo;
+    final sub = [
+      nombreTipoEvento(evento.tipo),
+      if (evento.etiqueta != null) evento.etiqueta!,
+    ].join(' · ');
     final hora = evento.hora == null
         ? 'Todo el día'
         : DateFormat(
             'h:mm a',
             'en_US',
           ).format(DateFormat('HH:mm').parse(evento.hora!)).toLowerCase();
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFE7E7EF))),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 78,
-            child: Text(hora, style: const TextStyle(fontSize: 13)),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 2, right: 6),
-            child: cumple
-                ? KipuIcon(
-                    KipuIcono.cumple,
-                    size: 15,
-                    color: KipuColores.morado,
-                  )
-                : Container(
-                    margin: const EdgeInsets.only(top: 4, left: 4, right: 4),
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: KipuColores.morado,
-                      shape: BoxShape.circle,
+    return Opacity(
+      opacity: pasado ? .5 : 1,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Row(
+          children: [
+            Cuadrito(iconoTipoEvento(evento.tipo), color, tam: 36),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    titulo,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                      color: KipuColores.tinta,
                     ),
                   ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  evento.titulo,
-                  style: const TextStyle(fontSize: 13, height: 1.2),
-                ),
-                if (evento.etiqueta != null) ...[
-                  const SizedBox(height: 3),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: KipuColores.morado,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      evento.etiqueta!,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                      ),
+                  const SizedBox(height: 2),
+                  Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: KipuColores.gris,
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 10),
+            if (cumple && evento.hora == null)
+              _PastillaClase('Cumple', color)
+            else
+              _PastillaClase(
+                hora,
+                evento.hora == null ? KipuColores.gris : color,
+              ),
+          ],
+        ),
       ),
     );
   }
 }
+
+/// «FERNÁNDEZ Rodrigo» → «Fernández Rodrigo».
+String _nombrePropio(String s) => s
+    .split(' ')
+    .map(
+      (w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1).toLowerCase(),
+    )
+    .join(' ');

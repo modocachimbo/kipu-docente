@@ -41,7 +41,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 ## Pantallas (lib/screens)
 - `entrada.dart`: crear cuenta, iniciar sesión, cuenta de prueba, ElegirPlan.
 - `bienvenida.dart`: completar perfil (paso 2 de 2; PC en tarjeta con vista previa a la izquierda) y editar perfil. Capturas: `tool/capturas/perfil_test.dart`.
-- `inicio.dart`: Inicio (encabezado con buscador de estudiantes que abre su ficha, `BotonCampana` y `FotoPerfil` con insignia de verificado si hay plan pagado; «Empieza en 3 pasos», clases de hoy, contadores, estadísticas). Capturas: `tool/capturas/inicio_test.dart`.
+- `inicio.dart`: Inicio (encabezado con buscador de estudiantes que abre su ficha, `BotonCampana` y `FotoPerfil` con insignia de verificado si hay plan pagado; «Empieza en 3 pasos», clases de hoy, contadores, estadísticas, `MiCalendario` con semana, selector de mes y agenda del día). Capturas: `tool/capturas/inicio_test.dart` y `calendario_test.dart`.
 - `cuenta.dart`: menú de cuenta (íconos de color), Mi perfil (cabecera, números, mis datos, datos profesionales, firma, cuenta), borrar cuenta, planes, PantallaLegal. Capturas: `tool/capturas/mi_perfil_test.dart`.
 - `configuracion.dart`: Configuración › General.
 - `mas_ajustes.dart`: tamaño de letra, PIN, «Muy pronto».
