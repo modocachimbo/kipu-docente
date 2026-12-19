@@ -431,10 +431,21 @@ class _MenuLateralState extends State<_MenuLateral> {
                     message: plegado ? 'Abrir menú' : 'Plegar menú',
                     child: IconButton(
                       onPressed: _plegar,
-                      style: IconButton.styleFrom(
-                        fixedSize: const Size(48, 48),
-                        backgroundColor: KipuColores.fondo,
-                      ),
+                      style:
+                          IconButton.styleFrom(
+                            fixedSize: const Size(48, 48),
+                            backgroundColor: KipuColores.fondo,
+                          ).copyWith(
+                            // Gris suave al pasar o pulsar; sin el color del tema
+                            // ni el resaltado que se quedaba pegado tras el clic.
+                            overlayColor: WidgetStateProperty.resolveWith(
+                              (e) => e.contains(WidgetState.pressed)
+                                  ? KipuColores.tinta.withValues(alpha: .08)
+                                  : e.contains(WidgetState.hovered)
+                                  ? KipuColores.tinta.withValues(alpha: .05)
+                                  : Colors.transparent,
+                            ),
+                          ),
                       icon: AnimatedRotation(
                         turns: plegado ? .5 : 0,
                         duration: const Duration(milliseconds: 260),
@@ -583,8 +594,10 @@ class _ItemMenuState extends State<_ItemMenu> {
     final fila = AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       margin: const EdgeInsets.only(bottom: 4),
+      // Plegado, el cuadrito queda centrado en los 56 px del menú; así no
+      // salta de lado al plegar y la píldora se encoge sin parpadeo.
       padding: EdgeInsets.symmetric(
-        horizontal: widget.plegado ? 0 : 8,
+        horizontal: widget.plegado ? (56 - tam) / 2 : 8,
         vertical: 6,
       ),
       decoration: BoxDecoration(
@@ -600,9 +613,6 @@ class _ItemMenuState extends State<_ItemMenu> {
           // Mientras se pliega, el texto desaparece antes de que falte sitio.
           final conTexto = !widget.plegado && c.maxWidth > 150;
           return Row(
-            mainAxisAlignment: conTexto
-                ? MainAxisAlignment.start
-                : MainAxisAlignment.center,
             children: [
               if (widget.hijo && conTexto) const SizedBox(width: 14),
               cuadrito,

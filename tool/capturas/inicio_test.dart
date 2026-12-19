@@ -239,4 +239,42 @@ void main() {
       pdf: true,
     ),
   );
+  testWidgets('plegando', (t) async {
+    await _tam(t, const Size(1366, 768), 1);
+    await t.runAsync(() async {
+      app.db = KipuDb(NativeDatabase.memory());
+      await cargarDatosDeEjemplo(app.db);
+      await app.db.guardarPerfil(
+        nombre: 'Javier Ramos',
+        genero: 'profesor',
+        lugar: 'Huacho',
+        cumple: null,
+        celular: '',
+      );
+      await t.pumpWidget(_app(const Shell()));
+      for (final img in ['assets/img/profesor.png', 'assets/img/profesora.png']) {
+        await precacheImage(AssetImage(img), t.element(find.byType(Shell)));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    });
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 500));
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+    }
+    await t.pump(const Duration(seconds: 2));
+    final g = await t.startGesture(t.getCenter(find.byTooltip('Plegar menú')));
+    await t.pump(const Duration(milliseconds: 60));
+    await g.up();
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('plegando-$i.png'),
+      );
+    }
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
 }
