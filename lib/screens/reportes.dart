@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show Uint8List;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/academico.dart';
+import '../data/cuenta.dart' show CuentaDb;
 import '../data/database.dart';
 import '../data/registro.dart' show tituloNombre;
 import '../data/reportes.dart';
@@ -277,6 +278,7 @@ class _PantallaReportesState extends State<PantallaReportes> {
     final base = _info(cfg, anio);
     final info = InfoReporte(
       docente: docente,
+      firma: await db.leerFirmaDocente(),
       alcance: base.alcance,
       anio: anio,
       periodo: base.periodo,
@@ -1690,6 +1692,7 @@ class _Estudiante extends StatelessWidget {
           e,
           InfoReporte(
             docente: docente,
+            firma: await db.leerFirmaDocente(),
             alcance: c.alcance,
             anio: c.anio,
             periodo: c.periodo,

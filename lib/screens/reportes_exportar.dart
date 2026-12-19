@@ -7,10 +7,12 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../data/cuenta.dart' show FirmaDocente;
 import '../data/database.dart';
 import '../data/diario_db.dart';
 import '../data/registro.dart' show tituloNombre;
 import '../data/reportes.dart';
+import '../data/firma_exportar.dart';
 
 const _tinta = Color(0xFF1F1B2E);
 const _gris = Color(0xFF6E6A80);
@@ -45,12 +47,14 @@ String nombrePeriodoCorto(String nombre, int i) {
 /// Lo común de las descargas.
 class InfoReporte {
   final String docente;
+  final FirmaDocente firma;
   final String alcance; // «2.° bimestre», «Año 2026»…
   final int anio;
   final int? periodo;
   final Color color;
   const InfoReporte({
     required this.docente,
+    this.firma = const FirmaDocente(),
     required this.alcance,
     required this.anio,
     required this.periodo,
@@ -131,7 +135,7 @@ Future<Uint8List> pdfConsolidado(List<DatosCurso> cursos, InfoReporte info) asyn
           crossAxisAlignment: pw.CrossAxisAlignment.end,
           children: [
             t(info.alcance, size: 10, font: f.negrita, color: PdfColors.white),
-            t(info.docente, size: 8, color: _suave(base, .65)),
+            t(info.firma.pie(info.docente), size: 8, color: _suave(base, .65)),
           ],
         ),
       ],
@@ -492,6 +496,11 @@ Future<Uint8List> pdfConsolidado(List<DatosCurso> cursos, InfoReporte info) asyn
             size: 7.5,
             color: _pdf(_gris),
           ),
+          pw.SizedBox(height: 24),
+          pw.Align(
+            alignment: pw.Alignment.centerRight,
+            child: firmaPdf(info.firma, info.docente, fuente: f.media),
+          ),
         ],
       ),
     );
@@ -726,17 +735,17 @@ Future<Uint8List> pdfLibreta(
           ),
         pw.SizedBox(height: 30),
         pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Expanded(
-              child: pw.Column(children: [
-                pw.Container(height: .7, color: _suave(_tinta, .6)),
-                pw.SizedBox(height: 4),
-                t(info.docente.isEmpty ? 'Docente' : info.docente, size: 8.5),
-              ]),
+              child: pw.Center(
+                child: firmaPdf(info.firma, info.docente, fuente: f.media),
+              ),
             ),
             pw.SizedBox(width: 40),
             pw.Expanded(
               child: pw.Column(children: [
+                pw.SizedBox(height: 40),
                 pw.Container(height: .7, color: _suave(_tinta, .6)),
                 pw.SizedBox(height: 4),
                 t('Padre, madre o apoderado', size: 8.5),
@@ -821,7 +830,7 @@ Uint8List excelConsolidado(List<DatosCurso> cursos, InfoReporte info) {
     poner(h, 0, 0, t2.toUpperCase(),
         estilo(texto: base, negrita: true, bordes: false));
     poner(h, 0, 1, t1, estilo(negrita: true, tam: 16, bordes: false));
-    poner(h, 0, 2, '${info.alcance} · ${info.docente} · $_hoy',
+    poner(h, 0, 2, [info.alcance, lineaDocente(info.firma, info.docente), _hoy].where((x) => x.isNotEmpty).join(' · '),
         estilo(texto: _gris, bordes: false));
     for (final f in [0, 1, 2]) {
       h.merge(
@@ -864,6 +873,7 @@ Uint8List excelConsolidado(List<DatosCurso> cursos, InfoReporte info) {
     poner(hr, 6, fila, enRiesgo(c, info.periodo, info.anio).length, sc);
     poner(hr, 7, fila, n.where((v) => v < aprobatoria).length, sc);
   }
+  firmaExcel(hr, 5 + cursos.length + 1, info.firma, info.docente);
   hr.setColumnWidth(0, 34);
   hr.setColumnWidth(1, 28);
   for (var i = 2; i < cab.length; i++) {
@@ -931,6 +941,7 @@ Uint8List excelConsolidado(List<DatosCurso> cursos, InfoReporte info) {
     poner(h, ps.length + 2, fm, promedioDe(c.notas(null).values), sm);
     poner(h, ps.length + 3, fm,
         porcentajeAsistencia(conteoAsistencia(c.asistencia))?.roundToDouble(), sm);
+    firmaExcel(h, fm + 2, info.firma, info.docente, columna: 1);
     h.setColumnWidth(0, 6);
     h.setColumnWidth(1, 38);
     for (var i = 2; i <= ultima; i++) {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../data/cuenta.dart' show CuentaDb;
 import '../data/database.dart';
 import '../main.dart' show db;
 import '../theme.dart';
@@ -385,6 +386,7 @@ class _PantallaHorarioState extends State<PantallaHorario> {
       franjas: d.franjas,
       docente: docente,
       semana: textoSemana(DateTime.now()),
+      firma: await db.leerFirmaDocente(),
     );
     final nombre = colegio == null
         ? 'horario-todos-mis-colegios'

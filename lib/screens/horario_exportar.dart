@@ -4,8 +4,10 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../data/cuenta.dart' show FirmaDocente;
 import '../data/database.dart';
 import 'cursos.dart' show colorColegio;
+import '../data/firma_exportar.dart';
 import 'horario_datos.dart';
 
 PdfColor _pdf(Color c) => PdfColor(c.r, c.g, c.b);
@@ -22,6 +24,7 @@ Future<Uint8List> pdfHorario({
   required List<Franja> franjas,
   required String docente,
   required String semana,
+  FirmaDocente firma = const FirmaDocente(),
 }) async {
   Future<pw.Font> fuente(String f) async =>
       pw.Font.ttf(await rootBundle.load('assets/fonts/Outfit-$f.ttf'));
@@ -352,7 +355,7 @@ Future<Uint8List> pdfHorario({
                         [
                           'Horario semanal',
                           ?colegio?.lugar,
-                          if (docente.isNotEmpty) docente,
+                          if (firma.pie(docente).isNotEmpty) firma.pie(docente),
                         ].join(' · '),
                         size: 9,
                         color: Colors.white,
@@ -389,15 +392,24 @@ Future<Uint8List> pdfHorario({
           pw.SizedBox(height: 10),
           ...cuerpo,
           pw.Spacer(),
+          pw.SizedBox(height: 6),
           pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
             children: [
-              texto(semana, size: 7.5, color: _gris),
-              pw.Spacer(),
-              texto(
-                'Generado con Kipu Docente · $hoy',
-                size: 7.5,
-                color: _gris,
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    texto(semana, size: 7.5, color: _gris),
+                    texto(
+                      'Generado con Kipu Docente · $hoy',
+                      size: 7.5,
+                      color: _gris,
+                    ),
+                  ],
+                ),
               ),
+              firmaPdf(firma, docente, fuente: media, altoImagen: 28),
             ],
           ),
         ],
