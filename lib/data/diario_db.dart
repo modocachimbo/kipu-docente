@@ -169,6 +169,64 @@ extension DiarioDb on KipuDb {
         return r;
       });
 
+  /// Lo que viene en los próximos días (sin contar hoy), en orden:
+  /// (fecha, evento, colegio). Incluye los cumpleaños de los estudiantes.
+  Stream<List<(String, Evento, int?)>> verProximos(DateTime desde, int dias) =>
+      customSelect(
+        'SELECT 1',
+        readsFrom: {eventos, estudiantes, cursos},
+      ).watch().asyncMap((_) async {
+        String clave(DateTime d) =>
+            '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+        final hasta = clave(DateTime(desde.year, desde.month, desde.day + dias));
+        final evs = await (select(eventos)
+              ..where(
+                (e) =>
+                    e.fecha.isBetweenValues(clave(desde), hasta) |
+                    (e.repetir.isNotNull() &
+                        e.fecha.isSmallerOrEqualValue(hasta)),
+              )
+              ..orderBy([(e) => OrderingTerm.asc(e.hora)]))
+            .get();
+        final cumples = await estudiantesConCumple();
+        final cursosColegio = {
+          for (final c in await select(cursos).get()) c.id: c.colegioId,
+        };
+        final r = <(String, Evento, int?)>[];
+        for (var i = 1; i <= dias; i++) {
+          final k = clave(DateTime(desde.year, desde.month, desde.day + i));
+          for (final (e, c) in cumples) {
+            if (e.nacimiento!.length >= 10 &&
+                e.nacimiento!.substring(5) == k.substring(5)) {
+              r.add((
+                k,
+                Evento(
+                  id: -e.id,
+                  fecha: k,
+                  titulo:
+                      '${e.apellidos.split(' ').first} ${e.nombres.split(' ').first}',
+                  etiqueta: '${c.grado} ${c.seccion} · ${c.nombre}',
+                  tipo: 'cumple',
+                  colegioId: c.colegioId,
+                ),
+                c.colegioId,
+              ));
+            }
+          }
+          for (final e in evs) {
+            if (ocurreEl(e.fecha, e.repetir, k)) {
+              r.add((
+                k,
+                e,
+                e.colegioId ??
+                    (e.cursoId == null ? null : cursosColegio[e.cursoId]),
+              ));
+            }
+          }
+        }
+        return r;
+      });
+
   // Pendientes
 
   Stream<List<Pendiente>> verPendientes() =>
