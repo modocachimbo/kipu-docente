@@ -7,6 +7,7 @@ import '../data/legal.dart';
 import '../data/preferencias.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
 import 'bienvenida.dart' show EditarPerfil;
 import 'cuenta.dart';
@@ -81,14 +82,19 @@ class Configuracion extends StatelessWidget {
                   grupo('APARIENCIA', [
                     _Tarjeta(
                       icono: KipuIcono.paleta,
+                      color: const Color(0xFFE84393),
                       titulo: 'Color de la app',
                       texto: estiloActual.value.nombre,
                       onTap: () => elegirEstilo(context),
                     ),
                     _Tarjeta(
                       icono: KipuIcono.estudiantes,
-                      titulo: 'Mi perfil y mi plan',
-                      texto: 'Tus datos, tu personaje y tu suscripción',
+                      color: const Color(0xFF4F5BD5),
+                      // Mientras Kipu es gratis no hay plan que mostrar.
+                      titulo: cobrosActivos ? 'Mi perfil y mi plan' : 'Mi perfil',
+                      texto: cobrosActivos
+                          ? 'Tus datos, tu personaje y tu suscripción'
+                          : 'Tus datos, tu personaje y tu firma',
                       onTap: () => ir(const MiCuenta()),
                     ),
                   ]),
@@ -105,6 +111,7 @@ class Configuracion extends StatelessWidget {
                         ];
                         return _Tarjeta(
                           icono: KipuIcono.campana,
+                          color: const Color(0xFFF39C12),
                           titulo: 'Avisos',
                           texto: activos.isEmpty
                               ? 'Ninguno activo'
@@ -120,6 +127,7 @@ class Configuracion extends StatelessWidget {
                         valueListenable: escalaLetra,
                         builder: (context, escala, _) => _Tarjeta(
                           icono: KipuIcono.ajustes,
+                          color: const Color(0xFF5B6B8C),
                           titulo: 'Más ajustes',
                           texto: 'Tamaño de letra y bloqueo con PIN',
                           etiqueta: [
@@ -133,7 +141,8 @@ class Configuracion extends StatelessWidget {
                   ]),
                   grupo('TUS DATOS', [
                     _Tarjeta(
-                      icono: KipuIcono.estudiantes,
+                      icono: KipuIcono.dado,
+                      color: const Color(0xFF12A58C),
                       titulo: 'Cargar datos de ejemplo',
                       texto:
                           'Colegios, alumnos y notas inventados para probar Kipu',
@@ -158,6 +167,7 @@ class Configuracion extends StatelessWidget {
                     ),
                     _Tarjeta(
                       icono: KipuIcono.borrar,
+                      color: const Color(0xFFD0384E),
                       titulo: 'Borrar todos mis datos',
                       texto:
                           'Colegios, cursos, alumnos, asistencia, notas y '
@@ -176,13 +186,15 @@ class Configuracion extends StatelessWidget {
                   ]),
                   grupo('ACERCA DE KIPU', [
                     _Tarjeta(
-                      icono: KipuIcono.ayuda,
+                      icono: KipuIcono.ficha,
+                      color: const Color(0xFF3B8FE0),
                       titulo: 'Términos de uso',
                       texto: 'Actualizado el $actualizacionLegal',
                       onTap: () => ir(const PantallaLegal(terminosUso)),
                     ),
                     _Tarjeta(
-                      icono: KipuIcono.ayuda,
+                      icono: KipuIcono.candado,
+                      color: const Color(0xFF16A37F),
                       titulo: 'Política de privacidad',
                       texto: 'Qué datos usa Kipu y cómo los cuida',
                       onTap: () => ir(const PantallaLegal(politicaPrivacidad)),
@@ -291,8 +303,11 @@ class _Tarjeta extends StatelessWidget {
   final bool gris;
   final VoidCallback? onTap;
 
+  final Color color;
+
   const _Tarjeta({
     required this.icono,
+    required this.color,
     required this.titulo,
     required this.texto,
     this.etiqueta,
@@ -303,7 +318,6 @@ class _Tarjeta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = rojo ? const Color(0xFFD0384E) : KipuColores.morado;
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(18),
@@ -317,15 +331,7 @@ class _Tarjeta extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: rojo ? const Color(0xFFFCE4E8) : KipuColores.moradoClaro,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Center(child: KipuIcon(icono, size: 22, color: color)),
-                ),
+                Cuadrito(icono, color, tam: 44),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

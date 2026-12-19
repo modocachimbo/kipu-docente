@@ -3,10 +3,13 @@ import 'package:intl/intl.dart';
 
 import '../data/academico.dart';
 import '../data/columnas.dart';
+import '../data/evaluacion_db.dart';
 import '../data/paises.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../data/cneb.dart' show competenciasCneb;
 import '../widgets/calendario_rango.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/selector_color.dart';
 import '../widgets/ventana.dart';
@@ -97,12 +100,24 @@ class _ChipAnio extends StatelessWidget {
   }
 }
 
-class _Contenido extends StatelessWidget {
+class _Contenido extends StatefulWidget {
   final ConfigAcademica c;
   const _Contenido(this.c);
 
   @override
+  State<_Contenido> createState() => _ContenidoState();
+}
+
+class _ContenidoState extends State<_Contenido> {
+  // Consultas que se crean una vez y no en cada redibujo.
+  final _cantidadInstrumentos = Stream.fromFuture(
+    db.prepararBiblioteca(),
+  ).asyncExpand((_) => db.verBiblioteca()).map((l) => l.length);
+  final _columnaDefecto = db.verAjuste(claveColumnaDefecto);
+
+  @override
   Widget build(BuildContext context) {
+    final c = widget.c;
     final pais = paisPorCodigo(c.pais);
     final porDefecto = c.escalas
         .where((e) => e.id == c.escalaPorDefecto)
@@ -111,6 +126,7 @@ class _Contenido extends StatelessWidget {
     final calendario = [
       _Tarjeta(
         icono: KipuIcono.calendario,
+        color: const Color(0xFF4F5BD5),
         titulo: 'Año escolar',
         resumen: c.inicio != null && c.fin != null
             ? '${c.anio} · ${_corta(c.inicio!)} al ${_corta(c.fin!)}'
@@ -122,6 +138,7 @@ class _Contenido extends StatelessWidget {
       ),
       _Tarjeta(
         icono: KipuIcono.horario,
+        color: const Color(0xFFF39C12),
         titulo: 'Periodos',
         resumen: '${c.periodos.length} ${_plural(c.tipoPeriodo)}',
         estado: faltan == 0
@@ -136,6 +153,7 @@ class _Contenido extends StatelessWidget {
     final evaluacion = [
       _Tarjeta(
         icono: KipuIcono.estrella,
+        color: const Color(0xFFF5B400),
         titulo: 'Escalas de calificación',
         resumen: c.escalas.map((e) => e.nombre).join(', '),
         estado: _Estado(
@@ -146,21 +164,39 @@ class _Contenido extends StatelessWidget {
         ),
         onTap: () => editarEscalas(context, c),
       ),
-      _Tarjeta(
-        icono: KipuIcono.notas,
-        titulo: 'Instrumentos de evaluación',
-        resumen: 'Rúbricas, listas de cotejo y escalas de valoración',
-        estado: const _Estado('Listo', _TipoEstado.listo),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const PantallaEvaluacion()),
+      // Cuántos instrumentos hay de verdad en la biblioteca.
+      StreamBuilder<int>(
+        stream: _cantidadInstrumentos,
+        builder: (context, n) => _Tarjeta(
+          icono: KipuIcono.notas,
+          color: const Color(0xFFFF6B4A),
+          titulo: 'Instrumentos de evaluación',
+          resumen: 'Rúbricas, listas de cotejo y escalas de valoración',
+          estado: n.data == null
+              ? const _Estado('Tu biblioteca', _TipoEstado.listo)
+              : n.data == 0
+              ? const _Estado('Aún no tienes', _TipoEstado.falta)
+              : _Estado(
+                  n.data == 1
+                      ? '1 en tu biblioteca'
+                      : '${n.data} en tu biblioteca',
+                  _TipoEstado.listo,
+                ),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const PantallaEvaluacion()),
+          ),
         ),
       ),
       _Tarjeta(
         icono: KipuIcono.diana,
+        color: const Color(0xFFE5566B),
         titulo: 'Competencias y criterios',
         resumen: 'Del ${pais.curriculo} por área',
-        estado: const _Estado('Listo', _TipoEstado.listo),
+        estado: _Estado(
+          '${competenciasCneb.length} competencias',
+          _TipoEstado.listo,
+        ),
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(
@@ -169,12 +205,13 @@ class _Contenido extends StatelessWidget {
         ),
       ),
       StreamBuilder<String?>(
-        stream: db.verAjuste(claveColumnaDefecto),
+        stream: _columnaDefecto,
         builder: (context, snap) {
           final d = columnaPorDefecto(snap.data);
           final aprueba = porDefecto?.aprueba;
           return _Tarjeta(
             icono: KipuIcono.promedio,
+            color: const Color(0xFF3B8FE0),
             titulo: 'Promedio y redondeo',
             resumen: [
               d.decimales == 0
@@ -324,6 +361,7 @@ class _Estado {
 
 class _Tarjeta extends StatelessWidget {
   final KipuIcono icono;
+  final Color color;
   final String titulo;
   final String resumen;
   final _Estado estado;
@@ -331,6 +369,7 @@ class _Tarjeta extends StatelessWidget {
 
   const _Tarjeta({
     required this.icono,
+    required this.color,
     required this.titulo,
     required this.resumen,
     required this.estado,
@@ -356,10 +395,7 @@ class _Tarjeta extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: KipuIcon(icono, size: 32, color: KipuColores.morado),
-                ),
+                Cuadrito(icono, color, tam: 44),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
