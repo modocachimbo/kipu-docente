@@ -220,11 +220,9 @@ class _Grupo extends StatelessWidget {
   const _Grupo(this.filas);
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: const Color(0xFFF6F6FA),
-      borderRadius: BorderRadius.circular(18),
-    ),
+  Widget build(BuildContext context) => Material(
+    color: const Color(0xFFF6F6FA),
+    borderRadius: BorderRadius.circular(18),
     clipBehavior: Clip.antiAlias,
     child: Column(
       children: [
