@@ -299,7 +299,12 @@ extension CuentaDb on KipuDb {
   Future<FirmaDocente> leerFirmaDocente() async => FirmaDocente(
     imagen: _firmaDe(await leerAjuste('firma')),
     dni: await leerAjuste('dni') ?? '',
+    nombre: await leerAjuste('nombre_firma') ?? '',
   );
+
+  /// Cómo sale el nombre bajo la firma («Lic. Lucía Ramos Flores»).
+  Future<void> guardarNombreFirma(String nombre) =>
+      guardarAjuste('nombre_firma', nombre.trim());
 
   /// Borra la cuenta y todos los datos de este dispositivo.
   Future<void> borrarCuenta() => transaction(() async {
@@ -321,5 +326,13 @@ Uint8List? _firmaDe(String? v) {
 class FirmaDocente {
   final Uint8List? imagen;
   final String dni;
-  const FirmaDocente({this.imagen, this.dni = ''});
+
+  /// Nombre bajo la firma tal como lo escribió el docente; vacío = el de
+  /// su perfil.
+  final String nombre;
+  const FirmaDocente({this.imagen, this.dni = '', this.nombre = ''});
+
+  /// El nombre que va bajo la línea de firma.
+  String pie(String docente) =>
+      nombre.trim().isNotEmpty ? nombre.trim() : docente.trim();
 }

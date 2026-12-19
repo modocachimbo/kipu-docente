@@ -200,4 +200,23 @@ void main() {
     );
     await _cerrar(t);
   });
+  testWidgets('nombre firma', (t) async {
+    await _preparar(t, const Size(390, 1500), 2);
+    await _ver(t, const MiCuenta());
+    await t.ensureVisible(find.text('Nombre bajo la firma'));
+    await t.pump();
+    await t.tap(find.text('Nombre bajo la firma'));
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)),
+    );
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Lic.'));
+    await t.pump(const Duration(seconds: 1));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('mi-perfil-nombre-firma.png'),
+    );
+    await _cerrar(t);
+  });
 }

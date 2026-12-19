@@ -71,6 +71,7 @@ void main() {
           'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
         ),
         dni: '12345678',
+        nombre: 'Lic. Lucía Ramos Flores',
       ),
     );
     final pdf = await pdfAsistencia(r);

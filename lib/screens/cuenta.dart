@@ -385,8 +385,8 @@ class MiCuenta extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.fromLTRB(8, 8, 8, 0),
             child: Text(
-              'Sale sobre la línea «Docente» en tus PDF de asistencia, '
-              'registro y planificación.',
+              'Tu firma y tu nombre salen sobre la línea «Docente» en tus '
+              'PDF de asistencia, registro, planificación y Necesitan apoyo.',
               style: TextStyle(fontSize: 12.5, color: KipuColores.gris),
             ),
           ),
@@ -1002,7 +1002,183 @@ class _MiFirma extends StatelessWidget {
       valor: const VistaFirma(),
       onTap: () => editarFirma(context),
     ),
+    StreamBuilder<String?>(
+      stream: db.verAjuste('nombre_firma'),
+      builder: (context, n) => StreamBuilder<String?>(
+        stream: db.verAjuste('nombre'),
+        builder: (context, perfil) {
+          final propio = (n.data ?? '').trim();
+          final texto = propio.isNotEmpty ? propio : (perfil.data ?? '');
+          return _FilaValor(
+            icono: KipuIcono.ficha,
+            tono: const Color(0xFF8B5CF6),
+            titulo: 'Nombre bajo la firma',
+            valor: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 170),
+              child: Text(
+                texto.isEmpty ? 'Agregar' : texto,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w500,
+                  color: propio.isEmpty ? KipuColores.morado : KipuColores.gris,
+                ),
+              ),
+            ),
+            onTap: () => _editarNombreFirma(context),
+          );
+        },
+      ),
+    ),
   ]);
+}
+
+const _titulosFirma = ['Prof.', 'Lic.', 'Mg.', 'Dr.', 'Dra.', 'Ing.'];
+
+/// Cómo sale el nombre bajo la firma en los PDF, con su título.
+Future<void> _editarNombreFirma(BuildContext context) async {
+  final perfil = (await db.leerAjuste('nombre') ?? '').trim();
+  final guardado = (await db.leerAjuste('nombre_firma') ?? '').trim();
+  final ctrl = TextEditingController(
+    text: guardado.isNotEmpty ? guardado : 'Prof. $perfil'.trim(),
+  );
+  final firma = await db.verFirma().first;
+  if (!context.mounted) return;
+
+  String sinTitulo(String s) {
+    for (final t in _titulosFirma) {
+      if (s.startsWith('$t ')) return s.substring(t.length + 1);
+    }
+    return s;
+  }
+
+  await ventanaCentrada<void>(
+    context: context,
+    ancho: 460,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) {
+        final actual = ctrl.text.trim();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Cuadrito(KipuIcono.ficha, const Color(0xFF8B5CF6), tam: 42),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'Nombre bajo la firma',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Así sale debajo de tu firma en todos tus PDF.',
+                style: TextStyle(color: KipuColores.gris, fontSize: 13),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final t in _titulosFirma)
+                    ChoiceChip(
+                      label: Text(t),
+                      showCheckmark: false,
+                      selected: actual.startsWith('$t '),
+                      onSelected: (_) => set(() {
+                        final resto = sinTitulo(actual);
+                        ctrl.text = actual.startsWith('$t ')
+                            ? resto
+                            : '$t ${resto.isEmpty ? perfil : resto}';
+                      }),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: ctrl,
+                textCapitalization: TextCapitalization.words,
+                onChanged: (_) => set(() {}),
+                decoration: const InputDecoration(
+                  labelText: 'Título y nombre',
+                  hintText: 'Ej.: Lic. Lucía Ramos Flores',
+                ),
+              ),
+              const SizedBox(height: 16),
+              // Vista previa del pie de firma.
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF6F6FA),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: 44,
+                      child: firma == null
+                          ? null
+                          : Image.memory(firma, fit: BoxFit.contain),
+                    ),
+                    Container(
+                      height: 1,
+                      margin: const EdgeInsets.symmetric(horizontal: 50),
+                      color: KipuColores.tinta.withValues(alpha: .5),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      actual.isEmpty ? perfil : actual,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: KipuColores.tinta,
+                      ),
+                    ),
+                    const Text(
+                      'Docente',
+                      style: TextStyle(fontSize: 12, color: KipuColores.gris),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Cancelar'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () async {
+                        await db.guardarNombreFirma(ctrl.text);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                      child: const Text('Guardar'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
 }
 
 /// Grupo blanco de filas con separadores que empiezan después del ícono.
