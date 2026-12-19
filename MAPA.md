@@ -45,8 +45,8 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `cuenta.dart`: menú de cuenta (íconos de color), Mi perfil (cabecera, números, mis datos, datos profesionales, firma, cuenta), borrar cuenta, planes, PantallaLegal. Capturas: `tool/capturas/mi_perfil_test.dart`.
 - `configuracion.dart`: Configuración › General.
 - `mas_ajustes.dart`: tamaño de letra, PIN, «Muy pronto».
-- `config_academica.dart`: año, periodos y escalas.
-- `competencias.dart`: competencias y criterios.
+- `config_academica.dart`: año (semanas y días de clase), periodos («Repartir el año» si faltan fechas), escalas (vista previa al crear), promedio y redondeo. Capturas: `tool/capturas/academica_test.dart`.
+- `competencias.dart`: competencias y criterios por nivel (empieza en el nivel de Mi perfil), con los instrumentos listos de cada una (ver y agregar a Mi biblioteca).
 - `cursos.dart`: colegios y cursos (crear y editar).
 - `estudiantes.dart`: avatar del estudiante.
 - `ficha_estudiante.dart`: ficha del estudiante (datos, notas, asistencia).
