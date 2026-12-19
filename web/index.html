@@ -31,6 +31,16 @@
 
   <title>Kipu Docente</title>
   <link rel="manifest" href="manifest.json">
+  <!-- Precarga: letras, íconos y base de datos bajan en paralelo con la app. -->
+  <link rel="preload" href="assets/FontManifest.json" as="fetch" crossorigin>
+  <link rel="preload" href="assets/fonts/MaterialIcons-Regular.otf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/Outfit-Light.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/Outfit-Regular.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/Outfit-Medium.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/Outfit-SemiBold.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/Outfit-Bold.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/Outfit-ExtraBold.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="sqlite3.wasm" as="fetch" crossorigin>
   <style>
     /* Pantalla de carga mientras abre Kipu (se quita en el primer cuadro). */
     html, body { margin: 0; height: 100%; background: #4F5BD5; }
