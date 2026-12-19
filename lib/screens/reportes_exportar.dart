@@ -1,4 +1,4 @@
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:excel/excel.dart' as xl;
 import 'package:flutter/material.dart' show Color, Colors;
@@ -85,6 +85,237 @@ String get _hoy =>
 
 /// Reporte de notas: portada con resumen y, por curso, la tabla de notas de
 /// cada periodo con el promedio anual.
+/// Gráfico combinado: barras con el promedio de cada periodo y una línea de
+/// tendencia que las une. Debajo, cuánto subió (verde) o bajó (rojo) cada
+/// periodo respecto al anterior. [referencia] dibuja una línea punteada
+/// (por ejemplo, el promedio del aula en la libreta).
+pw.Widget _graficoTendencia({
+  required _Fuentes f,
+  required List<String> etiquetas,
+  required List<double?> valores,
+  required List<String?> textos,
+  required Color linea,
+  List<double?>? referencia,
+  String? nombreValor,
+  String? nombreReferencia,
+  int? resaltar,
+  double alto = 120,
+}) {
+  pw.Widget t(String s, {double size = 8, pw.Font? font, Color color = _tinta}) =>
+      pw.Text(s, style: pw.TextStyle(font: font ?? f.normal, fontSize: size,
+          color: _pdf(color)));
+  const izq = 18.0, arriba = 16.0;
+  final n = valores.length;
+  return pw.LayoutBuilder(builder: (ctx, cons) {
+    final ancho = cons!.maxWidth;
+    final sw = (ancho - izq) / max(1, n);
+    final bw = (sw * .42).clamp(10.0, 38.0);
+    double cx(int i) => izq + sw * (i + .5);
+    // y desde abajo (coordenadas del lienzo) y desde arriba (para textos).
+    double yAbajo(double v) => alto * (v.clamp(0, 20) / 20);
+    double yArriba(double v) => arriba + alto - yAbajo(v);
+
+    final lienzo = pw.CustomPaint(
+      size: PdfPoint(ancho, alto + arriba),
+      painter: (c, size) {
+        // Rejilla 0–20.
+        for (final g in const [0.0, 5.0, 10.0, 15.0, 20.0]) {
+          c
+            ..setStrokeColor(_suave(_tinta, g == 0 ? .7 : .92))
+            ..setLineWidth(.5)
+            ..moveTo(izq, yAbajo(g))
+            ..lineTo(ancho, yAbajo(g))
+            ..strokePath();
+        }
+        // Nota aprobatoria.
+        c
+          ..setStrokeColor(_suave(_rojo, .5))
+          ..setLineWidth(.6)
+          ..setLineDashPattern([3, 2])
+          ..moveTo(izq, yAbajo(aprobatoria))
+          ..lineTo(ancho, yAbajo(aprobatoria))
+          ..strokePath()
+          ..setLineDashPattern();
+        // Barras.
+        for (var i = 0; i < n; i++) {
+          final v = valores[i];
+          if (v == null) continue;
+          final color = colorNota(v);
+          final h = max(2.0, yAbajo(v));
+          c
+            ..setFillColor(resaltar == null || resaltar == i
+                ? _pdf(color)
+                : _suave(color, .45))
+            ..drawRRect(cx(i) - bw / 2, 0, bw, h, min(4, h / 2), min(4, h / 2))
+            ..fillPath();
+        }
+        // Línea de referencia (promedio del aula).
+        if (referencia != null) {
+          final pts = [
+            for (var i = 0; i < n; i++)
+              if (referencia[i] != null) PdfPoint(cx(i), yAbajo(referencia[i]!)),
+          ];
+          if (pts.length >= 2) {
+            c
+              ..setStrokeColor(_pdf(_gris))
+              ..setLineWidth(1)
+              ..setLineDashPattern([2, 2]);
+            c.moveTo(pts.first.x, pts.first.y);
+            for (final p in pts.skip(1)) {
+              c.lineTo(p.x, p.y);
+            }
+            c
+              ..strokePath()
+              ..setLineDashPattern();
+          }
+          for (final p in pts) {
+            c
+              ..setFillColor(_pdf(_gris))
+              ..drawEllipse(p.x, p.y, 1.8, 1.8)
+              ..fillPath();
+          }
+        }
+        // Línea de tendencia.
+        final pts = [
+          for (var i = 0; i < n; i++)
+            if (valores[i] != null) PdfPoint(cx(i), yAbajo(valores[i]!)),
+        ];
+        if (pts.length >= 2) {
+          c
+            ..setStrokeColor(_pdf(linea))
+            ..setLineWidth(1.6)
+            ..setLineJoin(PdfLineJoin.round)
+            ..setLineCap(PdfLineCap.round);
+          c.moveTo(pts.first.x, pts.first.y);
+          for (final p in pts.skip(1)) {
+            c.lineTo(p.x, p.y);
+          }
+          c.strokePath();
+        }
+        for (final p in pts) {
+          c
+            ..setFillColor(PdfColors.white)
+            ..setStrokeColor(_pdf(linea))
+            ..setLineWidth(1.4)
+            ..drawEllipse(p.x, p.y, 3, 3)
+            ..fillAndStrokePath();
+        }
+      },
+    );
+
+    pw.Widget flecha(bool sube, Color color) => pw.CustomPaint(
+      size: const PdfPoint(6, 5),
+      painter: (c, s) {
+        c.setFillColor(_pdf(color));
+        if (sube) {
+          c..moveTo(0, 0)..lineTo(6, 0)..lineTo(3, 5);
+        } else {
+          c..moveTo(0, 5)..lineTo(6, 5)..lineTo(3, 0);
+        }
+        c
+          ..closePath()
+          ..fillPath();
+      },
+    );
+
+    // Cambio respecto al periodo anterior con nota.
+    pw.Widget cambio(int i) {
+      double? previo;
+      for (var k = i - 1; k >= 0 && previo == null; k--) {
+        previo = valores[k];
+      }
+      final v = valores[i];
+      if (v == null || previo == null) return pw.SizedBox(height: 13);
+      final d = v - previo;
+      if (d.abs() < .05) {
+        return pw.Container(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+          decoration: pw.BoxDecoration(color: _suave(_gris, .88),
+              borderRadius: pw.BorderRadius.circular(6)),
+          child: t('= igual', size: 7, font: f.negrita, color: _gris),
+        );
+      }
+      final color = d > 0 ? _verde : _rojo;
+      return pw.Container(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+        decoration: pw.BoxDecoration(color: _suave(color, .86),
+            borderRadius: pw.BorderRadius.circular(6)),
+        child: pw.Row(
+          mainAxisSize: pw.MainAxisSize.min,
+          children: [
+            flecha(d > 0, color),
+            pw.SizedBox(width: 3),
+            t('${d > 0 ? '+' : '-'}${numeroCorto(d.abs())}', size: 7,
+                font: f.negrita, color: color),
+          ],
+        ),
+      );
+    }
+
+    pw.Widget leyenda(Color color, String texto, {bool punteada = false}) =>
+        pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
+          pw.Container(width: 12, height: punteada ? 1 : 2,
+              color: _pdf(color)),
+          pw.SizedBox(width: 4),
+          t(texto, size: 7, color: _gris),
+        ]);
+
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Stack(
+          children: [
+            lienzo,
+            for (final g in const [0, 10, 20])
+              pw.Positioned(
+                left: 0,
+                top: min(arriba + alto - 8, arriba + alto - yAbajo(g.toDouble()) - 4),
+                child: t('$g', size: 6.5, color: _gris),
+              ),
+            for (var i = 0; i < n; i++)
+              if (valores[i] != null)
+                pw.Positioned(
+                  left: cx(i) - sw / 2,
+                  top: max(0, yArriba(valores[i]!) - 15),
+                  child: pw.SizedBox(
+                    width: sw,
+                    child: pw.Center(
+                      child: t(textos[i] ?? numeroCorto(valores[i]!), size: 8.5,
+                          font: f.fuerte, color: colorNota(valores[i])),
+                    ),
+                  ),
+                ),
+          ],
+        ),
+        pw.SizedBox(height: 4),
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(left: izq),
+          child: pw.Row(children: [
+            for (var i = 0; i < n; i++)
+              pw.Expanded(
+                child: pw.Column(children: [
+                  t(etiquetas[i], size: 7.5,
+                      font: resaltar == i ? f.negrita : f.normal,
+                      color: resaltar == i ? _tinta : _gris),
+                  pw.SizedBox(height: 3),
+                  cambio(i),
+                ]),
+              ),
+          ]),
+        ),
+        pw.SizedBox(height: 6),
+        pw.Wrap(spacing: 12, children: [
+          leyenda(linea, nombreValor ?? 'Promedio'),
+          if (referencia != null)
+            leyenda(_gris, nombreReferencia ?? 'Referencia', punteada: true),
+          leyenda(Color.lerp(_rojo, Colors.white, .5)!,
+              'Aprueba desde ${numeroCorto(aprobatoria)}', punteada: true),
+        ]),
+      ],
+    );
+  });
+}
+
 Future<Uint8List> pdfConsolidado(List<DatosCurso> cursos, InfoReporte info) async {
   final f = await _Fuentes.cargar();
   final base = info.color;
@@ -235,6 +466,9 @@ Future<Uint8List> pdfConsolidado(List<DatosCurso> cursos, InfoReporte info) asyn
   ];
   final prom = promedioDe(todasNotas);
   final apr = porcentajeAprobados(todasNotas);
+  final periodosG = cursos.isEmpty
+      ? const []
+      : cursos.map((c) => c.periodos).reduce((a, b) => a.length >= b.length ? a : b);
   final asis = porcentajeAsistencia(asisTodas);
 
   doc.addPage(
@@ -261,6 +495,29 @@ Future<Uint8List> pdfConsolidado(List<DatosCurso> cursos, InfoReporte info) asyn
             kpi('Necesitan apoyo', '${riesgos.length}', color: _rojo),
           ],
         ),
+        if (periodosG.length >= 2) ...[
+          pw.SizedBox(height: 14),
+          t('Promedio general por periodo', size: 10, font: f.negrita),
+          pw.SizedBox(height: 6),
+          _graficoTendencia(
+            f: f,
+            etiquetas: [
+              for (final (i, p) in periodosG.indexed)
+                nombrePeriodoCorto(p.nombre, i + 1),
+            ],
+            valores: [
+              for (var p = 1; p <= periodosG.length; p++)
+                promedioDe([
+                  for (final c in cursos) ...?c.notaPeriodo[p]?.values,
+                ]),
+            ],
+            textos: List.filled(periodosG.length, null),
+            linea: base,
+            nombreValor: 'Promedio de todos los cursos',
+            resaltar: info.periodo == null ? null : info.periodo! - 1,
+            alto: 95,
+          ),
+        ],
         pw.SizedBox(height: 14),
         t('Niveles de logro', size: 10, font: f.negrita),
         pw.SizedBox(height: 6),
@@ -414,7 +671,27 @@ Future<Uint8List> pdfConsolidado(List<DatosCurso> cursos, InfoReporte info) asyn
               }(),
             ],
           ),
-          pw.SizedBox(height: 10),
+          pw.SizedBox(height: 12),
+          t('Promedio del aula por periodo', size: 10, font: f.negrita),
+          pw.SizedBox(height: 6),
+          _graficoTendencia(
+            f: f,
+            etiquetas: [
+              for (final (i, p) in ps.indexed) nombrePeriodoCorto(p.nombre, i + 1),
+            ],
+            valores: [
+              for (var p = 1; p <= ps.length; p++)
+                promedioDe(c.notaPeriodo[p]?.values ?? const <double>[]),
+            ],
+            textos: List.filled(ps.length, null),
+            linea: base,
+            nombreValor: 'Promedio del aula',
+            resaltar: info.periodo == null ? null : info.periodo! - 1,
+            alto: 95,
+          ),
+          pw.SizedBox(height: 12),
+          t('Niveles de logro', size: 10, font: f.negrita),
+          pw.SizedBox(height: 6),
           distribucionPdf(c.notas(info.periodo).values.toList()),
           pw.SizedBox(height: 12),
           pw.Table(
@@ -559,42 +836,25 @@ Future<Uint8List> pdfLibreta(
     ),
   );
 
-  // Gráfico de barras de los periodos.
-  pw.Widget barras() {
-    const alto = 90.0;
-    return pw.SizedBox(
-      height: alto + 30,
-      child: pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.end,
-        children: [
-          for (var p = 1; p <= ps.length; p++)
-            pw.Expanded(
-              child: pw.Column(
-                mainAxisAlignment: pw.MainAxisAlignment.end,
-                children: [
-                  t(c.texto(p, e.id) ?? '—', size: 9, font: f.fuerte,
-                      color: _pdf(colorNota(c.notaPeriodo[p]?[e.id]))),
-                  pw.SizedBox(height: 3),
-                  pw.Container(
-                    width: 30,
-                    height: max(2, alto * ((c.notaPeriodo[p]?[e.id] ?? 0) / 20)),
-                    decoration: pw.BoxDecoration(
-                      color: _pdf(colorNota(c.notaPeriodo[p]?[e.id])),
-                      borderRadius: const pw.BorderRadius.vertical(
-                        top: pw.Radius.circular(5),
-                      ),
-                    ),
-                  ),
-                  pw.SizedBox(height: 4),
-                  t(nombrePeriodoCorto(ps[p - 1].nombre, p), size: 8,
-                      color: _pdf(_gris)),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  // Barras con la nota del estudiante, línea de tendencia y el promedio
+  // del aula como referencia.
+  pw.Widget barras() => _graficoTendencia(
+    f: f,
+    etiquetas: [
+      for (var p = 1; p <= ps.length; p++) nombrePeriodoCorto(ps[p - 1].nombre, p),
+    ],
+    valores: [for (var p = 1; p <= ps.length; p++) c.notaPeriodo[p]?[e.id]],
+    textos: [for (var p = 1; p <= ps.length; p++) c.texto(p, e.id)],
+    referencia: [
+      for (var p = 1; p <= ps.length; p++)
+        promedioDe(c.notaPeriodo[p]?.values ?? const <double>[]),
+    ],
+    linea: base,
+    nombreValor: 'Su nota',
+    nombreReferencia: 'Promedio del aula',
+    resaltar: info.periodo == null ? null : info.periodo! - 1,
+    alto: 90,
+  );
 
   doc.addPage(
     pw.MultiPage(
