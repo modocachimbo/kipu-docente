@@ -192,7 +192,7 @@ class _HoyHistorial extends StatelessWidget {
                             ? KipuColores.moradoOscuro
                             : KipuColores.gris,
                       ),
-                      if (!chico || i == valor) ...[
+                      if (!chico) ...[
                         const SizedBox(width: 6),
                         Text(
                           texto,
