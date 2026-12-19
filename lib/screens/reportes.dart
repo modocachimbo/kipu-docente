@@ -146,27 +146,78 @@ class _PantallaReportesState extends State<PantallaReportes> {
       appBar: AppBar(
         title: const Text('Reportes'),
         actions: [
-          IconButton(
-            tooltip: 'Actualizar',
-            onPressed: _recargar,
-            icon: KipuIcon(KipuIcono.refrescar, color: KipuColores.tinta),
-          ),
-          FutureBuilder<List<DatosCurso>>(
-            future: _carga,
-            builder: (context, s) => PopupMenuButton<String>(
-              tooltip: 'Descargar',
-              enabled: s.hasData && s.data!.isNotEmpty,
-              icon: KipuIcon(KipuIcono.descargar, color: KipuColores.tinta),
-              onSelected: (f) => _descargar(f, s.data!, cfg, anio),
-              itemBuilder: (_) => [
-                itemMenu('pdf', KipuIcono.descargar, 'Reporte de notas (PDF)',
-                    ColorAccion.pdf),
-                itemMenu('xlsx', KipuIcono.descargar,
-                    'Reporte de notas (Excel)', ColorAccion.excel),
-              ],
+          Tooltip(
+            message: 'Volver a calcular',
+            child: Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(13),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(13),
+                onTap: _recargar,
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Center(
+                    child: KipuIcon(KipuIcono.refrescar, size: 19,
+                        color: KipuColores.tinta),
+                  ),
+                ),
+              ),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
+          FutureBuilder<List<DatosCurso>>(
+            future: _carga,
+            builder: (context, s) {
+              final listo = s.hasData && s.data!.isNotEmpty;
+              final ancho = MediaQuery.sizeOf(context).width >= 600;
+              return PopupMenuButton<String>(
+                tooltip: 'Descargar reporte',
+                enabled: listo,
+                onSelected: (f) => _descargar(f, s.data!, cfg, anio),
+                itemBuilder: (_) => [
+                  itemMenu('pdf', KipuIcono.descargar, 'Reporte de notas (PDF)',
+                      ColorAccion.pdf),
+                  itemMenu('xlsx', KipuIcono.descargar,
+                      'Reporte de notas (Excel)', ColorAccion.excel),
+                ],
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 200),
+                  opacity: listo ? 1 : .5,
+                  child: Container(
+                    height: 40,
+                    padding: EdgeInsets.symmetric(horizontal: ancho ? 14 : 10),
+                    decoration: BoxDecoration(
+                      color: KipuColores.morado,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const KipuIcon(KipuIcono.descargar, size: 18,
+                            color: Colors.white),
+                        if (ancho) ...[
+                          const SizedBox(width: 7),
+                          const Text(
+                            'Descargar',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(width: 3),
+                        const KipuIcon(KipuIcono.abajo, size: 16,
+                            color: Colors.white70),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(width: 14),
         ],
       ),
       body: Center(
@@ -461,19 +512,42 @@ class _Filtros extends StatelessWidget {
                   onColegio: onCursoColegio,
                 ),
               );
-              final periodosW = SizedBox(
-                height: 40,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
+              Widget seg(String texto, bool activo, VoidCallback onTap) =>
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: onTap,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: activo ? base : Colors.transparent,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Text(
+                          texto,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: activo ? Colors.white : KipuColores.gris,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+              // Periodos y «Año» en un solo bloque.
+              final periodosW = Container(
+                height: 44,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
                   children: [
                     for (final (i, p) in periodos.indexed)
-                      _chip(
-                        nombrePeriodoCorto(p.nombre, i + 1),
-                        periodo == i + 1,
-                        base,
-                        () => onPeriodo(i + 1),
-                      ),
-                    _chip('Año', periodo == null, base, () => onPeriodo(null)),
+                      seg(nombrePeriodoCorto(p.nombre, i + 1), periodo == i + 1,
+                          () => onPeriodo(i + 1)),
+                    seg('Año', periodo == null, () => onPeriodo(null)),
                   ],
                 ),
               );
@@ -482,7 +556,7 @@ class _Filtros extends StatelessWidget {
                   children: [
                     Expanded(child: cursoW),
                     const SizedBox(width: 12),
-                    SizedBox(width: 360, child: periodosW),
+                    SizedBox(width: 64.0 * (periodos.length + 1), child: periodosW),
                   ],
                 );
               }
@@ -503,13 +577,14 @@ class _Pestanas extends StatelessWidget {
   final ValueChanged<_Vista> onCambio;
   const _Pestanas({required this.actual, required this.onCambio});
 
+  // Cada pestaña con su propio color, como las secciones del menú.
   static const _nombres = {
-    _Vista.resumen: ('Resumen', KipuIcono.reportes),
-    _Vista.periodos: ('Por periodo', KipuIcono.promedio),
-    _Vista.evaluaciones: ('Evaluaciones', KipuIcono.examen),
-    _Vista.asistencia: ('Asistencia', KipuIcono.asistencia),
-    _Vista.estudiante: ('Estudiante', KipuIcono.ficha),
-    _Vista.apoyo: ('Necesitan apoyo', KipuIcono.aviso),
+    _Vista.resumen: ('Resumen', KipuIcono.reportes, Color(0xFF4F5BD5)),
+    _Vista.periodos: ('Por periodo', KipuIcono.promedio, Color(0xFF1A9BD7)),
+    _Vista.evaluaciones: ('Evaluaciones', KipuIcono.examen, Color(0xFFF39C12)),
+    _Vista.asistencia: ('Asistencia', KipuIcono.asistencia, Color(0xFF16A37F)),
+    _Vista.estudiante: ('Estudiante', KipuIcono.ficha, Color(0xFF7B61FF)),
+    _Vista.apoyo: ('Necesitan apoyo', KipuIcono.aviso, Color(0xFFE5566B)),
   };
 
   @override
@@ -526,7 +601,7 @@ class _Pestanas extends StatelessWidget {
         children: [
           for (final v in _Vista.values)
             Material(
-              color: v == actual ? KipuColores.morado : Colors.transparent,
+              color: v == actual ? _nombres[v]!.$3 : Colors.transparent,
               borderRadius: BorderRadius.circular(30),
               child: InkWell(
                 borderRadius: BorderRadius.circular(30),
@@ -539,7 +614,7 @@ class _Pestanas extends StatelessWidget {
                       KipuIcon(
                         _nombres[v]!.$2,
                         size: 17,
-                        color: v == actual ? Colors.white : KipuColores.gris,
+                        color: v == actual ? Colors.white : _nombres[v]!.$3,
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -1802,21 +1877,24 @@ class _Estudiante extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  FilledButton.icon(
-                    onPressed: libreta,
-                    icon: const KipuIcon(KipuIcono.descargar, size: 18, color: Colors.white),
-                    label: const Text('Informe en PDF'),
+                  _BotonAccion(
+                    icono: KipuIcono.descargar,
+                    texto: 'Informe en PDF',
+                    color: ColorAccion.pdf,
+                    onTap: libreta,
                   ),
                   if ((e.telefono ?? '').isNotEmpty)
-                    OutlinedButton.icon(
-                      onPressed: whatsapp,
-                      icon: const KipuIcon(KipuIcono.whatsapp, size: 18, color: _verde),
-                      label: const Text('Enviar al apoderado'),
+                    _BotonAccion(
+                      icono: KipuIcono.whatsapp,
+                      texto: 'Enviar al apoderado',
+                      color: const Color(0xFF25A35A),
+                      onTap: whatsapp,
                     ),
-                  OutlinedButton.icon(
-                    onPressed: () => editarReunion(context, estudiante: e),
-                    icon: KipuIcon(KipuIcono.familia, size: 18, color: KipuColores.morado),
-                    label: const Text('Reunión con padres'),
+                  _BotonAccion(
+                    icono: KipuIcono.familia,
+                    texto: 'Reunión con padres',
+                    color: const Color(0xFFE84393),
+                    onTap: () => editarReunion(context, estudiante: e),
                   ),
                 ],
               ),
@@ -2038,22 +2116,79 @@ class _Apoyo extends StatelessWidget {
                     ],
                   ),
                 ),
-                Column(
+                const SizedBox(width: 8),
+                IntrinsicWidth(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    TextButton(
-                      onPressed: () => onVer(r),
-                      child: const Text('Ver informe'),
+                    _BotonAccion(
+                      icono: KipuIcono.ficha,
+                      texto: 'Ver informe',
+                      color: const Color(0xFF7B61FF),
+                      onTap: () => onVer(r),
+                      chico: true,
                     ),
-                    TextButton(
-                      onPressed: () => editarReunion(context, estudiante: r.estudiante),
-                      child: const Text('Reunión'),
+                    const SizedBox(height: 6),
+                    _BotonAccion(
+                      icono: KipuIcono.familia,
+                      texto: 'Reunión',
+                      color: const Color(0xFFE84393),
+                      onTap: () => editarReunion(context, estudiante: r.estudiante),
+                      chico: true,
                     ),
                   ],
-                ),
+                )),
               ],
             ),
           ),
       ],
     );
   }
+}
+
+/// Botón con fondo suave del color de la acción (como los Cuadritos).
+class _BotonAccion extends StatelessWidget {
+  final KipuIcono icono;
+  final String texto;
+  final Color color;
+  final VoidCallback onTap;
+  final bool chico;
+  const _BotonAccion({
+    required this.icono,
+    required this.texto,
+    required this.color,
+    required this.onTap,
+    this.chico = false,
+  });
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Color.lerp(color, Colors.white, .88),
+    borderRadius: BorderRadius.circular(12),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: chico ? 10 : 14,
+          vertical: chico ? 8 : 11,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            KipuIcon(icono, size: chico ? 16 : 18, color: color),
+            const SizedBox(width: 7),
+            Text(
+              texto,
+              style: TextStyle(
+                fontSize: chico ? 12.5 : 14,
+                fontWeight: FontWeight.w600,
+                color: Color.lerp(color, Colors.black, .3),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
