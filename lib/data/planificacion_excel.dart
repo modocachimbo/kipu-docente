@@ -3,7 +3,9 @@ import 'dart:typed_data';
 import 'package:excel/excel.dart' as xl;
 
 import 'cneb.dart';
+import 'cuenta.dart' show FirmaDocente;
 import 'database.dart';
+import 'firma_exportar.dart';
 import 'instrumentos_excel.dart' show normalizar;
 import 'planificacion.dart';
 
@@ -109,6 +111,8 @@ String _fechaDmy(String? f) {
 Uint8List excelPlanificacion({
   required String titulo,
   required List<BloqueUnidad> bloques,
+  FirmaDocente? firma,
+  String docente = '',
 }) {
   final x = xl.Excel.createExcel();
   final defecto = x.getDefaultSheet()!;
@@ -205,6 +209,7 @@ Uint8List excelPlanificacion({
     }
     f++;
   }
+  if (firma != null) firmaExcel(h, f, firma, docente);
   for (var c = 0; c < _columnas.length; c++) {
     h.setColumnWidth(c, _columnas[c].$2);
   }

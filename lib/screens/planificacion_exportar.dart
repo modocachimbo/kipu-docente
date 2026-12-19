@@ -198,6 +198,8 @@ class _DescargarState extends State<_Descargar> {
                   '${c.colegio.nombre} · ${c.curso.nombre} ${aula(c.curso)} · '
                   'Planificación ${widget.anio}',
               bloques: bloques,
+              firma: await db.leerFirmaDocente(),
+              docente: await db.leerAjuste('nombre') ?? '',
             ),
             mimeType: _xlsx,
           );

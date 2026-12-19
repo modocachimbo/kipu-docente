@@ -7,6 +7,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../data/cuenta.dart' show FirmaDocente;
 import '../data/database.dart';
+import '../data/firma_exportar.dart';
 
 /// Todo lo que va en el reporte de asistencia de un periodo.
 class ReporteAsistencia {
@@ -947,7 +948,8 @@ Uint8List excelAsistencia(ReporteAsistencia r) {
       '${r.curso.nombre} · ${r.curso.grado} ${r.curso.seccion} · ${r.curso.nivel}',
       r.periodo,
       if (r.rango.isNotEmpty) r.rango,
-      if (r.docente.isNotEmpty) 'Docente: ${r.docente}',
+      if (lineaDocente(r.firma, r.docente).isNotEmpty)
+        lineaDocente(r.firma, r.docente),
     ].join('   |   '),
     estilo(texto: _gris, bordes: false),
   );
@@ -1038,6 +1040,14 @@ Uint8List excelAsistencia(ReporteAsistencia r) {
     fl,
     'P = Presente   T = Tarde   F = Falta   J = Justificada   % = (presentes + tardanzas) / clases',
     estilo(texto: _gris, tam: 9, bordes: false),
+  );
+  firmaExcel(
+    h,
+    fl + 2,
+    r.firma,
+    r.docente,
+    rol: 'Docente de ${r.curso.nombre}',
+    columna: 1,
   );
 
   h.setColumnWidth(0, 6);

@@ -8,6 +8,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../data/cuenta.dart' show FirmaDocente;
+import '../data/firma_exportar.dart';
 import '../data/database.dart';
 import '../data/paises.dart';
 import '../data/registro.dart';
@@ -745,7 +746,8 @@ Uint8List excelRegistro(ReporteRegistro r) {
       [
         '${r.curso.nombre} · ${r.curso.grado} ${r.curso.seccion} · ${r.curso.nivel}',
         hoja.periodo,
-        if (r.docente.isNotEmpty) 'Docente: ${r.docente}',
+        if (lineaDocente(r.firma, r.docente).isNotEmpty)
+          lineaDocente(r.firma, r.docente),
       ].join('   |   '),
       estilo(texto: _gris, bordes: false),
     );
@@ -879,6 +881,14 @@ Uint8List excelRegistro(ReporteRegistro r) {
         estilo(texto: _gris, bordes: false),
       );
     }
+    firmaExcel(
+      h,
+      fm + (hoja.columnas.isEmpty ? 4 : 2),
+      r.firma,
+      r.docente,
+      rol: 'Docente de ${r.curso.nombre}',
+      columna: 1,
+    );
 
     h.setColumnWidth(0, 6);
     h.setColumnWidth(1, 38);

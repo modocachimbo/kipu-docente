@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../data/academico.dart';
 import '../data/calculo.dart' show equivalenciasPorDefecto;
+import '../data/cuenta.dart' show CuentaDb;
 import '../data/cneb.dart';
 import '../data/evaluacion_db.dart';
 import '../data/instrumentos.dart';
@@ -282,7 +283,12 @@ class _PantallaEvaluacionState extends State<PantallaEvaluacion> {
       conClave = r;
     }
     try {
-      final bytes = await pdfInstrumento(ins, conClave: conClave);
+      final firma = await db.leerFirmaDocente();
+      final bytes = await pdfInstrumento(
+        ins,
+        conClave: conClave,
+        docente: firma.pie(await db.leerAjuste('nombre') ?? ''),
+      );
       await FilePicker.saveFile(
         fileName: nombreArchivo(ins, ext: 'pdf').replaceFirst(
           '.pdf',

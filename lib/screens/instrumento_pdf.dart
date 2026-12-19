@@ -27,7 +27,8 @@ String _num(double n) => n == n.roundToDouble()
     ? n.round().toString()
     : n.toStringAsFixed(1).replaceAll('.', ',');
 
-Future<Uint8List> pdfInstrumento(Instrumento ins, {bool conClave = false}) async {
+Future<Uint8List> pdfInstrumento(Instrumento ins,
+    {bool conClave = false, String docente = ''}) async {
   Future<pw.Font> fuente(String f) async =>
       pw.Font.ttf(await rootBundle.load('assets/fonts/Outfit-$f.ttf'));
   final normal = await fuente('Regular');
@@ -88,6 +89,7 @@ Future<Uint8List> pdfInstrumento(Instrumento ins, {bool conClave = false}) async
       fuerte: true,
     ),
     for (final c in comps) texto('Competencia: $c', tam: 9, color: _gris),
+    if (docente.isNotEmpty) texto('Docente: $docente', tam: 9, color: _gris),
     if (ins.descripcion.isNotEmpty) ...[
       pw.SizedBox(height: 4),
       texto(ins.descripcion, tam: 9, color: _gris, alinear: pw.TextAlign.justify),
