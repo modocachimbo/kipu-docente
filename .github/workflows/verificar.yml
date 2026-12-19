@@ -25,4 +25,4 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
       - name: Compila la versión web
-        run: flutter build web --release --no-web-resources-cdn
+        run: flutter build web --release --wasm --no-web-resources-cdn

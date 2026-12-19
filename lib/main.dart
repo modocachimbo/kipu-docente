@@ -41,14 +41,19 @@ void _mostrarAviso() {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('es_PE');
-  estiloActual.value = estiloPorId(await db.leerAjuste('estilo'));
-  escalaLetra.value = escalaDeTexto(await db.leerAjuste(claveLetra));
-  appBloqueada.value =
-      await db.hayPin() && await db.leerAjuste(claveSesion) == '1';
-  coloresNotas.value = ColoresNotas.deTexto(
-    await db.leerAjuste(claveColoresNotas),
-  );
+  // Todo a la vez para abrir más rápido.
+  final r = await Future.wait<Object?>([
+    initializeDateFormatting('es_PE'),
+    db.leerAjuste('estilo'),
+    db.leerAjuste(claveLetra),
+    db.hayPin(),
+    db.leerAjuste(claveSesion),
+    db.leerAjuste(claveColoresNotas),
+  ]);
+  estiloActual.value = estiloPorId(r[1] as String?);
+  escalaLetra.value = escalaDeTexto(r[2] as String?);
+  appBloqueada.value = r[3] == true && r[4] == '1';
+  coloresNotas.value = ColoresNotas.deTexto(r[5] as String?);
   // Los avisos no deben impedir que abra la app.
   recordatorios.enApp.addListener(_mostrarAviso);
   unawaited(recordatorios.iniciar(db).catchError((_) {}));
