@@ -50,6 +50,17 @@ class _PantallaReportesState extends State<PantallaReportes> {
   final _anio = db.verAnioActivo();
   final _cursos = db.verCursos();
   final _colegios = db.verColegios();
+  // La configuración del año se lee una vez por año, no en cada redibujo.
+  int? _anioConfig;
+  Stream<ConfigAcademica>? _config;
+
+  Stream<ConfigAcademica> _configDe(int anio) {
+    if (anio != _anioConfig || _config == null) {
+      _anioConfig = anio;
+      _config = db.verConfigAcademica(anio);
+    }
+    return _config!;
+  }
 
   static const _claveColegio = 'reportes_colegio';
 
@@ -82,7 +93,7 @@ class _PantallaReportesState extends State<PantallaReportes> {
       builder: (context, a) {
         final anio = a.data ?? DateTime.now().year;
         return StreamBuilder<ConfigAcademica>(
-          stream: db.verConfigAcademica(anio),
+          stream: _configDe(anio),
           builder: (context, cf) => StreamBuilder<List<Colegio>>(
             stream: _colegios,
             builder: (context, co) => StreamBuilder<List<CursoConColegio>>(
