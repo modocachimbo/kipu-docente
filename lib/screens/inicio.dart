@@ -10,6 +10,7 @@ import '../data/cuenta.dart' show Plan, cobrosActivos, CuentaDb;
 import '../data/registro.dart' show RegistroDb;
 import '../data/database.dart';
 import '../data/demo.dart';
+import '../data/frases.dart';
 import '../data/diario_db.dart' show colorTipoEvento, nombreTipoEvento;
 import '../main.dart';
 import '../theme.dart';
@@ -613,7 +614,7 @@ class _Saludo extends StatefulWidget {
 
 class _SaludoState extends State<_Saludo> {
   late final Timer _reloj;
-  DateTime _ahora = DateTime.now();
+  DateTime _ahora = relojClases();
   DateTime? _cumple;
 
   @override
@@ -624,7 +625,7 @@ class _SaludoState extends State<_Saludo> {
     });
     _reloj = Timer.periodic(
       const Duration(seconds: 20),
-      (_) => setState(() => _ahora = DateTime.now()),
+      (_) => setState(() => _ahora = relojClases()),
     );
   }
 
@@ -641,13 +642,7 @@ class _SaludoState extends State<_Saludo> {
 
   String get _frase => _esCumple
       ? '¡Feliz cumpleaños! Que tengas un día increíble.'
-      : switch (_ahora.weekday) {
-          DateTime.monday => '¡Que tengas un gran inicio de semana!',
-          DateTime.friday => '¡Último empujón de la semana!',
-          DateTime.saturday ||
-          DateTime.sunday => '¡Disfruta tu descanso, te lo ganaste!',
-          _ => '¡Que tengas un gran día de clases!',
-        };
+      : fraseDelDia(_ahora);
 
   @override
   Widget build(BuildContext context) {
@@ -661,7 +656,7 @@ class _SaludoState extends State<_Saludo> {
           return LayoutBuilder(
             builder: (context, c) {
               final chico = c.maxWidth < 560;
-              final alto = chico ? 160.0 : 170.0;
+              final alto = chico ? 168.0 : 176.0;
               // El personaje se ve de la cintura para arriba, con la cabeza
               // sobresaliendo de la tarjeta.
               final margen = chico ? 44.0 : 60.0;
@@ -675,14 +670,39 @@ class _SaludoState extends State<_Saludo> {
                     Positioned.fill(
                       top: margen,
                       child: Container(
+                        clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(26),
                           gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
                             colors: [
+                              Color.lerp(
+                                KipuColores.morado,
+                                Colors.white,
+                                .12,
+                              )!,
                               KipuColores.morado,
                               KipuColores.moradoOscuro,
                             ],
                           ),
+                        ),
+                        // Círculos suaves de adorno, como burbujas de luz.
+                        child: Stack(
+                          children: [
+                            _Burbuja(
+                              tam: alto * 1.1,
+                              right: -alto * .3,
+                              top: -alto * .45,
+                              alfa: .10,
+                            ),
+                            _Burbuja(
+                              tam: alto * .7,
+                              right: alto * 1.1,
+                              bottom: -alto * .42,
+                              alfa: .07,
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -695,8 +715,11 @@ class _SaludoState extends State<_Saludo> {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4B3CB5).withValues(alpha: .55),
-                          borderRadius: BorderRadius.circular(10),
+                          color: Colors.white.withValues(alpha: .16),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: .22),
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -710,9 +733,9 @@ class _SaludoState extends State<_Saludo> {
                             Text(
                               _mayuscula(
                                 DateFormat(
-                                  chico ? "d MMM" : "MMMM d, y",
+                                  chico ? "EEE d MMM" : "EEEE d 'de' MMMM",
                                   'es_PE',
-                                ).format(_ahora),
+                                ).format(_ahora).replaceAll('.', ''),
                               ),
                               style: const TextStyle(
                                 color: Colors.white,
@@ -720,7 +743,15 @@ class _SaludoState extends State<_Saludo> {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            Container(
+                              width: 4,
+                              height: 4,
+                              margin: const EdgeInsets.symmetric(horizontal: 8),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: .6),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
                             Text(
                               DateFormat(
                                 'h:mm a',
@@ -764,6 +795,18 @@ class _SaludoState extends State<_Saludo> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (!chico) ...[
+                            Text(
+                              saludoDeHora(_ahora),
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: .8),
+                                fontSize: chico ? 12.5 : 14,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: .3,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                          ],
                           Text.rich(
                             TextSpan(
                               children: [
@@ -786,12 +829,43 @@ class _SaludoState extends State<_Saludo> {
                               height: 1.15,
                             ),
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            _frase,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: chico ? 13 : 15,
+                          SizedBox(height: chico ? 8 : 10),
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: chico ? 0 : 12,
+                              vertical: chico ? 0 : 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(
+                                alpha: chico ? 0 : .14,
+                              ),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                KipuIcon(
+                                  _esCumple
+                                      ? KipuIcono.cumple
+                                      : KipuIcono.estrella,
+                                  size: chico ? 14 : 16,
+                                  color: const Color(0xFFFFD45C),
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    _frase,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: chico ? 12.5 : 14.5,
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -806,6 +880,36 @@ class _SaludoState extends State<_Saludo> {
       ),
     );
   }
+}
+
+class _Burbuja extends StatelessWidget {
+  final double tam;
+  final double? top;
+  final double? right;
+  final double? bottom;
+  final double alfa;
+  const _Burbuja({
+    required this.tam,
+    required this.alfa,
+    this.top,
+    this.right,
+    this.bottom,
+  });
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: top,
+    right: right,
+    bottom: bottom,
+    child: Container(
+      width: tam,
+      height: tam,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: alfa),
+      ),
+    ),
+  );
 }
 
 // ------------------------------------------------------------ Primeros pasos
@@ -1088,6 +1192,7 @@ class _ContadorState extends State<_Contador> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.all(14),
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(18),
@@ -1102,49 +1207,86 @@ class _ContadorState extends State<_Contador> {
               ),
             ],
           ),
-          child: Row(
-            children: [
-              Cuadrito(widget.icono, color, tam: 42),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: widget.numero.toDouble()),
-                      duration: const Duration(milliseconds: 700),
-                      curve: Curves.easeOutCubic,
-                      builder: (context, v, _) => Text(
-                        '${v.round()}',
-                        style: const TextStyle(
-                          fontSize: 22,
-                          height: 1.1,
-                          fontWeight: FontWeight.w700,
-                          color: KipuColores.tinta,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      widget.texto,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: KipuColores.gris,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [_filaContador(color)],
           ),
         ),
       ),
     );
   }
+
+  Widget _filaContador(Color color) => Row(
+    children: [
+      Cuadrito(widget.icono, color, tam: 44),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: widget.numero.toDouble()),
+              duration: const Duration(milliseconds: 700),
+              curve: Curves.easeOutCubic,
+              builder: (context, v, _) => Text(
+                '${v.round()}',
+                style: const TextStyle(
+                  fontSize: 24,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                  color: KipuColores.tinta,
+                ),
+              ),
+            ),
+            Text(
+              widget.texto,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: KipuColores.gris, fontSize: 12.5),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 }
 
 // ---------------------------------------------------------------- Estadísticas
+
+/// Título de tarjeta con su cuadrito de color, como en el resto de Inicio.
+class _TituloTarjeta extends StatelessWidget {
+  final String titulo;
+  final KipuIcono icono;
+  final Color color;
+  final Widget? accion;
+  const _TituloTarjeta({
+    required this.titulo,
+    required this.icono,
+    required this.color,
+    this.accion,
+  });
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Cuadrito(icono, color, tam: 34),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Text(
+          titulo,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: KipuColores.tinta,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      if (accion != null) ...[const SizedBox(width: 8), accion!],
+    ],
+  );
+}
 
 class _Tarjeta extends StatelessWidget {
   final Widget child;
@@ -1165,10 +1307,12 @@ class _Filtro<T> extends StatelessWidget {
   final T valor;
   final Map<T, String> opciones;
   final ValueChanged<T> onCambio;
+  final Color? color;
   const _Filtro({
     required this.valor,
     required this.opciones,
     required this.onCambio,
+    this.color,
   });
 
   @override
@@ -1214,10 +1358,10 @@ class _Filtro<T> extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
         decoration: BoxDecoration(
-          color: KipuColores.morado,
-          borderRadius: BorderRadius.circular(8),
+          color: (color ?? KipuColores.morado).withValues(alpha: .1),
+          borderRadius: BorderRadius.circular(20),
         ),
-        constraints: const BoxConstraints(maxWidth: 150),
+        constraints: const BoxConstraints(maxWidth: 170, minHeight: 34),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1225,13 +1369,19 @@ class _Filtro<T> extends StatelessWidget {
               child: Text(
                 opciones[valor] ?? '',
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
+                style: TextStyle(
+                  color: color ?? KipuColores.morado,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
-            const KipuIcon(KipuIcono.abajo, size: 18, color: Colors.white),
+            const SizedBox(width: 2),
+            KipuIcon(
+              KipuIcono.abajo,
+              size: 18,
+              color: color ?? KipuColores.morado,
+            ),
           ],
         ),
       ),
@@ -1321,23 +1471,16 @@ class _EstadisticaDonaState extends State<_EstadisticaDona> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'NIVELES DE LOGRO',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                      _Filtro<int>(
-                        valor: _curso,
-                        opciones: opciones,
-                        onCambio: (v) => setState(() => _curso = v),
-                      ),
-                    ],
+                  _TituloTarjeta(
+                    titulo: 'Niveles de logro',
+                    icono: KipuIcono.diana,
+                    color: colorSeccion('Evaluación'),
+                    accion: _Filtro<int>(
+                      valor: _curso,
+                      opciones: opciones,
+                      color: colorSeccion('Evaluación'),
+                      onCambio: (v) => setState(() => _curso = v),
+                    ),
                   ),
                   const SizedBox(height: 18),
                   if (total == 0)
@@ -1346,8 +1489,8 @@ class _EstadisticaDonaState extends State<_EstadisticaDona> {
                     Row(
                       children: [
                         SizedBox(
-                          width: 116,
-                          height: 116,
+                          width: 124,
+                          height: 124,
                           child: TweenAnimationBuilder<double>(
                             tween: Tween(begin: 0, end: 1),
                             duration: const Duration(milliseconds: 800),
@@ -1529,7 +1672,7 @@ class _Dona extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const grosor = 12.0;
+    const grosor = 14.0;
     final arco = (Offset.zero & size).deflate(grosor / 2);
     canvas.drawArc(
       arco,
@@ -1542,10 +1685,10 @@ class _Dona extends CustomPainter {
         ..strokeWidth = grosor,
     );
     var inicio = -pi / 2;
-    const hueco = 0.035;
+    const hueco = 0.29;
     for (var i = 0; i < partes.length; i++) {
       final barrido = 2 * pi * partes[i] * avance;
-      if (barrido > hueco * 2) {
+      if (barrido > hueco + .02) {
         canvas.drawArc(
           arco,
           inicio + hueco / 2,
@@ -1554,6 +1697,7 @@ class _Dona extends CustomPainter {
           Paint()
             ..color = colores[i]
             ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round
             ..strokeWidth = grosor,
         );
       }
@@ -1571,7 +1715,7 @@ class _AsistenciaSemana extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hoy = DateUtils.dateOnly(DateTime.now());
+    final hoy = DateUtils.dateOnly(relojClases());
     final lunes = hoy.subtract(Duration(days: hoy.weekday - 1));
     final dias = [for (var i = 0; i < 5; i++) lunes.add(Duration(days: i))];
     // Si la semana actual aún no tiene registros, se muestra la anterior.
@@ -1594,28 +1738,16 @@ class _AsistenciaSemana extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'ASISTENCIA DE LA SEMANA',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
+              _TituloTarjeta(
+                titulo: 'Asistencia semanal',
+                icono: KipuIcono.asistencia,
+                color: colorSeccion('Asistencia'),
+                accion: total == 0
+                    ? null
+                    : _PastillaClase(
+                        '${(suma('P') * 100 / total).round()}% presentes',
+                        colorSeccion('Asistencia'),
                       ),
-                    ),
-                  ),
-                  Text(
-                    total == 0
-                        ? ''
-                        : '${(suma('P') * 100 / total).round()}% presentes',
-                    style: TextStyle(
-                      color: KipuColores.morado,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
               ),
               const SizedBox(height: 16),
               if (total == 0)
@@ -1630,7 +1762,7 @@ class _AsistenciaSemana extends StatelessWidget {
                 )
               else ...[
                 SizedBox(
-                  height: 120,
+                  height: 140,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -1647,30 +1779,51 @@ class _AsistenciaSemana extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Wrap(
-                  spacing: 14,
+                  spacing: 6,
                   runSpacing: 6,
                   children: [
                     for (final e in estadosAsistencia)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: e.color,
-                              shape: BoxShape.circle,
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+                        decoration: BoxDecoration(
+                          color: e.color.withValues(alpha: .1),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: e.color,
+                                shape: BoxShape.circle,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${suma(e.codigo)} ${e.nombre.toLowerCase()}${suma(e.codigo) == 1 ? '' : 's'}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: KipuColores.gris,
+                            const SizedBox(width: 6),
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: '${suma(e.codigo)} ',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: KipuColores.tinta,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        '${e.nombre.toLowerCase()}${suma(e.codigo) == 1 ? '' : 's'}',
+                                  ),
+                                ],
+                              ),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: KipuColores.gris,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                   ],
                 ),
@@ -1707,16 +1860,23 @@ class _BarraDia extends StatelessWidget {
       children: [
         Text(
           total == 0 ? '–' : '${(pct * 100).round()}%',
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: total == 0 ? KipuColores.gris : color,
+          ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 5),
         Container(
-          width: 26,
-          height: 70,
+          width: 30,
+          height: 84,
           alignment: Alignment.bottomCenter,
           decoration: BoxDecoration(
-            color: const Color(0xFFEFEEF6),
-            borderRadius: BorderRadius.circular(8),
+            color: const Color(0xFFF1F0F7),
+            borderRadius: BorderRadius.circular(10),
+            border: esHoy && total == 0
+                ? Border.all(color: KipuColores.morado.withValues(alpha: .35))
+                : null,
           ),
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: pct),
@@ -1726,7 +1886,7 @@ class _BarraDia extends StatelessWidget {
                 FractionallySizedBox(heightFactor: v, child: child),
             child: Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
                 // Verde si casi todos vinieron, ámbar o rojo si faltaron más.
                 gradient: LinearGradient(
                   begin: Alignment.bottomCenter,
@@ -1738,12 +1898,19 @@ class _BarraDia extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        Text(
-          letra,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: esHoy ? FontWeight.w700 : FontWeight.w400,
-            color: esHoy ? KipuColores.morado : KipuColores.tinta,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: esHoy ? KipuColores.morado : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            letra,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: esHoy ? FontWeight.w700 : FontWeight.w500,
+              color: esHoy ? Colors.white : KipuColores.gris,
+            ),
           ),
         ),
       ],
