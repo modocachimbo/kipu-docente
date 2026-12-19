@@ -1485,57 +1485,58 @@ class _Grupo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
         color: Colors.white.withValues(alpha: .55),
         borderRadius: BorderRadius.circular(18),
-      ),
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          initiallyExpanded: abierto,
-          shape: const Border(),
-          collapsedShape: const Border(),
-          tilePadding: const EdgeInsets.fromLTRB(16, 2, 8, 2),
-          childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-          title: Row(
-            children: [
-              Flexible(
-                child: Text(
-                  titulo,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+        clipBehavior: Clip.antiAlias,
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            initiallyExpanded: abierto,
+            shape: const Border(),
+            collapsedShape: const Border(),
+            tilePadding: const EdgeInsets.fromLTRB(16, 2, 8, 2),
+            childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            title: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    titulo,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: KipuColores.moradoClaro,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '$cantidad',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: KipuColores.moradoOscuro,
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: KipuColores.moradoClaro,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '$cantidad',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: KipuColores.moradoOscuro,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ?accion,
+                const KipuIcon(KipuIcono.abajo, size: 20, color: KipuColores.gris),
+              ],
+            ),
+            children: hijos,
           ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ?accion,
-              const KipuIcon(KipuIcono.abajo, size: 20, color: KipuColores.gris),
-            ],
-          ),
-          children: hijos,
         ),
       ),
     );
