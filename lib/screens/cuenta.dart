@@ -1378,11 +1378,11 @@ class _Grupo extends StatelessWidget {
   const _Grupo(this.filas);
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-    ),
+  // Material (y no Container) para que el resaltado al pulsar quede dentro
+  // de las esquinas redondeadas.
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(18),
     clipBehavior: Clip.antiAlias,
     child: Column(
       children: [
