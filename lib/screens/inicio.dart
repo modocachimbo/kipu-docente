@@ -2017,198 +2017,374 @@ class _FotoPerfilState extends State<FotoPerfil> {
   }
 }
 
+/// Hora usada por «Mis clases de hoy» (en las capturas se fija).
+DateTime Function() relojClases = DateTime.now;
+
 class _ClasesDeHoy extends StatelessWidget {
   const _ClasesDeHoy();
 
   @override
   Widget build(BuildContext context) {
-    final ahora = DateTime.now();
-    final hora = DateFormat('HH:mm').format(ahora);
+    final ahora = relojClases();
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Cabecera(
-            titulo: 'Mis clases de hoy',
-            icono: KipuIcono.horario,
-            color: colorSeccion('Horario'),
-            accion: Text(
-              _mayuscula(DateFormat('EEEE', 'es_PE').format(ahora)),
-              style: const TextStyle(color: KipuColores.gris, fontSize: 13),
-            ),
-          ),
-          StreamBuilder<List<(Horario, CursoConColegio)>>(
-            stream: db.verClasesDelDia(ahora.weekday),
-            builder: (context, snap) {
-              final clases = snap.data ?? [];
-              if (clases.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.all(18),
-                  child: Text(
-                    'No tienes clases programadas hoy.',
-                    style: TextStyle(color: KipuColores.gris),
-                  ),
-                );
-              }
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-                child: Column(
-                  children: [
-                    for (final (h, c) in clases)
-                      _FilaClase(
-                        horario: h,
-                        datos: c,
-                        estado: hora.compareTo(h.fin) >= 0
-                            ? 0
-                            : (hora.compareTo(h.inicio) >= 0 ? 1 : 2),
+      child: StreamBuilder<List<(Horario, CursoConColegio)>>(
+        stream: db.verClasesDelDia(ahora.weekday),
+        builder: (context, snap) {
+          final clases = snap.data ?? [];
+          final dia = _mayuscula(DateFormat('EEEE', 'es_PE').format(ahora));
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Cabecera(
+                titulo: 'Mis clases de hoy',
+                icono: KipuIcono.horario,
+                color: colorSeccion('Horario'),
+                accion: Text(
+                  clases.isEmpty
+                      ? dia
+                      : '$dia · ${clases.length} '
+                            '${clases.length == 1 ? 'clase' : 'clases'}',
+                  style: const TextStyle(color: KipuColores.gris, fontSize: 13),
+                ),
+              ),
+              if (clases.isEmpty)
+                _SinClases(ahora: ahora)
+              else
+                StreamBuilder<List<Colegio>>(
+                  stream: db.verColegios(),
+                  builder: (context, cols) => Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF6F6FA),
+                        borderRadius: BorderRadius.circular(16),
                       ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          for (final (i, (h, c)) in clases.indexed) ...[
+                            if (i > 0)
+                              const Divider(
+                                height: 1,
+                                thickness: 1,
+                                indent: 14,
+                                endIndent: 14,
+                                color: Color(0xFFE7E7EF),
+                              ),
+                            _FilaClase(
+                              horario: h,
+                              datos: c,
+                              ahora: ahora,
+                              color: cols.data == null
+                                  ? KipuColores.morado
+                                  : colorColegio(cols.data!, c.colegio.id),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SinClases extends StatelessWidget {
+  final DateTime ahora;
+  const _SinClases({required this.ahora});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
+    child: Column(
+      children: [
+        Cuadrito(KipuIcono.sonrisa, const Color(0xFF12C27E), tam: 44),
+        const SizedBox(height: 10),
+        Text(
+          ahora.weekday >= 6
+              ? '¡Hoy es fin de semana!'
+              : 'Hoy no tienes clases',
+          style: const TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w700,
+            color: KipuColores.tinta,
+          ),
+        ),
+        const SizedBox(height: 2),
+        const Text(
+          'Tus clases salen aquí según tu horario.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12.5, color: KipuColores.gris),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: () => irASeccion('Horario'),
+          child: const Text('Ver mi horario'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Una clase del día: hora, curso con el color de su colegio y su estado
+/// (en curso con barra de avance, por venir con cuánto falta, o terminada)
+/// junto con la asistencia: tomada o pendiente.
+class _FilaClase extends StatelessWidget {
+  final Horario horario;
+  final CursoConColegio datos;
+  final DateTime ahora;
+  final Color color;
+
+  const _FilaClase({
+    required this.horario,
+    required this.datos,
+    required this.ahora,
+    required this.color,
+  });
+
+  DateTime _a(String hhmm) {
+    final p = hhmm.split(':');
+    return DateTime(
+      ahora.year,
+      ahora.month,
+      ahora.day,
+      int.parse(p[0]),
+      int.parse(p[1]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ini = _a(horario.inicio);
+    final fin = _a(horario.fin);
+    final terminada = !ahora.isBefore(fin);
+    final enCurso = !terminada && !ahora.isBefore(ini);
+    final avance = enCurso
+        ? ahora.difference(ini).inSeconds / fin.difference(ini).inSeconds
+        : 0.0;
+    final falta = ini.difference(ahora).inMinutes;
+    String hora(String t) =>
+        DateFormat('h:mm', 'en_US').format(DateFormat('HH:mm').parse(t));
+    return Container(
+      color: enCurso ? color.withValues(alpha: .08) : null,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              // Barra del color del colegio.
+              Container(
+                width: 4,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: terminada ? color.withValues(alpha: .35) : color,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 44,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      hora(horario.inicio),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: terminada ? KipuColores.gris : KipuColores.tinta,
+                      ),
+                    ),
+                    Text(
+                      hora(horario.fin),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: KipuColores.gris,
+                      ),
+                    ),
                   ],
                 ),
-              );
-            },
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      datos.curso.nombre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14.5,
+                        color: terminada ? KipuColores.gris : KipuColores.tinta,
+                      ),
+                    ),
+                    Text(
+                      '${datos.curso.grado} ${datos.curso.seccion} · '
+                      '${datos.colegio.nombre}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: KipuColores.gris,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (enCurso || terminada)
+                _EstadoAsistenciaClase(
+                  cursoId: datos.curso.id,
+                  fecha: fechaClave(ahora),
+                  enCurso: enCurso,
+                )
+              else
+                _PastillaClase(
+                  falta < 60
+                      ? 'En $falta min'
+                      : falta < 180
+                      ? 'En ${falta ~/ 60} h'
+                      : 'Más tarde',
+                  const Color(0xFF8E8E93),
+                ),
+            ],
           ),
+          if (enCurso) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const SizedBox(width: 14),
+                _PastillaClase('Ahora', color, fuerte: true),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: avance.clamp(0.0, 1.0),
+                      minHeight: 5,
+                      color: color,
+                      backgroundColor: color.withValues(alpha: .15),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'quedan ${fin.difference(ahora).inMinutes} min',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: KipuColores.gris,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _FilaClase extends StatelessWidget {
-  final Horario horario;
-  final CursoConColegio datos;
-  final int estado; // 0 terminada, 1 en curso, 2 por venir
-  const _FilaClase({
-    required this.horario,
-    required this.datos,
-    required this.estado,
-  });
+class _PastillaClase extends StatelessWidget {
+  final String texto;
+  final Color color;
+  final bool fuerte;
+  const _PastillaClase(this.texto, this.color, {this.fuerte = false});
 
   @override
-  Widget build(BuildContext context) {
-    final enCurso = estado == 1;
-    return Opacity(
-      opacity: estado == 0 ? .5 : 1,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: enCurso ? KipuColores.morado : KipuColores.fondo,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 50,
-              child: Column(
-                children: [
-                  Text(
-                    horario.inicio,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                      color: enCurso ? Colors.white : KipuColores.tinta,
-                    ),
-                  ),
-                  Text(
-                    horario.fin,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: enCurso ? Colors.white70 : KipuColores.gris,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              width: 1.5,
-              height: 30,
-              margin: const EdgeInsets.symmetric(horizontal: 10),
-              color: enCurso ? Colors.white54 : const Color(0xFFD8D4F0),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    datos.curso.nombre.toUpperCase(),
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                      color: enCurso ? Colors.white : KipuColores.tinta,
-                    ),
-                  ),
-                  Text(
-                    '${datos.curso.grado} ${datos.curso.seccion} · ${datos.colegio.nombre}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: enCurso ? Colors.white : KipuColores.morado,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (estado != 2)
-              _EstadoAsistenciaClase(
-                cursoId: datos.curso.id,
-                sobreColor: enCurso,
-              ),
-          ],
-        ),
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+    decoration: BoxDecoration(
+      color: fuerte ? color : color.withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      texto,
+      style: TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w600,
+        color: fuerte ? Colors.white : color,
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// ¿Ya se tomó asistencia hoy en esta clase? Si falta, lleva a tomarla.
 class _EstadoAsistenciaClase extends StatelessWidget {
   final int cursoId;
-  final bool sobreColor;
+  final String fecha;
+  final bool enCurso;
   const _EstadoAsistenciaClase({
     required this.cursoId,
-    required this.sobreColor,
+    required this.fecha,
+    required this.enCurso,
   });
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<Map<int, String>>(
-      stream: db.verAsistencia(cursoId, fechaClave(DateTime.now())),
+      stream: db.verAsistencia(cursoId, fecha),
       builder: (context, snap) {
-        if (!snap.hasData) return const SizedBox.shrink();
-        final hecha = snap.data!.isNotEmpty;
+        if (!snap.hasData) return const SizedBox(width: 30);
         final verde = estadosAsistencia[0].color;
-        if (hecha) {
+        if (snap.data!.isNotEmpty) {
           return Tooltip(
             message: 'Asistencia tomada',
             child: Container(
-              padding: const EdgeInsets.all(4),
+              width: 30,
+              height: 30,
               decoration: BoxDecoration(
-                color: sobreColor ? Colors.white : verde.withValues(alpha: .15),
+                gradient: degradadoSeccion(verde),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.check, size: 16, color: verde),
+              child: const Center(
+                child: KipuIcon(KipuIcono.check, size: 16, color: Colors.white),
+              ),
             ),
           );
         }
-        return Material(
-          color: sobreColor ? Colors.white : KipuColores.morado,
-          borderRadius: BorderRadius.circular(20),
-          child: InkWell(
+        // En curso: botón lleno; terminada sin asistencia: aviso ámbar.
+        final tono = enCurso ? KipuColores.morado : const Color(0xFFE8890C);
+        return Tooltip(
+          message: 'Tomar asistencia',
+          child: Material(
+            color: enCurso ? tono : tono.withValues(alpha: .12),
             borderRadius: BorderRadius.circular(20),
-            onTap: () => irASeccion('Asistencia'),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              child: Text(
-                'Tomar asistencia',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: sobreColor ? KipuColores.morado : Colors.white,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => irASeccion('Asistencia'),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    KipuIcon(
+                      KipuIcono.asistencia,
+                      size: 14,
+                      color: enCurso ? Colors.white : tono,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      enCurso ? 'Tomar' : 'Pendiente',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: enCurso ? Colors.white : tono,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
