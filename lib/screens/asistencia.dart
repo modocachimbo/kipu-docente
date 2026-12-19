@@ -10,6 +10,7 @@ import '../data/database.dart';
 import '../data/registro.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/calendario_rango.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/selector_color.dart' show textoSobre;
@@ -50,17 +51,31 @@ class PantallaAsistencia extends StatefulWidget {
 class _AsistenciaState extends State<PantallaAsistencia> {
   int? _cursoId;
 
+  var _pestana = 0;
+
+  // Se crean una sola vez para no volver a consultar en cada toque.
+  final _activo = db.verAjuste('colegio_activo');
+  final _cursos = db.verCursos();
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Asistencia'),
-        actions: const [_SelectorColegio(), SizedBox(width: 12)],
+        actions: [
+          _HoyHistorial(
+            valor: _pestana,
+            onCambio: (i) => setState(() => _pestana = i),
+          ),
+          const SizedBox(width: 8),
+          const _SelectorColegio(),
+          const SizedBox(width: 12),
+        ],
       ),
       body: StreamBuilder<String?>(
-        stream: db.verAjuste('colegio_activo'),
+        stream: _activo,
         builder: (context, snapAct) => StreamBuilder<List<CursoConColegio>>(
-          stream: db.verCursos(),
+          stream: _cursos,
           builder: (context, snap) {
             final todos = snap.data ?? [];
             // Solo los cursos del colegio activo (el elegido en Mis cursos).
@@ -91,36 +106,24 @@ class _AsistenciaState extends State<PantallaAsistencia> {
             return Column(
               children: [
                 SizedBox(
-                  height: 48,
+                  height: 52,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    clipBehavior: Clip.none,
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
                     children: [
                       for (final c in cursos)
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(
-                              '${c.curso.nombre} · ${c.curso.grado} ${c.curso.seccion}',
-                            ),
-                            selected: c.curso.id == actual.curso.id,
-                            showCheckmark: false,
-                            selectedColor: colorColegio(
+                          child: _ChipCurso(
+                            texto:
+                                '${c.curso.nombre} · ${c.curso.grado} ${c.curso.seccion}',
+                            color: colorColegio(
                               colegios.values.toList(),
                               c.colegio.id,
                             ),
-                            labelStyle: TextStyle(
-                              color: c.curso.id == actual.curso.id
-                                  ? textoSobre(
-                                      colorColegio(
-                                        colegios.values.toList(),
-                                        c.colegio.id,
-                                      ),
-                                    )
-                                  : KipuColores.tinta,
-                            ),
-                            onSelected: (_) =>
-                                setState(() => _cursoId = c.curso.id),
+                            elegido: c.curso.id == actual.curso.id,
+                            onTap: () => setState(() => _cursoId = c.curso.id),
                           ),
                         ),
                     ],
@@ -130,12 +133,84 @@ class _AsistenciaState extends State<PantallaAsistencia> {
                   child: PasarLista(
                     key: ValueKey(actual.curso.id),
                     datos: actual,
+                    pestana: _pestana,
                   ),
                 ),
               ],
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// Hoy | Historial, pequeño, en la barra de arriba (como el selector de colegio).
+class _HoyHistorial extends StatelessWidget {
+  final int valor;
+  final ValueChanged<int> onCambio;
+  const _HoyHistorial({required this.valor, required this.onCambio});
+
+  @override
+  Widget build(BuildContext context) {
+    final chico = MediaQuery.sizeOf(context).width < 600;
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, (icono, texto)) in [
+            (KipuIcono.check, 'Hoy'),
+            (KipuIcono.calendario, 'Historial'),
+          ].indexed)
+            Tooltip(
+              message: chico ? texto : '',
+              child: GestureDetector(
+                onTap: () => onCambio(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: EdgeInsets.symmetric(horizontal: chico ? 10 : 12),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: i == valor
+                        ? KipuColores.moradoClaro
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      KipuIcon(
+                        icono,
+                        size: 16,
+                        color: i == valor
+                            ? KipuColores.moradoOscuro
+                            : KipuColores.gris,
+                      ),
+                      if (!chico) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          texto,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: i == valor
+                                ? KipuColores.moradoOscuro
+                                : KipuColores.gris,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -160,16 +235,42 @@ class _SelectorColegio extends StatelessWidget {
           );
           return PopupMenuButton<int>(
             tooltip: 'Cambiar de colegio',
-            color: Colors.white,
-            position: PopupMenuPosition.under,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
             onSelected: (id) =>
                 db.guardarAjuste('colegio_activo', id.toString()),
             itemBuilder: (_) => [
               for (final c in colegios)
-                PopupMenuItem(value: c.id, child: Text(c.nombre)),
+                PopupMenuItem(
+                  value: c.id,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: colorColegio(colegios, c.id),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          c.nombre,
+                          style: TextStyle(
+                            fontWeight: c.id == activo.id
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      if (c.id == activo.id)
+                        KipuIcon(
+                          KipuIcono.check,
+                          size: 18,
+                          color: KipuColores.morado,
+                        ),
+                    ],
+                  ),
+                ),
             ],
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -181,7 +282,11 @@ class _SelectorColegio extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 160),
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.sizeOf(context).width < 600
+                          ? 90
+                          : 160,
+                    ),
                     child: Text(
                       activo.nombre,
                       overflow: TextOverflow.ellipsis,
@@ -239,7 +344,11 @@ class _Contexto {
 /// del periodo. Se usa en la pestaña Asistencia y desde el registro.
 class PasarLista extends StatefulWidget {
   final CursoConColegio datos;
-  const PasarLista({super.key, required this.datos});
+
+  /// Si se da, la pestaña Hoy/Historial se elige afuera (en la barra de
+  /// arriba) y aquí no se dibuja el selector.
+  final int? pestana;
+  const PasarLista({super.key, required this.datos, this.pestana});
 
   @override
   State<PasarLista> createState() => _PasarListaState();
@@ -281,24 +390,27 @@ class _PasarListaState extends State<PasarLista> {
                 [...se.data!]
                   ..sort((a, b) => claveOrden(a).compareTo(claveOrden(b))),
               );
+              final pestana = widget.pestana ?? _pestana;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 420),
-                        child: _Segmentos(
-                          opciones: const ['Hoy', 'Historial'],
-                          valor: _pestana,
-                          onCambio: (i) => setState(() => _pestana = i),
+                  if (widget.pestana == null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 420),
+                          child: _Segmentos(
+                            opciones: const ['Hoy', 'Historial'],
+                            color: colores.base,
+                            valor: _pestana,
+                            onCambio: (i) => setState(() => _pestana = i),
+                          ),
                         ),
                       ),
                     ),
-                  ),
                   Expanded(
-                    child: _pestana == 0
+                    child: pestana == 0
                         ? _Hoy(ctx: ctx)
                         : _Historial(
                             ctx: ctx,
@@ -319,9 +431,11 @@ class _PasarListaState extends State<PasarLista> {
 class _Segmentos extends StatelessWidget {
   final List<String> opciones;
   final int valor;
+  final Color color;
   final ValueChanged<int> onCambio;
   const _Segmentos({
     required this.opciones,
+    required this.color,
     required this.valor,
     required this.onCambio,
   });
@@ -343,7 +457,7 @@ class _Segmentos extends StatelessWidget {
                 duration: const Duration(milliseconds: 150),
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
-                  color: i == valor ? KipuColores.tinta : Colors.transparent,
+                  color: i == valor ? color : Colors.transparent,
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: Text(
@@ -352,7 +466,7 @@ class _Segmentos extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
-                    color: i == valor ? Colors.white : KipuColores.gris,
+                    color: i == valor ? textoSobre(color) : KipuColores.gris,
                   ),
                 ),
               ),
@@ -496,19 +610,35 @@ class _HoyState extends State<_Hoy> {
               ],
             ),
             const SizedBox(height: 10),
-            Row(
-              children: [
-                for (final (i, e) in 'PTFJ'.split('').indexed) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  Expanded(
-                    child: _Cuenta(
-                      n: cuenta[e] ?? 0,
-                      texto: _nombre(e, plural: true),
-                      color: colorEstado(e, ctx.base),
-                    ),
-                  ),
-                ],
-              ],
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: IntrinsicHeight(
+                child: Row(
+                  children: [
+                    for (final (i, e) in 'PTFJ'.split('').indexed) ...[
+                      if (i > 0)
+                        const VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          indent: 4,
+                          endIndent: 4,
+                          color: _linea,
+                        ),
+                      Expanded(
+                        child: _Cuenta(
+                          n: cuenta[e] ?? 0,
+                          texto: _nombre(e, plural: true),
+                          color: colorEstado(e, ctx.base),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ],
         );
@@ -602,19 +732,32 @@ class _HoyState extends State<_Hoy> {
             ],
           );
         } else {
-          cuerpo = Column(
-            children: [
-              for (var i = 0; i < lista.length; i++)
-                _FilaEstudiante(
-                  numero: i + 1,
-                  estudiante: lista[i],
-                  marca: marcas[lista[i].id],
-                  base: ctx.base,
-                  onMarcar: (estado) =>
-                      db.marcarAsistencia(lista[i].id, clave, estado),
-                  onNota: () => _nota(lista, i, marcas),
-                ),
-            ],
+          cuerpo = Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var i = 0; i < lista.length; i++) ...[
+                  if (i > 0)
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      indent: 80,
+                      color: _linea,
+                    ),
+                  _FilaEstudiante(
+                    numero: i + 1,
+                    estudiante: lista[i],
+                    marca: marcas[lista[i].id],
+                    base: ctx.base,
+                    onMarcar: (estado) =>
+                        db.marcarAsistencia(lista[i].id, clave, estado),
+                    onNota: () => _nota(lista, i, marcas),
+                  ),
+                ],
+              ],
+            ),
           );
         }
 
@@ -750,31 +893,105 @@ class _Cuenta extends StatelessWidget {
   const _Cuenta({required this.n, required this.texto, required this.color});
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    decoration: BoxDecoration(
-      color: Color.lerp(color, Colors.white, .88),
-      borderRadius: BorderRadius.circular(13),
-    ),
-    child: Column(
-      children: [
-        Text(
-          '$n',
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w600,
-            color: Color.lerp(color, Colors.black, .15),
-          ),
+  Widget build(BuildContext context) => Column(
+    children: [
+      Text(
+        '$n',
+        style: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          color: n == 0
+              ? const Color(0xFFB5B2C4)
+              : Color.lerp(color, Colors.black, .1),
         ),
-        FittedBox(
-          child: Text(
-            texto,
-            style: const TextStyle(fontSize: 11.5, color: KipuColores.gris),
+      ),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-        ),
-      ],
-    ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: FittedBox(
+              child: Text(
+                texto,
+                style: const TextStyle(fontSize: 12, color: KipuColores.gris),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ],
   );
+}
+
+/// Curso para elegir arriba (como las pestañas de Mis cursos).
+class _ChipCurso extends StatelessWidget {
+  final String texto;
+  final Color color;
+  final bool elegido;
+  final VoidCallback onTap;
+  const _ChipCurso({
+    required this.texto,
+    required this.color,
+    required this.elegido,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tinta = elegido ? textoSobre(color) : KipuColores.tinta;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      decoration: BoxDecoration(
+        color: elegido ? color : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: elegido
+            ? [
+                BoxShadow(
+                  color: color.withValues(alpha: .3),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ]
+            : null,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: elegido ? tinta : color,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  texto,
+                  style: TextStyle(
+                    color: tinta,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _BotonCuadro extends StatelessWidget {
@@ -878,15 +1095,13 @@ class _FilaEstudiante extends StatelessWidget {
     final estado = marca?.estado;
     final conNota = marca?.nota != null || marca?.motivo != null;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: EdgeInsets.zero,
       child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        type: MaterialType.transparency,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
           onLongPress: onNota,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
+            padding: const EdgeInsets.fromLTRB(8, 10, 4, 10),
             child: Row(
               children: [
                 SizedBox(
@@ -1697,12 +1912,14 @@ class _HistorialState extends State<_Historial> {
             label: Text(texto),
             selected: _filtro == id,
             showCheckmark: false,
-            selectedColor: KipuColores.tinta,
+            selectedColor: Color.lerp(ctx.base, Colors.white, .82),
             backgroundColor: Colors.white,
             side: BorderSide.none,
             labelStyle: TextStyle(
               fontSize: 13,
-              color: _filtro == id ? Colors.white : KipuColores.gris,
+              color: _filtro == id
+                  ? Color.lerp(ctx.base, Colors.black, .25)
+                  : KipuColores.gris,
               fontWeight: _filtro == id ? FontWeight.w600 : FontWeight.w400,
             ),
             shape: RoundedRectangleBorder(
@@ -1712,106 +1929,130 @@ class _HistorialState extends State<_Historial> {
           ),
         );
 
-        final barra = Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        // Bimestres en un solo bloque (como Hoy/Historial).
+        final bimestres = Container(
+          height: 40,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (var i = 1; i <= ctx.periodos.length; i++)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: ChoiceChip(
-                                label: Text(
-                                  i == _periodo
-                                      ? ctx.periodos[i - 1].nombre
-                                      : '$i.°',
-                                ),
-                                selected: i == _periodo,
-                                showCheckmark: false,
-                                selectedColor: ctx.base,
-                                backgroundColor: Colors.white,
-                                side: BorderSide.none,
-                                labelStyle: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: i == _periodo
-                                      ? Colors.white
-                                      : KipuColores.gris,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(11),
-                                ),
-                                onSelected: (_) => _cambiar(i),
-                              ),
-                            ),
-                        ],
+              for (var i = 1; i <= ctx.periodos.length; i++)
+                GestureDetector(
+                  onTap: () => _cambiar(i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: i == _periodo ? ctx.base : Colors.transparent,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Text(
+                      i == _periodo ? ctx.periodos[i - 1].nombre : '$i.°',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: i == _periodo
+                            ? textoSobre(ctx.base)
+                            : KipuColores.gris,
                       ),
                     ),
                   ),
-                  PopupMenuButton<String>(
-                    tooltip: 'Exportar',
-                    color: Colors.white,
-                    position: PopupMenuPosition.under,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    enabled: fechas.isNotEmpty,
-                    onSelected: (t) => _exportar(t, todos, fechas, marcas),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'pdf', child: Text('Descargar PDF')),
-                      PopupMenuItem(
-                        value: 'excel',
-                        child: Text('Descargar Excel'),
-                      ),
-                    ],
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          KipuIcon(KipuIcono.abajo, size: 18, color: ctx.base),
-                          const SizedBox(width: 6),
-                          Text(
-                            ancho ? 'PDF / Excel' : 'Exportar',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    filtro('todos', 'Todos'),
-                    filtro('faltas', 'Con faltas'),
-                    filtro('tarde', 'Con tardanzas'),
-                    filtro('notas', 'Con notas'),
-                  ],
                 ),
-              ),
             ],
           ),
+        );
+        final filtros = [
+          filtro('todos', 'Todos'),
+          filtro('faltas', 'Con faltas'),
+          filtro('tarde', 'Con tardanzas'),
+          filtro('notas', 'Con notas'),
+        ];
+        final exportar = PopupMenuButton<String>(
+          tooltip: 'Exportar',
+          enabled: fechas.isNotEmpty,
+          onSelected: (t) => _exportar(t, todos, fechas, marcas),
+          itemBuilder: (_) => [
+            itemMenu(
+              'pdf',
+              KipuIcono.descargar,
+              'Descargar PDF',
+              ColorAccion.pdf,
+            ),
+            itemMenu(
+              'excel',
+              KipuIcono.descargar,
+              'Descargar Excel',
+              ColorAccion.excel,
+            ),
+          ],
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                KipuIcon(KipuIcono.descargar, size: 18, color: ctx.base),
+                const SizedBox(width: 6),
+                Text(
+                  ancho ? 'PDF / Excel' : 'Exportar',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                KipuIcon(KipuIcono.abajo, size: 16, color: KipuColores.gris),
+              ],
+            ),
+          ),
+        );
+        final enUnaFila = MediaQuery.sizeOf(context).width >= 1100;
+        final barra = Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+          child: enUnaFila
+              ? Row(
+                  children: [
+                    bimestres,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(children: filtros),
+                      ),
+                    ),
+                    exportar,
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: bimestres,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        exportar,
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(children: filtros),
+                    ),
+                  ],
+                ),
         );
 
         if (fechas.isEmpty) {

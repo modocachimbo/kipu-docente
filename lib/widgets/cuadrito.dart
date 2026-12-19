@@ -122,3 +122,44 @@ class TituloSeccion extends StatelessWidget {
     ],
   );
 }
+
+/// Opción de menú ⋮ con su cuadrito de color, igual en toda la app.
+/// [peligro] pinta el texto del color (para Eliminar, Borrar…).
+PopupMenuItem<T> itemMenu<T>(
+  T valor,
+  KipuIcono icono,
+  String texto,
+  Color color, {
+  bool peligro = false,
+  bool enabled = true,
+}) => PopupMenuItem<T>(
+  value: valor,
+  enabled: enabled,
+  child: Row(
+    children: [
+      Cuadrito(icono, color, tam: 28),
+      const SizedBox(width: 12),
+      Flexible(
+        child: Text(
+          texto,
+          style: TextStyle(
+            color: peligro ? color : KipuColores.tinta,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+    ],
+  ),
+);
+
+/// Colores de las acciones de menú más comunes.
+abstract final class ColorAccion {
+  static const editar = Color(0xFF4F5BD5);
+  static const agregar = Color(0xFF12A58C);
+  static const pdf = Color(0xFFE5566B);
+  static const excel = Color(0xFF1D9A5B);
+  static const copiar = Color(0xFF3B8FE0);
+  static const mover = Color(0xFFF39C12);
+  static const borrar = Color(0xFFE5566B);
+  static const subir = Color(0xFF7B61FF);
+}

@@ -11,6 +11,7 @@ import '../data/recordatorios.dart';
 import '../data/respaldo.dart';
 import '../main.dart' show db;
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
 
 const _verde = Color(0xFF16A37F);
@@ -703,9 +704,11 @@ class _Drive extends StatelessWidget {
               if (conectado)
                 PopupMenuButton<String>(
                   onSelected: (v) => v == 'ver' ? onVer() : onDesconectar(),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'ver', child: Text('Ver copias y restaurar')),
-                    PopupMenuItem(value: 'salir', child: Text('Desconectar')),
+                  itemBuilder: (_) => [
+                    itemMenu('ver', KipuIcono.copia, 'Ver copias y restaurar',
+                        ColorAccion.copiar),
+                    itemMenu('salir', KipuIcono.salir, 'Desconectar',
+                        ColorAccion.borrar, peligro: true),
                   ],
                 ),
             ],
