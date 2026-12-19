@@ -322,6 +322,7 @@ Future<Uint8List> pdfApoyo({
                     size: 8.5,
                     font: media,
                   ),
+                  texto(firma.rol('Docente'), size: 7.5, color: _pdf(_gris)),
                   if (firma.dni.isNotEmpty)
                     texto('DNI ${firma.dni}', size: 7.5, color: _pdf(_gris)),
                 ],

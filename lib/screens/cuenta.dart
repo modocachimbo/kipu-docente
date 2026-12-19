@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -995,56 +997,190 @@ class _MiFirma extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Grupo([
+    const _VistaPieFirma(),
     _FilaValor(
       icono: KipuIcono.editar,
       tono: const Color(0xFF14AEEF),
-      titulo: 'Firma para PDF',
+      titulo: 'Firma',
       valor: const VistaFirma(),
       onTap: () => editarFirma(context),
     ),
-    StreamBuilder<String?>(
-      stream: db.verAjuste('nombre_firma'),
-      builder: (context, n) => StreamBuilder<String?>(
-        stream: db.verAjuste('nombre'),
-        builder: (context, perfil) {
-          final propio = (n.data ?? '').trim();
-          final texto = propio.isNotEmpty ? propio : (perfil.data ?? '');
-          return _FilaValor(
-            icono: KipuIcono.ficha,
-            tono: const Color(0xFF8B5CF6),
-            titulo: 'Nombre bajo la firma',
-            valor: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 170),
-              child: Text(
-                texto.isEmpty ? 'Agregar' : texto,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w500,
-                  color: propio.isEmpty ? KipuColores.morado : KipuColores.gris,
-                ),
-              ),
-            ),
-            onTap: () => _editarNombreFirma(context),
-          );
-        },
+    _FilaValor(
+      icono: KipuIcono.ficha,
+      tono: const Color(0xFF8B5CF6),
+      titulo: 'Nombre, cargo y DNI',
+      valor: Text(
+        'Editar',
+        style: TextStyle(
+          fontSize: 14.5,
+          fontWeight: FontWeight.w500,
+          color: KipuColores.morado,
+        ),
       ),
+      onTap: () => _editarPieFirma(context),
     ),
   ]);
 }
 
+/// Cómo se verá el pie de firma en los PDF: firma, línea, nombre, cargo y
+/// DNI. Al tocarla se edita.
+class _VistaPieFirma extends StatelessWidget {
+  const _VistaPieFirma();
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<Map<String, String>>(
+    stream: db.verPieFirma(),
+    builder: (context, a) => StreamBuilder<Uint8List?>(
+      stream: db.verFirma(),
+      builder: (context, f) {
+        final d = a.data ?? const {};
+        final p = pieFirmaDe(d);
+        return InkWell(
+          onTap: () => _editarPieFirma(context),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            child: _PieFirma(
+              firma: f.data,
+              nombre: p.$1,
+              cargo: p.$2,
+              dni: p.$3,
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// Nombre, cargo y DNI que saldrán, con lo que ponga el perfil por defecto.
+(String, String, String) pieFirmaDe(Map<String, String> d) {
+  final propio = (d['nombre_firma'] ?? '').trim();
+  final cargo = (d['cargo_firma'] ?? '').trim();
+  return (
+    propio.isNotEmpty ? propio : (d['nombre'] ?? '').trim(),
+    cargo.isNotEmpty ? cargo : 'Docente',
+    (d['dni'] ?? '').trim(),
+  );
+}
+
+/// El bloque de firma tal como sale en el PDF.
+class _PieFirma extends StatelessWidget {
+  final Uint8List? firma;
+  final String nombre;
+  final String cargo;
+  final String dni;
+  const _PieFirma({
+    required this.firma,
+    required this.nombre,
+    required this.cargo,
+    required this.dni,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF7F7FB),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFE9E9F1)),
+    ),
+    child: Column(
+      children: [
+        Row(
+          children: [
+            const KipuIcon(KipuIcono.ojo, size: 14, color: KipuColores.gris),
+            const SizedBox(width: 6),
+            const Text(
+              'Así sale en tus PDF',
+              style: TextStyle(
+                fontSize: 11.5,
+                letterSpacing: .3,
+                fontWeight: FontWeight.w600,
+                color: KipuColores.gris,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 52,
+          child: firma == null
+              ? const Center(
+                  child: Text(
+                    'Sin firma',
+                    style: TextStyle(
+                      fontStyle: FontStyle.italic,
+                      color: Color(0xFFB4B2C2),
+                    ),
+                  ),
+                )
+              : Image.memory(firma!, fit: BoxFit.contain),
+        ),
+        Container(
+          height: 1.2,
+          margin: const EdgeInsets.symmetric(horizontal: 40),
+          color: KipuColores.tinta.withValues(alpha: .55),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          nombre.isEmpty ? 'Tu nombre' : nombre,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: KipuColores.tinta,
+          ),
+        ),
+        Text(
+          cargo,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 13, color: KipuColores.gris),
+        ),
+        if (dni.isNotEmpty)
+          Text(
+            'DNI $dni',
+            style: const TextStyle(fontSize: 12.5, color: KipuColores.gris),
+          ),
+      ],
+    ),
+  );
+}
+
 const _titulosFirma = ['Prof.', 'Lic.', 'Mg.', 'Dr.', 'Dra.', 'Ing.'];
 
-/// Cómo sale el nombre bajo la firma en los PDF, con su título.
-Future<void> _editarNombreFirma(BuildContext context) async {
-  final perfil = (await db.leerAjuste('nombre') ?? '').trim();
-  final guardado = (await db.leerAjuste('nombre_firma') ?? '').trim();
-  final ctrl = TextEditingController(
+/// Edita el pie de firma: título y nombre, cargo y DNI, con vista previa.
+Future<void> _editarPieFirma(BuildContext context) async {
+  final d = await db.verPieFirma().first;
+  final firma = await db.verFirma().first;
+  final perfil = (d['nombre'] ?? '').trim();
+  final profesora = d['genero'] == 'profesora';
+  final guardado = (d['nombre_firma'] ?? '').trim();
+  final nombre = TextEditingController(
     text: guardado.isNotEmpty ? guardado : 'Prof. $perfil'.trim(),
   );
-  final firma = await db.verFirma().first;
+  final cargo = TextEditingController(
+    text: (d['cargo_firma'] ?? '').trim().isNotEmpty
+        ? d['cargo_firma']!.trim()
+        : (profesora ? 'Profesora' : 'Profesor'),
+  );
+  final dni = TextEditingController(text: d['dni'] ?? '');
+  final cargos = profesora
+      ? [
+          'Docente',
+          'Profesora',
+          'Tutora',
+          'Coordinadora',
+          'Subdirectora',
+          'Directora',
+        ]
+      : [
+          'Docente',
+          'Profesor',
+          'Tutor',
+          'Coordinador',
+          'Subdirector',
+          'Director',
+        ];
   if (!context.mounted) return;
 
   String sinTitulo(String s) {
@@ -1054,12 +1190,26 @@ Future<void> _editarNombreFirma(BuildContext context) async {
     return s;
   }
 
+  Widget etiqueta(String s) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      s,
+      style: const TextStyle(
+        fontSize: 11.5,
+        letterSpacing: .6,
+        fontWeight: FontWeight.w600,
+        color: KipuColores.gris,
+      ),
+    ),
+  );
+
   await ventanaCentrada<void>(
     context: context,
-    ancho: 460,
+    ancho: 480,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) {
-        final actual = ctrl.text.trim();
+        final n = nombre.text.trim();
+        final c = cargo.text.trim();
         return Padding(
           padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
           child: Column(
@@ -1072,7 +1222,7 @@ Future<void> _editarNombreFirma(BuildContext context) async {
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Text(
-                      'Nombre bajo la firma',
+                      'Pie de firma',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
@@ -1083,73 +1233,81 @@ Future<void> _editarNombreFirma(BuildContext context) async {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Así sale debajo de tu firma en todos tus PDF.',
+                'Sale debajo de tu firma en todos tus PDF.',
                 style: TextStyle(color: KipuColores.gris, fontSize: 13),
               ),
               const SizedBox(height: 14),
+              _PieFirma(
+                firma: firma,
+                nombre: n.isEmpty ? perfil : n,
+                cargo: c.isEmpty ? 'Docente' : c,
+                dni: dni.text.replaceAll(RegExp(r'\D'), ''),
+              ),
+              const SizedBox(height: 18),
+              etiqueta('TÍTULO Y NOMBRE'),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: 6,
+                runSpacing: 6,
                 children: [
                   for (final t in _titulosFirma)
                     ChoiceChip(
                       label: Text(t),
                       showCheckmark: false,
-                      selected: actual.startsWith('$t '),
+                      visualDensity: VisualDensity.compact,
+                      selected: n.startsWith('$t '),
                       onSelected: (_) => set(() {
-                        final resto = sinTitulo(actual);
-                        ctrl.text = actual.startsWith('$t ')
+                        final resto = sinTitulo(n);
+                        nombre.text = n.startsWith('$t ')
                             ? resto
                             : '$t ${resto.isEmpty ? perfil : resto}';
                       }),
                     ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               TextField(
-                controller: ctrl,
+                controller: nombre,
                 textCapitalization: TextCapitalization.words,
                 onChanged: (_) => set(() {}),
                 decoration: const InputDecoration(
-                  labelText: 'Título y nombre',
                   hintText: 'Ej.: Lic. Lucía Ramos Flores',
                 ),
               ),
-              const SizedBox(height: 16),
-              // Vista previa del pie de firma.
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF6F6FA),
-                  borderRadius: BorderRadius.circular(16),
+              const SizedBox(height: 18),
+              etiqueta('CARGO O PROFESIÓN'),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final x in cargos)
+                    ChoiceChip(
+                      label: Text(x),
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                      selected: c == x,
+                      onSelected: (_) => set(() => cargo.text = x),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: cargo,
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: (_) => set(() {}),
+                decoration: const InputDecoration(
+                  hintText: 'O escríbelo: Bióloga, Docente de Matemática…',
                 ),
-                child: Column(
-                  children: [
-                    SizedBox(
-                      height: 44,
-                      child: firma == null
-                          ? null
-                          : Image.memory(firma, fit: BoxFit.contain),
-                    ),
-                    Container(
-                      height: 1,
-                      margin: const EdgeInsets.symmetric(horizontal: 50),
-                      color: KipuColores.tinta.withValues(alpha: .5),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      actual.isEmpty ? perfil : actual,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: KipuColores.tinta,
-                      ),
-                    ),
-                    const Text(
-                      'Docente',
-                      style: TextStyle(fontSize: 12, color: KipuColores.gris),
-                    ),
-                  ],
+              ),
+              const SizedBox(height: 18),
+              etiqueta('DNI (OPCIONAL)'),
+              TextField(
+                controller: dni,
+                keyboardType: TextInputType.number,
+                maxLength: 8,
+                onChanged: (_) => set(() {}),
+                decoration: const InputDecoration(
+                  hintText: '8 dígitos',
+                  counterText: '',
                 ),
               ),
               const SizedBox(height: 18),
@@ -1165,7 +1323,11 @@ Future<void> _editarNombreFirma(BuildContext context) async {
                   Expanded(
                     child: FilledButton(
                       onPressed: () async {
-                        await db.guardarNombreFirma(ctrl.text);
+                        await db.guardarPieFirma(
+                          nombre: nombre.text,
+                          cargo: cargo.text,
+                          dni: dni.text,
+                        );
                         if (ctx.mounted) Navigator.pop(ctx);
                       },
                       child: const Text('Guardar'),

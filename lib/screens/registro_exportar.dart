@@ -434,7 +434,7 @@ Future<Uint8List> pdfRegistro(ReporteRegistro r) async {
     children: [
       for (final (rol, nombre, docente) in [
         (
-          'Docente de ${r.curso.nombre}',
+          r.firma.rol('Docente de ${r.curso.nombre}'),
           r.firma.pie(r.docente).isEmpty
               ? 'Firma del docente'
               : r.firma.pie(r.docente),

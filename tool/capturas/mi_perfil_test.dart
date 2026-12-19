@@ -203,19 +203,23 @@ void main() {
   testWidgets('nombre firma', (t) async {
     await _preparar(t, const Size(390, 1500), 2);
     await _ver(t, const MiCuenta());
-    await t.ensureVisible(find.text('Nombre bajo la firma'));
+    await t.ensureVisible(find.text('Nombre, cargo y DNI'));
     await t.pump();
-    await t.tap(find.text('Nombre bajo la firma'));
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 400)),
-    );
-    await t.pump();
+    await t.tap(find.text('Nombre, cargo y DNI'));
+    for (var i = 0; i < 4; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await t.pump(const Duration(milliseconds: 200));
+    }
     await t.pump(const Duration(seconds: 1));
     await t.tap(find.text('Lic.'));
+    await t.pump();
+    await t.enterText(find.byType(TextField).last, '45678912');
     await t.pump(const Duration(seconds: 1));
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('mi-perfil-nombre-firma.png'),
+      matchesGoldenFile('mi-perfil-pie-firma.png'),
     );
     await _cerrar(t);
   });

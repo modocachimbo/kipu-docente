@@ -72,6 +72,7 @@ void main() {
         ),
         dni: '12345678',
         nombre: 'Lic. Lucía Ramos Flores',
+        cargo: 'Bióloga',
       ),
     );
     final pdf = await pdfAsistencia(r);

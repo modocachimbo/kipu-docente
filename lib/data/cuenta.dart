@@ -300,11 +300,28 @@ extension CuentaDb on KipuDb {
     imagen: _firmaDe(await leerAjuste('firma')),
     dni: await leerAjuste('dni') ?? '',
     nombre: await leerAjuste('nombre_firma') ?? '',
+    cargo: await leerAjuste('cargo_firma') ?? '',
   );
 
-  /// Cómo sale el nombre bajo la firma («Lic. Lucía Ramos Flores»).
-  Future<void> guardarNombreFirma(String nombre) =>
-      guardarAjuste('nombre_firma', nombre.trim());
+  /// Pie de firma: nombre con título («Lic. Lucía Ramos Flores»), cargo
+  /// («Profesora», «Directora»…) y DNI (el mismo de Datos profesionales).
+  Future<void> guardarPieFirma({
+    required String nombre,
+    required String cargo,
+    required String dni,
+  }) async {
+    await guardarAjuste('nombre_firma', nombre.trim());
+    await guardarAjuste('cargo_firma', cargo.trim());
+    await guardarAjuste('dni', dni.replaceAll(RegExp(r'\D'), ''));
+  }
+
+  /// Todo lo del pie de firma junto, para la vista previa de Mi perfil.
+  Stream<Map<String, String>> verPieFirma() {
+    const claves = ['nombre', 'nombre_firma', 'cargo_firma', 'dni', 'genero'];
+    return (select(ajustes)..where((a) => a.clave.isIn(claves))).watch().map(
+      (l) => {for (final a in l) a.clave: a.valor},
+    );
+  }
 
   /// Borra la cuenta y todos los datos de este dispositivo.
   Future<void> borrarCuenta() => transaction(() async {
@@ -330,7 +347,19 @@ class FirmaDocente {
   /// Nombre bajo la firma tal como lo escribió el docente; vacío = el de
   /// su perfil.
   final String nombre;
-  const FirmaDocente({this.imagen, this.dni = '', this.nombre = ''});
+
+  /// Cargo bajo el nombre («Profesora», «Director»…); vacío = el de siempre.
+  final String cargo;
+  const FirmaDocente({
+    this.imagen,
+    this.dni = '',
+    this.nombre = '',
+    this.cargo = '',
+  });
+
+  /// El cargo bajo el nombre, o [porDefecto] si no lo escribió.
+  String rol(String porDefecto) =>
+      cargo.trim().isNotEmpty ? cargo.trim() : porDefecto;
 
   /// El nombre que va bajo la línea de firma.
   String pie(String docente) =>

@@ -837,7 +837,7 @@ Future<Uint8List> pdfPlanificacion({
                   pw.SizedBox(height: 3),
                   if (f == 'Docente' && firma.pie(docente).isNotEmpty)
                     t(firma.pie(docente), size: 8.5),
-                  t(f, size: 8.5, color: _gris),
+                  t(f == 'Docente' ? firma.rol(f) : f, size: 8.5, color: _gris),
                   if (f == 'Docente' && firma.dni.isNotEmpty)
                     t('DNI ${firma.dni}', size: 7.5, color: _gris),
                 ],
