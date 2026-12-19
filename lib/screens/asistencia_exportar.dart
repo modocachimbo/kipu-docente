@@ -826,8 +826,10 @@ Future<Uint8List> pdfAsistencia(ReporteAsistencia r) async {
           children: [
             for (final (rol, nombre, docente) in [
               (
-                'Docente de ${r.curso.nombre}',
-                r.docente.isEmpty ? 'Firma del docente' : r.docente,
+                r.firma.rol('Docente de ${r.curso.nombre}'),
+                r.firma.pie(r.docente).isEmpty
+                    ? 'Firma del docente'
+                    : r.firma.pie(r.docente),
                 true,
               ),
               if (tutor.isNotEmpty) ('Tutor(a) del aula', tutor, false),

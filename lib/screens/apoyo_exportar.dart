@@ -318,10 +318,11 @@ Future<Uint8List> pdfApoyo({
                   pw.Container(height: .8, color: _pdf(_tinta)),
                   pw.SizedBox(height: 3),
                   texto(
-                    docente.isEmpty ? 'Docente' : docente,
+                    firma.pie(docente).isEmpty ? 'Docente' : firma.pie(docente),
                     size: 8.5,
                     font: media,
                   ),
+                  texto(firma.rol('Docente'), size: 7.5, color: _pdf(_gris)),
                   if (firma.dni.isNotEmpty)
                     texto('DNI ${firma.dni}', size: 7.5, color: _pdf(_gris)),
                 ],

@@ -200,4 +200,31 @@ void main() {
     );
     await _cerrar(t);
   });
+  testWidgets('nombre firma', (t) async {
+    await _preparar(t, const Size(390, 1500), 2);
+    await _ver(t, const MiCuenta());
+    await t.ensureVisible(find.text('Editar pie de firma'));
+    await t.pump();
+    await t.tap(find.text('Editar pie de firma'));
+    for (var i = 0; i < 4; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Lic.'));
+    await t.pump();
+    await t.tap(find.text('Otro').last);
+    await t.pump();
+    final campos = find.byType(TextField);
+    await t.enterText(campos.at(campos.evaluate().length - 2), 'Bióloga');
+    await t.enterText(campos.last, '45678912');
+    await t.pump(const Duration(seconds: 1));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('mi-perfil-pie-firma.png'),
+    );
+    await _cerrar(t);
+  });
 }

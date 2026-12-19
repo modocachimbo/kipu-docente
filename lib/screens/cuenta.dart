@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -385,8 +387,8 @@ class MiCuenta extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.fromLTRB(8, 8, 8, 0),
             child: Text(
-              'Sale sobre la línea «Docente» en tus PDF de asistencia, '
-              'registro y planificación.',
+              'Tu firma, nombre, cargo y DNI salen al final de tus PDF de '
+              'asistencia, registro, planificación y Necesitan apoyo.',
               style: TextStyle(fontSize: 12.5, color: KipuColores.gris),
             ),
           ),
@@ -995,14 +997,379 @@ class _MiFirma extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Grupo([
+    const _VistaPieFirma(),
     _FilaValor(
       icono: KipuIcono.editar,
-      tono: const Color(0xFF14AEEF),
-      titulo: 'Firma para PDF',
-      valor: const VistaFirma(),
-      onTap: () => editarFirma(context),
+      tono: const Color(0xFF8B5CF6),
+      titulo: 'Editar pie de firma',
+      valor: const SizedBox.shrink(),
+      onTap: () => _editarPieFirma(context),
     ),
   ]);
+}
+
+/// Cómo se verá el pie de firma en los PDF: firma, línea, nombre, cargo y
+/// DNI. Al tocarla se edita.
+class _VistaPieFirma extends StatelessWidget {
+  const _VistaPieFirma();
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<Map<String, String>>(
+    stream: db.verPieFirma(),
+    builder: (context, a) => StreamBuilder<Uint8List?>(
+      stream: db.verFirma(),
+      builder: (context, f) {
+        final d = a.data ?? const {};
+        final p = pieFirmaDe(d);
+        return InkWell(
+          onTap: () => _editarPieFirma(context),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            child: _PieFirma(
+              firma: f.data,
+              nombre: p.$1,
+              cargo: p.$2,
+              dni: p.$3,
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// Nombre, cargo y DNI que saldrán, con lo que ponga el perfil por defecto.
+(String, String, String) pieFirmaDe(Map<String, String> d) {
+  final propio = (d['nombre_firma'] ?? '').trim();
+  final cargo = (d['cargo_firma'] ?? '').trim();
+  return (
+    propio.isNotEmpty ? propio : (d['nombre'] ?? '').trim(),
+    cargo.isNotEmpty ? cargo : 'Docente',
+    (d['dni'] ?? '').trim(),
+  );
+}
+
+/// El bloque de firma tal como sale en el PDF.
+class _PieFirma extends StatelessWidget {
+  final Uint8List? firma;
+  final String nombre;
+  final String cargo;
+  final String dni;
+  const _PieFirma({
+    required this.firma,
+    required this.nombre,
+    required this.cargo,
+    required this.dni,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF7F7FB),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFE9E9F1)),
+    ),
+    child: Column(
+      children: [
+        Row(
+          children: [
+            const KipuIcon(KipuIcono.ojo, size: 14, color: KipuColores.gris),
+            const SizedBox(width: 6),
+            const Text(
+              'Así sale en tus PDF',
+              style: TextStyle(
+                fontSize: 11.5,
+                letterSpacing: .3,
+                fontWeight: FontWeight.w600,
+                color: KipuColores.gris,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 52,
+          child: firma == null
+              ? const Center(
+                  child: Text(
+                    'Sin firma',
+                    style: TextStyle(
+                      fontStyle: FontStyle.italic,
+                      color: Color(0xFFB4B2C2),
+                    ),
+                  ),
+                )
+              : Image.memory(firma!, fit: BoxFit.contain),
+        ),
+        Container(
+          height: 1.2,
+          margin: const EdgeInsets.symmetric(horizontal: 40),
+          color: KipuColores.tinta.withValues(alpha: .55),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          nombre.isEmpty ? 'Tu nombre' : nombre,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: KipuColores.tinta,
+          ),
+        ),
+        Text(
+          cargo,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 13, color: KipuColores.gris),
+        ),
+        if (dni.isNotEmpty)
+          Text(
+            'DNI $dni',
+            style: const TextStyle(fontSize: 12.5, color: KipuColores.gris),
+          ),
+      ],
+    ),
+  );
+}
+
+const _titulosFirma = ['Prof.', 'Lic.', 'Mg.', 'Dr.', 'Dra.', 'Ing.'];
+
+/// Edita el pie de firma: firma, título y nombre, cargo y DNI, con vista
+/// previa de cómo sale en los PDF.
+Future<void> _editarPieFirma(BuildContext context) async {
+  final d = await db.verPieFirma().first;
+  var firma = await db.verFirma().first;
+  final perfil = (d['nombre'] ?? '').trim();
+  final guardado = (d['nombre_firma'] ?? '').trim();
+
+  // Separa el título del nombre: «Lic. Lucía Ramos» → «Lic.» + «Lucía Ramos».
+  String? titulo = 'Prof.';
+  var otroTitulo = false;
+  var soloNombre = perfil;
+  if (guardado.isNotEmpty) {
+    final m = RegExp(r'^(\S+\.)\s+(.*)$').firstMatch(guardado);
+    if (m == null) {
+      titulo = null;
+      soloNombre = guardado;
+    } else {
+      titulo = m.group(1);
+      soloNombre = m.group(2)!;
+      otroTitulo = !_titulosFirma.contains(titulo);
+    }
+  }
+  final tituloLibre = TextEditingController(text: otroTitulo ? titulo : '');
+  final nombre = TextEditingController(text: soloNombre);
+
+  final cargoGuardado = (d['cargo_firma'] ?? '').trim();
+  var otroCargo = cargoGuardado.isNotEmpty && cargoGuardado != 'Docente';
+  final cargo = TextEditingController(text: otroCargo ? cargoGuardado : '');
+  final dni = TextEditingController(text: d['dni'] ?? '');
+  if (!context.mounted) return;
+
+  String tituloFinal() => otroTitulo ? tituloLibre.text.trim() : (titulo ?? '');
+  String nombreFinal() {
+    final n = nombre.text.trim().isEmpty ? perfil : nombre.text.trim();
+    final t = tituloFinal();
+    return t.isEmpty ? n : '$t $n';
+  }
+
+  String cargoFinal() =>
+      otroCargo && cargo.text.trim().isNotEmpty ? cargo.text.trim() : 'Docente';
+
+  Widget etiqueta(String s) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      s,
+      style: const TextStyle(
+        fontSize: 11.5,
+        letterSpacing: .6,
+        fontWeight: FontWeight.w600,
+        color: KipuColores.gris,
+      ),
+    ),
+  );
+
+  Widget chip(String texto, bool elegido, VoidCallback alTocar) => ChoiceChip(
+    label: Text(texto),
+    showCheckmark: false,
+    visualDensity: VisualDensity.compact,
+    selected: elegido,
+    onSelected: (_) => alTocar(),
+  );
+
+  await ventanaCentrada<void>(
+    context: context,
+    ancho: 480,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Cuadrito(KipuIcono.ficha, const Color(0xFF8B5CF6), tam: 42),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Pie de firma',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Sale al final de todos tus PDF.',
+              style: TextStyle(color: KipuColores.gris, fontSize: 13),
+            ),
+            const SizedBox(height: 14),
+            _PieFirma(
+              firma: firma,
+              nombre: nombreFinal(),
+              cargo: cargoFinal(),
+              dni: dni.text.replaceAll(RegExp(r'\D'), ''),
+            ),
+            const SizedBox(height: 18),
+            etiqueta('FIRMA'),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      await editarFirma(ctx);
+                      final nueva = await db.verFirma().first;
+                      set(() => firma = nueva);
+                    },
+                    icon: const KipuIcon(KipuIcono.editar, size: 18),
+                    label: Text(
+                      firma == null ? 'Agregar firma' : 'Cambiar firma',
+                    ),
+                  ),
+                ),
+                if (firma != null) ...[
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: () async {
+                      await db.guardarFirma(null);
+                      set(() => firma = null);
+                    },
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFFE5484D),
+                    ),
+                    child: const Text('Quitar'),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 18),
+            etiqueta('TÍTULO'),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final t in _titulosFirma)
+                  chip(
+                    t,
+                    !otroTitulo && titulo == t,
+                    () => set(() {
+                      otroTitulo = false;
+                      titulo = titulo == t ? null : t;
+                    }),
+                  ),
+                chip(
+                  'Otro',
+                  otroTitulo,
+                  () => set(() => otroTitulo = !otroTitulo),
+                ),
+              ],
+            ),
+            if (otroTitulo) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: tituloLibre,
+                autofocus: true,
+                onChanged: (_) => set(() {}),
+                decoration: const InputDecoration(
+                  hintText: 'Escribe tu título: Bach., Psic., Arq.…',
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            etiqueta('NOMBRE'),
+            TextField(
+              controller: nombre,
+              textCapitalization: TextCapitalization.words,
+              onChanged: (_) => set(() {}),
+              decoration: InputDecoration(
+                hintText: perfil.isEmpty ? 'Tu nombre' : perfil,
+              ),
+            ),
+            const SizedBox(height: 18),
+            etiqueta('CARGO'),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                chip('Docente', !otroCargo, () => set(() => otroCargo = false)),
+                chip('Otro', otroCargo, () => set(() => otroCargo = true)),
+              ],
+            ),
+            if (otroCargo) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: cargo,
+                autofocus: true,
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: (_) => set(() {}),
+                decoration: const InputDecoration(
+                  hintText: 'Escribe tu cargo: Profesora, Directora, Bióloga…',
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            etiqueta('DNI (OPCIONAL)'),
+            TextField(
+              controller: dni,
+              keyboardType: TextInputType.number,
+              maxLength: 8,
+              onChanged: (_) => set(() {}),
+              decoration: const InputDecoration(
+                hintText: '8 dígitos',
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancelar'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () async {
+                      await db.guardarPieFirma(
+                        nombre: nombreFinal(),
+                        cargo: otroCargo ? cargo.text : '',
+                        dni: dni.text,
+                      );
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    child: const Text('Guardar'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// Grupo blanco de filas con separadores que empiezan después del ícono.
