@@ -589,30 +589,31 @@ class KipuDb extends _$KipuDb {
   /// Datos rápidos de cada curso para sus tarjetas: % de asistencia,
   /// alumnos con C en el último periodo y sus bloques de horario.
   Stream<Map<int, IndicadoresCurso>> verIndicadoresCursos() {
+    // La asistencia se cuenta en una sola pasada para todos los cursos.
     final q = customSelect(
-      'SELECT c.id AS id, '
-      '(SELECT COUNT(*) FROM asistencias a JOIN estudiantes e ON e.id = a.estudiante_id '
-      " WHERE e.curso_id = c.id AND a.estado = 'P') AS p, "
-      '(SELECT COUNT(*) FROM asistencias a JOIN estudiantes e ON e.id = a.estudiante_id '
-      ' WHERE e.curso_id = c.id) AS tot, '
+      'SELECT c.id AS id, COALESCE(a.p, 0) AS p, COALESCE(a.tot, 0) AS tot, '
       '(SELECT COUNT(DISTINCT n.estudiante_id) FROM notas n JOIN estudiantes e ON e.id = n.estudiante_id '
       " WHERE e.curso_id = c.id AND n.nota = 'C' AND n.periodo = "
       '  (SELECT MAX(n2.periodo) FROM notas n2 JOIN estudiantes e2 ON e2.id = n2.estudiante_id '
       '   WHERE e2.curso_id = c.id)) AS enc '
-      'FROM cursos c',
-      readsFrom: {cursos, estudiantes, asistencias, notas},
+      'FROM cursos c LEFT JOIN ('
+      " SELECT e.curso_id AS cid, SUM(a.estado = 'P') AS p, COUNT(*) AS tot "
+      ' FROM asistencias a JOIN estudiantes e ON e.id = a.estudiante_id '
+      ' GROUP BY e.curso_id) a ON a.cid = c.id',
+      readsFrom: {cursos, estudiantes, asistencias, notas, horarios},
     ).watch();
     return q.asyncMap((filas) async {
-      final bloques = await select(horarios).get();
+      final porCurso = <int, List<Horario>>{};
+      for (final h in await select(horarios).get()) {
+        (porCurso[h.cursoId] ??= []).add(h);
+      }
       return {
         for (final f in filas)
           f.read<int>('id'): IndicadoresCurso(
             presentes: f.read<int>('p'),
             registros: f.read<int>('tot'),
             enC: f.read<int>('enc'),
-            horario: bloques
-                .where((h) => h.cursoId == f.read<int>('id'))
-                .toList(),
+            horario: porCurso[f.read<int>('id')] ?? const [],
           ),
       };
     });
