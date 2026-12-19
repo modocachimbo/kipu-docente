@@ -7,6 +7,7 @@ import '../data/paises.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/kipu_icono.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/selector_color.dart';
 import '../widgets/ventana.dart';
 import 'registro.dart';
@@ -21,6 +22,15 @@ class MisCursos extends StatefulWidget {
 class _MisCursosState extends State<MisCursos> {
   bool _editando = false;
   bool _menuAbierto = false;
+
+  // Se crean una sola vez: si se crean en build, cada toque vuelve a
+  // consultar la base de datos y la pantalla parpadea.
+  final _colegios = db.verColegios();
+  final _activo = db.verAjuste('colegio_activo');
+  final _orden = db.verAjuste('orden_cursos');
+  final _ordenBoton = db.verAjuste('orden_cursos');
+  final _cursos = db.verCursos();
+  final _indicadores = db.verIndicadoresCursos();
 
   void _cerrarMenu() => setState(() => _menuAbierto = false);
 
@@ -52,12 +62,12 @@ class _MisCursosState extends State<MisCursos> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final pantalla = Scaffold(
       appBar: AppBar(
         title: const Text('Mis cursos'),
         actions: [
           StreamBuilder<String?>(
-            stream: db.verAjuste('orden_cursos'),
+            stream: _ordenBoton,
             builder: (context, snap) => Padding(
               padding: const EdgeInsets.only(right: 12),
               child: _BotonOrdenar(orden: snap.data ?? 'grado'),
@@ -65,155 +75,158 @@ class _MisCursosState extends State<MisCursos> {
           ),
         ],
       ),
-      floatingActionButton: StreamBuilder<List<Colegio>>(
-        stream: db.verColegios(),
-        builder: (context, snap) {
-          if ((snap.data ?? []).isEmpty) return const SizedBox.shrink();
-          return _BotonFlotante(
-            editando: _editando,
-            abierto: _menuAbierto,
-            onPrincipal: () => setState(() {
-              if (_editando) {
-                _editando = false;
-              } else {
-                _menuAbierto = !_menuAbierto;
-              }
-            }),
-            opciones: [
-              _Opcion('Nuevo colegio', KipuIcono.colegio, () {
+      body: _cuerpo(context),
+    );
+    final flotante = StreamBuilder<List<Colegio>>(
+      stream: _colegios,
+      builder: (context, snap) {
+        if ((snap.data ?? []).isEmpty) return const SizedBox.shrink();
+        return _BotonFlotante(
+          editando: _editando,
+          abierto: _menuAbierto,
+          onPrincipal: () => setState(() {
+            if (_editando) {
+              _editando = false;
+            } else {
+              _menuAbierto = !_menuAbierto;
+            }
+          }),
+          opciones: [
+            _Opcion(
+              'Nuevo colegio',
+              KipuIcono.colegio,
+              const Color(0xFF12A58C),
+              () {
                 _cerrarMenu();
                 crearColegio(context);
-              }),
-              _Opcion('Editar mis cursos', KipuIcono.editar, () {
+              },
+            ),
+            _Opcion(
+              'Editar mis cursos',
+              KipuIcono.editar,
+              const Color(0xFF4F5BD5),
+              () {
                 setState(() {
                   _menuAbierto = false;
                   _editando = true;
                 });
-              }),
-            ],
-          );
-        },
-      ),
-      body: Stack(
-        children: [
-          StreamBuilder<List<Colegio>>(
-            stream: db.verColegios(),
-            builder: (context, snapCol) => StreamBuilder<String?>(
-              stream: db.verAjuste('colegio_activo'),
-              builder: (context, snapAct) => StreamBuilder<String?>(
-                stream: db.verAjuste('orden_cursos'),
-                builder: (context, snapOrd) =>
-                    StreamBuilder<List<CursoConColegio>>(
-                      stream: db.verCursos(),
-                      builder: (context, snapCur) =>
-                          StreamBuilder<Map<int, IndicadoresCurso>>(
-                            stream: db.verIndicadoresCursos(),
-                            builder: (context, snapInd) {
-                              final colegios = snapCol.data ?? [];
-                              if (colegios.isEmpty) {
-                                return snapCol.hasData
-                                    ? _Vacio(
-                                        onCrear: () => crearColegio(context),
-                                      )
-                                    : const SizedBox.shrink();
-                              }
-                              final activo = colegioActivo(
-                                colegios,
-                                snapAct.data,
-                              );
-                              final cursos = (snapCur.data ?? [])
-                                  .where((c) => c.colegio.id == activo.id)
-                                  .toList();
-                              final orden = snapOrd.data ?? 'grado';
-                              final color = colorColegio(colegios, activo.id);
-                              return LayoutBuilder(
-                                builder: (context, caja) => ListView(
-                                  controller: _scroll,
-                                  padding: const EdgeInsets.fromLTRB(
-                                    20,
-                                    4,
-                                    20,
-                                    110,
-                                  ),
-                                  children: [
-                                    SizedBox(
-                                      height: 44,
-                                      child: _PestanasColegios(
-                                        colegios: colegios,
-                                        activo: activo,
-                                        onElegido: _ocultarPestanas,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    // Siempre hay espacio para esconder las pestañas.
-                                    ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        minHeight: caja.maxHeight - 114,
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          AnimatedSize(
-                                            duration: const Duration(
-                                              milliseconds: 200,
-                                            ),
-                                            child: _editando
-                                                ? _AvisoEdicion(
-                                                    onListo: () => setState(
-                                                      () => _editando = false,
-                                                    ),
-                                                  )
-                                                : const SizedBox(
-                                                    width: double.infinity,
-                                                  ),
-                                          ),
-                                          _BannerColegio(
-                                            colegio: activo,
-                                            color: color,
-                                            onCambiar: colegios.length > 1
-                                                ? _mostrarPestanas
-                                                : null,
-                                            cursos: cursos,
-                                            indicadores: snapInd.data ?? {},
-                                          ),
-                                          const SizedBox(height: 6),
-                                          _GrillaCursos(
-                                            cursos: cursos,
-                                            indicadores: snapInd.data ?? {},
-                                            orden: orden,
-                                            color: color,
-                                            editando: _editando,
-                                            onAgregar: () => crearCurso(
-                                              context,
-                                              colegioId: activo.id,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                    ),
-              ),
+              },
             ),
-          ),
-          // Velo oscuro detrás del menú flotante; al tocarlo se cierra.
-          IgnorePointer(
+          ],
+        );
+      },
+    );
+    return Stack(
+      children: [
+        pantalla,
+        // Velo oscuro detrás del menú flotante; cubre toda la pantalla
+        // y al tocarlo se cierra.
+        Positioned.fill(
+          child: IgnorePointer(
             ignoring: !_menuAbierto,
             child: AnimatedOpacity(
               opacity: _menuAbierto ? 1 : 0,
               duration: const Duration(milliseconds: 180),
               child: GestureDetector(
                 onTap: _cerrarMenu,
-                child: Container(color: Colors.black.withValues(alpha: .28)),
+                child: Container(color: Colors.black.withValues(alpha: .32)),
               ),
             ),
           ),
-        ],
+        ),
+        Positioned(
+          right: 16,
+          bottom: 16 + MediaQuery.paddingOf(context).bottom,
+          child: flotante,
+        ),
+      ],
+    );
+  }
+
+  Widget _cuerpo(BuildContext context) {
+    return StreamBuilder<List<Colegio>>(
+      stream: _colegios,
+      builder: (context, snapCol) => StreamBuilder<String?>(
+        stream: _activo,
+        builder: (context, snapAct) => StreamBuilder<String?>(
+          stream: _orden,
+          builder: (context, snapOrd) => StreamBuilder<List<CursoConColegio>>(
+            stream: _cursos,
+            builder: (context, snapCur) =>
+                StreamBuilder<Map<int, IndicadoresCurso>>(
+                  stream: _indicadores,
+                  builder: (context, snapInd) {
+                    final colegios = snapCol.data ?? [];
+                    if (colegios.isEmpty) {
+                      return snapCol.hasData
+                          ? _Vacio(onCrear: () => crearColegio(context))
+                          : const SizedBox.shrink();
+                    }
+                    final activo = colegioActivo(colegios, snapAct.data);
+                    final todos = snapCur.data ?? [];
+                    final cursos = todos
+                        .where((c) => c.colegio.id == activo.id)
+                        .toList();
+                    final orden = snapOrd.data ?? 'grado';
+                    final color = colorColegio(colegios, activo.id);
+                    return LayoutBuilder(
+                      builder: (context, caja) => ListView(
+                        controller: _scroll,
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
+                        children: [
+                          SizedBox(
+                            height: 44,
+                            child: _PestanasColegios(
+                              colegios: colegios,
+                              cursos: todos,
+                              activo: activo,
+                              onElegido: _ocultarPestanas,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          // Siempre hay espacio para esconder las pestañas.
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: caja.maxHeight - 114,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 200),
+                                  child: _editando
+                                      ? const _AvisoEdicion()
+                                      : const SizedBox(width: double.infinity),
+                                ),
+                                _BannerColegio(
+                                  colegio: activo,
+                                  color: color,
+                                  onCambiar: colegios.length > 1
+                                      ? _mostrarPestanas
+                                      : null,
+                                  cursos: cursos,
+                                  indicadores: snapInd.data ?? {},
+                                ),
+                                const SizedBox(height: 6),
+                                _GrillaCursos(
+                                  cursos: cursos,
+                                  indicadores: snapInd.data ?? {},
+                                  orden: orden,
+                                  color: color,
+                                  editando: _editando,
+                                  onAgregar: () =>
+                                      crearCurso(context, colegioId: activo.id),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+          ),
+        ),
       ),
     );
   }
@@ -222,8 +235,9 @@ class _MisCursosState extends State<MisCursos> {
 class _Opcion {
   final String texto;
   final KipuIcono icono;
+  final Color color;
   final VoidCallback onTap;
-  const _Opcion(this.texto, this.icono, this.onTap);
+  const _Opcion(this.texto, this.icono, this.color, this.onTap);
 }
 
 /// Botón flotante que se despliega hacia arriba como globos.
@@ -322,18 +336,22 @@ class _Globo extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     Material(
-                      color: KipuColores.morado,
                       shape: const CircleBorder(),
                       elevation: 3,
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: opcion.onTap,
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: KipuIcon(
-                            opcion.icono,
-                            color: Colors.white,
-                            size: 22,
+                      clipBehavior: Clip.antiAlias,
+                      child: Ink(
+                        decoration: BoxDecoration(
+                          gradient: degradadoSeccion(opcion.color),
+                        ),
+                        child: InkWell(
+                          onTap: opcion.onTap,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: KipuIcon(
+                              opcion.icono,
+                              color: Colors.white,
+                              size: 22,
+                            ),
                           ),
                         ),
                       ),
@@ -347,29 +365,37 @@ class _Globo extends StatelessWidget {
 }
 
 class _AvisoEdicion extends StatelessWidget {
-  final VoidCallback onListo;
-  const _AvisoEdicion({required this.onListo});
+  const _AvisoEdicion();
 
   @override
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 16, 10),
       decoration: BoxDecoration(
-        color: KipuColores.moradoClaro,
-        borderRadius: BorderRadius.circular(14),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
-          KipuIcon(KipuIcono.editar, color: KipuColores.moradoOscuro, size: 20),
-          const SizedBox(width: 10),
+          const Cuadrito(KipuIcono.editar, Color(0xFF4F5BD5), tam: 34),
+          const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              'Modo edición: agrega o elimina cursos. Usa ⋮ para editar o eliminar un colegio.',
-              style: TextStyle(color: KipuColores.moradoOscuro, fontSize: 13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Modo edición',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                Text(
+                  'Toca la X para eliminar un curso o agrega uno nuevo. '
+                  'Para el colegio usa el botón ⋮.',
+                  style: TextStyle(color: KipuColores.gris, fontSize: 12.5),
+                ),
+              ],
             ),
           ),
-          TextButton(onPressed: onListo, child: const Text('Listo')),
         ],
       ),
     );
@@ -443,10 +469,12 @@ Colegio colegioActivo(List<Colegio> colegios, String? guardado) =>
 
 class _PestanasColegios extends StatelessWidget {
   final List<Colegio> colegios;
+  final List<CursoConColegio> cursos;
   final Colegio activo;
   final VoidCallback onElegido;
   const _PestanasColegios({
     required this.colegios,
+    required this.cursos,
     required this.activo,
     required this.onElegido,
   });
@@ -455,10 +483,12 @@ class _PestanasColegios extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 44,
-      child: StreamBuilder<List<CursoConColegio>>(
-        stream: db.verCursos(),
-        builder: (context, snap) {
-          final cursos = snap.data ?? [];
+      child: Builder(
+        builder: (context) {
+          final cantidades = <int, int>{};
+          for (final x in cursos) {
+            cantidades[x.colegio.id] = (cantidades[x.colegio.id] ?? 0) + 1;
+          }
           return ListView(
             scrollDirection: Axis.horizontal,
             clipBehavior: Clip.none,
@@ -469,7 +499,7 @@ class _PestanasColegios extends StatelessWidget {
                   child: _Pestana(
                     texto: c.nombre,
                     color: colorColegio(colegios, c.id),
-                    cantidad: cursos.where((x) => x.colegio.id == c.id).length,
+                    cantidad: cantidades[c.id] ?? 0,
                     elegida: c.id == activo.id,
                     onTap: () {
                       db.guardarAjuste('colegio_activo', c.id.toString());
@@ -592,6 +622,19 @@ const _ordenes = {
   'horario': 'Según mi horario',
 };
 
+/// Nombre corto para el botón: «Ordenar: Horario».
+const _ordenesCorto = {
+  'grado': 'Grado',
+  'nombre': 'Nombre',
+  'horario': 'Horario',
+};
+
+const _ordenesIcono = {
+  'grado': (KipuIcono.secciones, Color(0xFF4F5BD5)),
+  'nombre': (KipuIcono.libro, Color(0xFF12A58C)),
+  'horario': (KipuIcono.horario, Color(0xFFF39C12)),
+};
+
 class _BotonOrdenar extends StatelessWidget {
   final String orden;
   const _BotonOrdenar({required this.orden});
@@ -619,6 +662,12 @@ class _BotonOrdenar extends StatelessWidget {
             value: e.key,
             child: Row(
               children: [
+                Cuadrito(
+                  _ordenesIcono[e.key]!.$1,
+                  _ordenesIcono[e.key]!.$2,
+                  tam: 28,
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     e.value,
@@ -657,9 +706,7 @@ class _BotonOrdenar extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Text(
-              corto
-                  ? 'Ordenar'
-                  : 'Ordenar: ${_ordenes[orden]!.split(' ').first}',
+              corto ? 'Ordenar' : 'Ordenar: ${_ordenesCorto[orden] ?? 'Grado'}',
               style: TextStyle(
                 color: KipuColores.moradoOscuro,
                 fontWeight: FontWeight.w500,
@@ -763,13 +810,24 @@ class _BannerColegio extends StatelessWidget {
                 tinta,
               ),
           ],
+          const SizedBox(width: 10),
           PopupMenuButton<String>(
-            iconColor: tinta,
             tooltip: 'Opciones del colegio',
+            position: PopupMenuPosition.under,
+            offset: const Offset(0, 6),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(16),
             ),
             color: Colors.white,
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: tinta.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(Icons.more_vert, color: tinta, size: 22),
+            ),
             onSelected: (v) async {
               switch (v) {
                 case 'editar':
@@ -783,14 +841,25 @@ class _BannerColegio extends StatelessWidget {
               }
             },
             itemBuilder: (_) => [
-              _item('editar', KipuIcono.editar, 'Editar nombre'),
-              _item('curso', KipuIcono.agregar, 'Agregar curso'),
+              _item(
+                'editar',
+                KipuIcono.editar,
+                'Editar colegio',
+                const Color(0xFF4F5BD5),
+              ),
+              _item(
+                'curso',
+                KipuIcono.agregar,
+                'Agregar curso',
+                const Color(0xFF12A58C),
+              ),
               const PopupMenuDivider(),
               _item(
                 'borrar',
                 KipuIcono.borrar,
                 'Eliminar colegio',
-                color: const Color(0xFFE5566B),
+                const Color(0xFFE5566B),
+                peligro: true,
               ),
             ],
           ),
@@ -802,15 +871,22 @@ class _BannerColegio extends StatelessWidget {
   PopupMenuItem<String> _item(
     String valor,
     KipuIcono icono,
-    String texto, {
-    Color? color,
+    String texto,
+    Color color, {
+    bool peligro = false,
   }) => PopupMenuItem(
     value: valor,
     child: Row(
       children: [
-        KipuIcon(icono, size: 20, color: color ?? KipuColores.morado),
+        Cuadrito(icono, color, tam: 28),
         const SizedBox(width: 12),
-        Text(texto, style: TextStyle(color: color)),
+        Text(
+          texto,
+          style: TextStyle(
+            color: peligro ? color : KipuColores.tinta,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
       ],
     ),
   );
@@ -1280,10 +1356,15 @@ class TarjetaCurso extends StatelessWidget {
                       const Color(0xFF12936F),
                     ),
                   if (enC > 0)
-                    _Ficha(
-                      '$enC en C',
-                      const Color(0xFFFFEBDD),
-                      const Color(0xFFD96D1F),
+                    Tooltip(
+                      message:
+                          '$enC ${enC == 1 ? 'estudiante' : 'estudiantes'} '
+                          'con C (en inicio)',
+                      child: _Ficha(
+                        '$enC en C',
+                        const Color(0xFFFFEBDD),
+                        const Color(0xFFD96D1F),
+                      ),
                     ),
                 ],
               ),
@@ -1464,7 +1545,9 @@ Future<void> _formColegio(BuildContext context, {Colegio? colegio}) async {
     Ventana(
       icono: KipuIcono.colegio,
       titulo: colegio == null ? 'Nuevo colegio' : 'Editar colegio',
-      subtitulo: 'Elige el color que identificará al colegio',
+      subtitulo: colegio == null
+          ? 'Completa los datos de tu colegio'
+          : 'Cambia sus datos o su color',
       contenido: Builder(
         builder: (ctx) => Form(
           key: form,

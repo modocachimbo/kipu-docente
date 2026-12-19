@@ -151,14 +151,14 @@ class _SelectorColorState extends State<_SelectorColor> {
                 _hsv = HSVColor.fromColor(c);
               }),
             ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           const Text(
             'Vista previa',
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           _Vista(_color, widget.nombre, widget.detalle),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
@@ -325,7 +325,7 @@ class _Personalizado extends StatelessWidget {
       children: [
         LayoutBuilder(
           builder: (context, caja) {
-            const alto = 180.0;
+            const alto = 140.0;
             final ancho = caja.maxWidth;
             void tocar(Offset p) => onHsv(
               hsv
@@ -478,9 +478,9 @@ class _Vista extends StatelessWidget {
     final tinta = textoSobre(color);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      padding: const EdgeInsets.fromLTRB(18, 12, 14, 12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         gradient: LinearGradient(
           colors: [
             color,
@@ -488,50 +488,52 @@ class _Vista extends StatelessWidget {
           ],
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(
-            nombre,
-            style: TextStyle(
-              color: tinta,
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          if (detalle != null)
-            Text(
-              detalle!,
-              style: TextStyle(
-                color: tinta.withValues(alpha: .75),
-                fontSize: 13,
-              ),
-            ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              for (final t in ['Cursos', 'Asistencia'])
-                Container(
-                  margin: const EdgeInsets.only(right: 8),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: tinta.withValues(alpha: .14),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    t,
-                    style: TextStyle(
-                      color: tinta,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  nombre,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: tinta,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-            ],
+                if (detalle != null)
+                  Text(
+                    detalle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: tinta.withValues(alpha: .75),
+                      fontSize: 12.5,
+                    ),
+                  ),
+              ],
+            ),
           ),
+          for (final t in ['Cursos', 'Asistencia'])
+            Container(
+              margin: const EdgeInsets.only(left: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: tinta.withValues(alpha: .14),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                t,
+                style: TextStyle(
+                  color: tinta,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
         ],
       ),
     );
