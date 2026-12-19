@@ -66,6 +66,17 @@ class _PantallaPlanificacionState extends State<PantallaPlanificacion> {
   final _anio = db.verAnioActivo();
   final _vistaAjuste = db.verAjuste('planificacion_vista');
   final _cursoAjuste = db.verAjuste('planificacion_curso');
+  // La configuración se pide una vez por año, no en cada redibujo.
+  int? _anioConfig;
+  Stream<ConfigAcademica>? _config;
+
+  Stream<ConfigAcademica> _configDe(int anio) {
+    if (anio != _anioConfig || _config == null) {
+      _anioConfig = anio;
+      _config = db.verConfigAcademica(anio);
+    }
+    return _config!;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +85,7 @@ class _PantallaPlanificacionState extends State<PantallaPlanificacion> {
       builder: (context, sa) {
         if (!sa.hasData) return const Scaffold(body: SizedBox.shrink());
         return StreamBuilder<ConfigAcademica>(
-          stream: db.verConfigAcademica(sa.data!),
+          stream: _configDe(sa.data!),
           builder: (context, sc) => StreamBuilder<List<CursoConColegio>>(
             stream: _cursos,
             builder: (context, scu) => StreamBuilder<List<Colegio>>(
@@ -144,7 +155,8 @@ class _PantallaPlanificacionState extends State<PantallaPlanificacion> {
         title: const Text('Planificación'),
         actions: [
           if (d.cursos.isNotEmpty) selector,
-          if (!semana && curso != null)
+          if (!semana && curso != null) ...[
+            const SizedBox(width: 8),
             _MenuAnio(
               onElegir: (o) => switch (o) {
                 'descargar' => descargarPlanificacion(
@@ -158,7 +170,8 @@ class _PantallaPlanificacionState extends State<PantallaPlanificacion> {
                 _ => null,
               },
             ),
-          const SizedBox(width: 8),
+          ],
+          const SizedBox(width: 14),
         ],
       ),
       body: d.cursos.isEmpty
@@ -244,8 +257,18 @@ class _MenuAnio extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
     tooltip: 'Más opciones',
-    icon: KipuIcon(KipuIcono.menu, color: KipuColores.tinta),
     onSelected: onElegir,
+    child: Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Center(
+        child: KipuIcon(KipuIcono.menu, size: 19, color: KipuColores.tinta),
+      ),
+    ),
     itemBuilder: (_) => [
       itemMenu('descargar', KipuIcono.descargar, 'Descargar', ColorAccion.pdf),
       itemMenu(
@@ -508,7 +531,7 @@ class _VistaAnioState extends State<_VistaAnio> {
                   for (var p = 1; p <= periodos.length; p++)
                     p == _periodo
                         ? periodos[p - 1].nombre.replaceAll('bimestre', 'bim.')
-                        : _romano(p),
+                        : '$p.°',
                 ],
                 actual: _periodo - 1,
                 onCambio: (i) => setState(() => _periodo = i + 1),
@@ -534,8 +557,6 @@ class _VistaAnioState extends State<_VistaAnio> {
     );
   }
 }
-
-String _romano(int n) => const ['I', 'II', 'III', 'IV', 'V', 'VI'][n - 1];
 
 class _Segmentos extends StatelessWidget {
   final List<String> textos;
@@ -616,21 +637,27 @@ class _BotonNueva extends StatelessWidget {
   const _BotonNueva({required this.onTap});
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => Material(
+    color: Color.lerp(ColorAccion.agregar, Colors.white, .88),
     borderRadius: BorderRadius.circular(16),
-    onTap: onTap,
-    child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 13),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFC9CBE6), width: 1.5),
-      ),
-      child: Text(
-        '+ Nueva unidad',
-        style: TextStyle(
-          color: KipuColores.morado,
-          fontWeight: FontWeight.w600,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Cuadrito(KipuIcono.agregar, ColorAccion.agregar, tam: 26),
+            const SizedBox(width: 8),
+            Text(
+              'Nueva unidad',
+              style: TextStyle(
+                color: Color.lerp(ColorAccion.agregar, Colors.black, .3),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
       ),
     ),
@@ -1522,19 +1549,41 @@ class _CabSemana extends StatelessWidget {
             ],
           ),
         ),
-        IconButton.filledTonal(
+        _BotonCuadro(
           tooltip: 'Semana anterior',
-          style: IconButton.styleFrom(backgroundColor: Colors.white),
-          onPressed: () => onCambio(semana - 1),
-          icon: KipuIcon(KipuIcono.izquierda, color: KipuColores.tinta),
+          icono: KipuIcono.izquierda,
+          onTap: () => onCambio(semana - 1),
         ),
-        if (semana != 0)
-          TextButton(onPressed: () => onCambio(0), child: const Text('Hoy')),
-        IconButton.filledTonal(
+        if (semana != 0) ...[
+          const SizedBox(width: 6),
+          Material(
+            color: Color.lerp(KipuColores.morado, Colors.white, .88),
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => onCambio(0),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 11,
+                ),
+                child: Text(
+                  'Hoy',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: KipuColores.morado,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(width: 6),
+        _BotonCuadro(
           tooltip: 'Semana siguiente',
-          style: IconButton.styleFrom(backgroundColor: Colors.white),
-          onPressed: () => onCambio(semana + 1),
-          icon: KipuIcon(KipuIcono.derecha, color: KipuColores.tinta),
+          icono: KipuIcono.derecha,
+          onTap: () => onCambio(semana + 1),
         ),
       ],
     );
@@ -1853,4 +1902,36 @@ class _PanelSemanaState extends State<_PanelSemana> {
       ),
     );
   }
+}
+
+/// Botón cuadrado blanco (cambiar de semana).
+class _BotonCuadro extends StatelessWidget {
+  final String tooltip;
+  final KipuIcono icono;
+  final VoidCallback onTap;
+  const _BotonCuadro({
+    required this.tooltip,
+    required this.icono,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Center(
+            child: KipuIcon(icono, size: 18, color: KipuColores.tinta),
+          ),
+        ),
+      ),
+    ),
+  );
 }
