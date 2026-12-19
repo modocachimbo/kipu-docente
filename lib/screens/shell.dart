@@ -486,38 +486,43 @@ class _MenuLateralState extends State<_MenuLateral> {
           ),
           const SizedBox(height: 22),
           Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                for (var i = 0; i < _secciones.length; i++) ...[
-                  if (!plegado &&
-                      _secciones[i].grupo != null &&
-                      (i == 0 || _secciones[i - 1].grupo == null))
-                    _item(
-                      _grupoConfig,
-                      KipuIcono.ajustes,
-                      false,
-                      () => setState(() => _abierto = !_abierto),
-                      cola: AnimatedRotation(
-                        turns: _abierto ? .5 : 0,
-                        duration: const Duration(milliseconds: 200),
-                        child: KipuIcon(
-                          KipuIcono.abajo,
-                          size: 18,
-                          color: KipuColores.gris,
+            // Sin barra de desplazamiento: se baja con la rueda o el dedo.
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context)
+                  .copyWith(scrollbars: false),
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  for (var i = 0; i < _secciones.length; i++) ...[
+                    if (!plegado &&
+                        _secciones[i].grupo != null &&
+                        (i == 0 || _secciones[i - 1].grupo == null))
+                      _item(
+                        _grupoConfig,
+                        KipuIcono.ajustes,
+                        false,
+                        () => setState(() => _abierto = !_abierto),
+                        cola: AnimatedRotation(
+                          turns: _abierto ? .5 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: KipuIcon(
+                            KipuIcono.abajo,
+                            size: 18,
+                            color: KipuColores.gris,
+                          ),
                         ),
                       ),
-                    ),
-                  if (_secciones[i].grupo == null || _abierto || plegado)
-                    _item(
-                      _secciones[i].titulo,
-                      _secciones[i].icono,
-                      i == widget.actual,
-                      () => widget.onTap(i),
-                      hijo: !plegado && _secciones[i].grupo != null,
-                    ),
+                    if (_secciones[i].grupo == null || _abierto || plegado)
+                      _item(
+                        _secciones[i].titulo,
+                        _secciones[i].icono,
+                        i == widget.actual,
+                        () => widget.onTap(i),
+                        hijo: !plegado && _secciones[i].grupo != null,
+                      ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           _item('Ayuda', KipuIcono.ayuda, false, () => mostrarAyuda(context)),
