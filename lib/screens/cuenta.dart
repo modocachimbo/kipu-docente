@@ -203,7 +203,8 @@ class _MenuCuenta extends StatelessWidget {
   }
 }
 
-Future<void> pedirCerrarSesion(BuildContext context) async {
+/// Devuelve true si de verdad se cerró la sesión.
+Future<bool> pedirCerrarSesion(BuildContext context) async {
   if (await confirmar(
     context,
     '¿Cerrar sesión?',
@@ -212,7 +213,9 @@ Future<void> pedirCerrarSesion(BuildContext context) async {
     accion: 'Cerrar sesión',
   )) {
     await db.cerrarSesion();
+    return true;
   }
+  return false;
 }
 
 class _ItemMenu extends StatelessWidget {
@@ -367,74 +370,103 @@ class MiCuenta extends StatelessWidget {
         Navigator.push(context, MaterialPageRoute(builder: (_) => w));
     return Scaffold(
       appBar: AppBar(title: const Text('Mi perfil')),
-      body: _Centrado(
-        children: [
-          const _Cabecera(),
-          const SizedBox(height: 12),
-          const _MisNumeros(),
-          _Titulo(
-            'MIS DATOS',
-            accion: TextButton(
-              onPressed: () => ir(const EditarPerfil()),
-              child: const Text('Editar'),
+      body: LayoutBuilder(
+        builder: (context, c) {
+          final dos = c.maxWidth >= 960;
+          final datos = [
+            _Titulo(
+              'MIS DATOS',
+              accion: _Editar(() => ir(const EditarPerfil())),
             ),
-          ),
-          _MisDatos(onTap: () => ir(const EditarPerfil())),
-          const _Titulo('DATOS PROFESIONALES'),
-          const _Profesional(),
-          const _Titulo('MI FIRMA'),
-          const _MiFirma(),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(8, 8, 8, 0),
-            child: Text(
-              'Tu firma, nombre, cargo y DNI salen al final de tus PDF de '
-              'asistencia, registro, planificación y Necesitan apoyo.',
-              style: TextStyle(fontSize: 12.5, color: KipuColores.gris),
+            _MisDatos(onTap: () => ir(const EditarPerfil())),
+            _Titulo(
+              'DATOS PROFESIONALES',
+              accion: _Editar(() => _editarProfesional(context)),
             ),
-          ),
-          if (cobrosActivos) ...[
-            const _Titulo('MI PLAN'),
-            const _TarjetaMiPlan(),
-          ],
-          const _Titulo('CUENTA'),
-          _Grupo([
-            _Fila(
-              'Términos de uso',
-              icono: KipuIcono.libro,
-              tono: const Color(0xFF2F7BFF),
-              onTap: () => ir(const PantallaLegal(terminosUso)),
+            const _Profesional(),
+          ];
+          final firma = [
+            _Titulo(
+              'MI FIRMA',
+              accion: _Editar(() => _editarPieFirma(context)),
             ),
-            _Fila(
-              'Política de privacidad',
-              icono: KipuIcono.candado,
-              tono: const Color(0xFF00BFA5),
-              onTap: () => ir(const PantallaLegal(politicaPrivacidad)),
+            const _MiFirma(),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(8, 8, 8, 0),
+              child: Text(
+                'Tu firma, nombre, cargo y DNI salen al final de tus PDF de '
+                'asistencia, registro, planificación y Necesitan apoyo.',
+                style: TextStyle(fontSize: 12.5, color: KipuColores.gris),
+              ),
             ),
-            _Fila(
-              'Cerrar sesión',
-              icono: KipuIcono.salir,
-              tono: colorSeccion('General'),
-              onTap: () async {
-                await pedirCerrarSesion(context);
-                if (context.mounted) {
-                  Navigator.of(context).popUntil((r) => r.isFirst);
-                }
-              },
-            ),
-            _Fila(
-              'Borrar mi cuenta',
-              icono: KipuIcono.borrar,
-              tono: const Color(0xFFFF3B4E),
-              color: _rojo,
-              sub: 'Borra tu cuenta y todos tus datos',
-              onTap: () => _borrarCuenta(context),
-            ),
-          ]),
-          const SizedBox(height: 24),
-        ],
+            if (cobrosActivos) ...[
+              const _Titulo('MI PLAN'),
+              const _TarjetaMiPlan(),
+            ],
+            const _Titulo('CUENTA'),
+            _Grupo([
+              _Fila(
+                'Términos de uso',
+                icono: KipuIcono.libro,
+                tono: const Color(0xFF2F7BFF),
+                onTap: () => ir(const PantallaLegal(terminosUso)),
+              ),
+              _Fila(
+                'Política de privacidad',
+                icono: KipuIcono.candado,
+                tono: const Color(0xFF00BFA5),
+                onTap: () => ir(const PantallaLegal(politicaPrivacidad)),
+              ),
+              _Fila(
+                'Cerrar sesión',
+                icono: KipuIcono.salir,
+                tono: colorSeccion('General'),
+                onTap: () async {
+                  // Si cancela, se queda en su perfil.
+                  if (await pedirCerrarSesion(context) && context.mounted) {
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                  }
+                },
+              ),
+              _Fila(
+                'Borrar mi cuenta',
+                icono: KipuIcono.borrar,
+                tono: const Color(0xFFFF3B4E),
+                color: _rojo,
+                sub: 'Borra tu cuenta y todos tus datos',
+                onTap: () => _borrarCuenta(context),
+              ),
+            ]),
+          ];
+          return _Centrado(
+            ancho: dos ? 1040 : 640,
+            children: [
+              const _Cabecera(),
+              const SizedBox(height: 12),
+              const _MisNumeros(),
+              if (dos)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _columna(datos)),
+                    const SizedBox(width: 16),
+                    Expanded(child: _columna(firma)),
+                  ],
+                )
+              else ...[
+                ...datos,
+                ...firma,
+              ],
+              const SizedBox(height: 24),
+            ],
+          );
+        },
       ),
     );
   }
+
+  Widget _columna(List<Widget> hijos) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: hijos);
 
   Future<void> _borrarCuenta(BuildContext context) async {
     final ok = await showDialog<bool>(
@@ -642,7 +674,8 @@ class _Cabecera extends StatelessWidget {
   );
 }
 
-/// Colegios, cursos y estudiantes del docente, como en Inicio.
+/// Colegios, cursos y estudiantes del docente; llevan a Mis cursos, como
+/// en Inicio.
 class _MisNumeros extends StatelessWidget {
   const _MisNumeros();
 
@@ -661,12 +694,11 @@ class _MisNumeros extends StatelessWidget {
           for (final (i, it) in items.indexed) ...[
             if (i > 0) const SizedBox(width: 10),
             Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                ),
+              child: _Tocable(
+                onTap: () {
+                  Navigator.of(context).popUntil((r) => r.isFirst);
+                  irASeccion('Mis cursos');
+                },
                 child: Column(
                   children: [
                     Cuadrito(it.$1, colorSeccion(it.$3), tam: 34),
@@ -694,6 +726,60 @@ class _MisNumeros extends StatelessWidget {
         ],
       );
     },
+  );
+}
+
+class _Tocable extends StatelessWidget {
+  final Widget child;
+  final VoidCallback onTap;
+  const _Tocable({required this.child, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(18),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: SizedBox(width: double.infinity, child: child),
+      ),
+    ),
+  );
+}
+
+/// Botón «Editar» de fondo suave, a la derecha del título de cada grupo.
+class _Editar extends StatelessWidget {
+  final VoidCallback onTap;
+  const _Editar(this.onTap);
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Color.lerp(ColorAccion.editar, Colors.white, .88),
+    borderRadius: BorderRadius.circular(10),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            KipuIcon(KipuIcono.editar, size: 14, color: ColorAccion.editar),
+            SizedBox(width: 6),
+            Text(
+              'Editar',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: ColorAccion.editar,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }
 
@@ -991,21 +1077,12 @@ Future<void> _editarProfesional(BuildContext context) async {
   );
 }
 
-/// Fila de la firma: muestra la firma guardada y abre el editor.
+/// Muestra la firma guardada; al tocarla se abre el editor.
 class _MiFirma extends StatelessWidget {
   const _MiFirma();
 
   @override
-  Widget build(BuildContext context) => _Grupo([
-    const _VistaPieFirma(),
-    _FilaValor(
-      icono: KipuIcono.editar,
-      tono: const Color(0xFF8B5CF6),
-      titulo: 'Editar pie de firma',
-      valor: const SizedBox.shrink(),
-      onTap: () => _editarPieFirma(context),
-    ),
-  ]);
+  Widget build(BuildContext context) => const _Grupo([_VistaPieFirma()]);
 }
 
 /// Cómo se verá el pie de firma en los PDF: firma, línea, nombre, cargo y
@@ -1138,7 +1215,8 @@ const _titulosFirma = ['Prof.', 'Lic.', 'Mg.', 'Dr.', 'Dra.', 'Ing.'];
 /// previa de cómo sale en los PDF.
 Future<void> _editarPieFirma(BuildContext context) async {
   final d = await db.verPieFirma().first;
-  var firma = await db.verFirma().first;
+  final firmaAntes = await db.verFirma().first;
+  var firma = firmaAntes;
   final perfil = (d['nombre'] ?? '').trim();
   final guardado = (d['nombre_firma'] ?? '').trim();
 
@@ -1197,7 +1275,7 @@ Future<void> _editarPieFirma(BuildContext context) async {
     onSelected: (_) => alTocar(),
   );
 
-  await ventanaCentrada<void>(
+  final guardo = await ventanaCentrada<bool>(
     context: context,
     ancho: 480,
     builder: (ctx) => StatefulBuilder(
@@ -1358,7 +1436,7 @@ Future<void> _editarPieFirma(BuildContext context) async {
                         cargo: otroCargo ? cargo.text : '',
                         dni: dni.text,
                       );
-                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (ctx.mounted) Navigator.pop(ctx, true);
                     },
                     child: const Text('Guardar'),
                   ),
@@ -1370,6 +1448,10 @@ Future<void> _editarPieFirma(BuildContext context) async {
       ),
     ),
   );
+  // «Cancelar» también deshace el cambio o el borrado de la firma.
+  if (guardo != true && !identical(firma, firmaAntes)) {
+    await db.guardarFirma(firmaAntes);
+  }
 }
 
 /// Grupo blanco de filas con separadores que empiezan después del ícono.
@@ -1784,14 +1866,15 @@ class PantallaLegal extends StatelessWidget {
 
 class _Centrado extends StatelessWidget {
   final List<Widget> children;
-  const _Centrado({required this.children});
+  final double ancho;
+  const _Centrado({required this.children, this.ancho = 640});
 
   @override
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
+        constraints: BoxConstraints(maxWidth: ancho),
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
           children: children,
@@ -1808,7 +1891,7 @@ class _Titulo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(8, 22, 4, accion == null ? 8 : 2),
+    padding: EdgeInsets.fromLTRB(8, 22, 4, 8),
     child: Row(
       children: [
         Expanded(
