@@ -7,9 +7,11 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../data/database.dart';
+import '../data/instrumentos.dart' show sinTildes;
 import '../data/registro.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/ventana.dart';
 
@@ -118,24 +120,78 @@ Future<void> pegarLista(
     ),
   );
   if (ok != true) return;
-  var n = 0;
-  for (final linea in texto.text.split('\n')) {
-    final e = separarNombre(linea);
-    if (e == null) continue;
+  final r = await agregarEstudiantes(cursoId, periodo, [
+    for (final linea in texto.text.split('\n'))
+      if (separarNombre(linea) case final e?)
+        (
+          apellidos: e.$1,
+          nombres: e.$2,
+          dni: null,
+          apoderado: null,
+          telefono: null,
+        ),
+  ]);
+  if (context.mounted) _avisarAgregados(context, r);
+}
+
+/// Agrega los que todavía no están en el curso (mismo nombre o mismo DNI), así
+/// importar dos veces la misma lista no los repite.
+Future<({int nuevos, int repetidos})> agregarEstudiantes(
+  int cursoId,
+  int periodo,
+  List<FilaExcel> filas,
+) => db.transaction(() async {
+  String nombre(String ap, String no) =>
+      sinTildes('$ap|$no').replaceAll(RegExp(r'\s+'), ' ').trim();
+  // Nombre -> DNI de los que ya estaban. Dos personas pueden llamarse igual:
+  // si las dos tienen DNI y es distinto, no es la misma.
+  final antes = <String, String?>{};
+  final dnis = <String>{};
+  for (final e in await db.verEstudiantes(cursoId).first) {
+    antes[nombre(e.apellidos, e.nombres)] = e.dni;
+    if (e.dni != null) dnis.add(e.dni!);
+  }
+  bool yaEsta(FilaExcel x) {
+    if (x.dni != null && dnis.contains(x.dni)) return true;
+    final n = nombre(x.apellidos, x.nombres);
+    return antes.containsKey(n) && (x.dni == null || antes[n] == null);
+  }
+
+  var nuevos = 0;
+  for (final x in filas) {
+    if (yaEsta(x)) continue;
     await db.guardarEstudiante(
       EstudiantesCompanion.insert(
         cursoId: cursoId,
-        apellidos: e.$1.toUpperCase(),
-        nombres: e.$2,
+        apellidos: x.apellidos.toUpperCase(),
+        nombres: x.nombres,
+        dni: Value(x.dni),
+        apoderado: Value(x.apoderado),
+        telefono: Value(x.telefono),
         desde: Value(periodo),
       ),
     );
-    n++;
+    nuevos++;
   }
-  if (context.mounted) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('Se agregaron $n estudiantes')));
-  }
+  return (nuevos: nuevos, repetidos: filas.length - nuevos);
+});
+
+void _avisarAgregados(
+  BuildContext context,
+  ({int nuevos, int repetidos}) r,
+) {
+  final texto = r.nuevos == 0 && r.repetidos == 0
+      ? 'No encontré estudiantes en la lista.'
+      : [
+          r.nuevos == 1
+              ? 'Se agregó 1 estudiante.'
+              : 'Se agregaron ${r.nuevos} estudiantes.',
+          if (r.repetidos > 0)
+            r.repetidos == 1
+                ? '1 ya estaba en el curso.'
+                : '${r.repetidos} ya estaban en el curso.',
+        ].join(' ');
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
 }
 
 /// Convierte "APELLIDOS, Nombres" (o separado por tabulación) en sus partes.
@@ -156,14 +212,14 @@ Future<void> importarEstudiantes(
   BuildContext context,
   int cursoId, {
   required int periodo,
-  required Color color,
 }) async {
   final v = await ventanaCentrada<String>(
     context: context,
     builder: (ctx) {
-      Widget opcion(String id, KipuIcono i, String t, String d) => ListTile(
+      Widget opcion(String id, KipuIcono i, Color c, String t, String d) =>
+          ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-        leading: KipuIcon(i, size: 28, color: color),
+        leading: Cuadrito(i, c),
         title: Text(t, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(d),
         onTap: () => Navigator.pop(ctx, id),
@@ -183,18 +239,21 @@ Future<void> importarEstudiantes(
             opcion(
               'pegar',
               KipuIcono.pegar,
+              ColorAccion.copiar,
               'Pegar lista',
               'Copia apellidos y nombres del Excel o SIAGIE',
             ),
             opcion(
               'subir',
               KipuIcono.columna,
+              ColorAccion.excel,
               'Subir Excel',
               'Con la plantilla llena: apellidos, nombres, DNI…',
             ),
             opcion(
               'plantilla',
-              KipuIcono.abajo,
+              KipuIcono.descargar,
+              ColorAccion.mover,
               'Descargar plantilla de Excel',
               'Llénala y luego súbela',
             ),
@@ -221,25 +280,23 @@ Future<void> importarEstudiantes(
         allowedExtensions: ['xlsx'],
       );
       if (f == null) return;
-      final filas = leerExcel(await f.xFile.readAsBytes());
-      for (final x in filas) {
-        await db.guardarEstudiante(
-          EstudiantesCompanion.insert(
-            cursoId: cursoId,
-            apellidos: x.apellidos.toUpperCase(),
-            nombres: x.nombres,
-            dni: Value(x.dni),
-            apoderado: Value(x.apoderado),
-            telefono: Value(x.telefono),
-            desde: Value(periodo),
-          ),
-        );
+      final List<FilaExcel> filas;
+      try {
+        filas = leerExcel(await f.xFile.readAsBytes());
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'No se pudo leer el archivo. Usa la plantilla de Excel.',
+              ),
+            ),
+          );
+        }
+        return;
       }
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Se agregaron ${filas.length} estudiantes')),
-        );
-      }
+      final r = await agregarEstudiantes(cursoId, periodo, filas);
+      if (context.mounted) _avisarAgregados(context, r);
   }
 }
 

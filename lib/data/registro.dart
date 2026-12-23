@@ -258,7 +258,27 @@ extension RegistroDb on KipuDb {
                   .get())
             if (enRango(c.fecha)) c,
         ];
+        // La nota de cada periodo: la columna fija o, si no hay, la última
+        // calculada. Es la misma que se ve en el registro y en Reportes.
+        final finales = <int, RegistroColumna>{};
+        for (final c
+            in await (select(registroColumnas)
+                  ..where((c) => c.cursoId.equals(e.cursoId))
+                  ..orderBy([(c) => OrderingTerm.asc(c.orden)]))
+                .get()) {
+          if (periodo == null
+              ? !estaEnPeriodo(e, c.periodo)
+              : c.periodo != periodo) {
+            continue;
+          }
+          final antes = finales[c.periodo];
+          if (c.fijada ||
+              (c.tipo == 'calculada' && !(antes?.fijada ?? false))) {
+            finales[c.periodo] = c;
+          }
+        }
         return ResumenFicha(
+          finales: [for (final c in finales.values) ?valores[c.id]],
           asistencia: asis,
           notas: [
             for (final c in cols)
@@ -275,9 +295,28 @@ class ResumenFicha {
   final Map<String, int> asistencia;
   final List<(RegistroColumna, String)> notas;
   final int pendientes;
+
+  /// Promedio que se muestra: la nota final del periodo o, en el año, la
+  /// media de las finales. Null si no hay columna de promedio o son letras de
+  /// varios periodos.
+  String? get promedio {
+    if (finales.isEmpty) return null;
+    if (finales.length == 1) return finales.first.replaceAll('.', ',');
+    final n = [
+      for (final v in finales) ?double.tryParse(v.replaceAll(',', '.')),
+    ];
+    if (n.length != finales.length) return null;
+    return (n.reduce((a, b) => a + b) / n.length)
+        .toStringAsFixed(1)
+        .replaceAll('.', ',');
+  }
   final List<Conducta> conductas;
 
+  /// Nota final de cada periodo que ya la tiene.
+  final List<String> finales;
+
   const ResumenFicha({
+    this.finales = const [],
     required this.asistencia,
     required this.notas,
     required this.pendientes,
