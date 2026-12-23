@@ -453,15 +453,11 @@ class _RegistroCursoState extends State<RegistroCurso> {
     return Scaffold(
       drawer: const MenuCajon(),
       backgroundColor: KipuColores.fondo,
-      // En la computadora las opciones están en la cabecera, así el botón
-      // no tapa las notas.
-      floatingActionButton: ancho
-          ? null
-          : _BotonMas(
-              colores: colores,
-              sinEstudiantes: total == 0,
-              onAccion: accion,
-            ),
+      floatingActionButton: _BotonMas(
+        colores: colores,
+        sinEstudiantes: total == 0,
+        onAccion: accion,
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -690,19 +686,6 @@ class _CabeceraState extends State<_Cabecera> {
       onTap: w.onDescargar,
     );
     final acciones = [
-      PopupMenuButton<String>(
-        tooltip: 'Más opciones',
-        position: PopupMenuPosition.under,
-        onSelected: w.onAccion,
-        itemBuilder: (_) => [
-          // «Nueva columna» ya tiene su botón al lado.
-          for (final (accion, icono, texto, color) in _opcionesDe(
-            sinEstudiantes: w.sinEstudiantes,
-          ))
-            if (accion != 'columna') itemMenu(accion, icono, texto, color),
-        ],
-        child: const _BotonBlanco(icono: KipuIcono.mas),
-      ),
       if (!w.sinEstudiantes) ...[
         hueco,
         SizedBox(
@@ -743,13 +726,12 @@ class _CabeceraState extends State<_Cabecera> {
                 asistencia,
                 hueco,
                 descargar,
-                hueco,
                 ...acciones,
               ],
             )
           : Column(
               children: [
-                Row(children: [...titulo, hueco, ...acciones]),
+                Row(children: [...titulo, ...acciones]),
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -769,43 +751,39 @@ class _CabeceraState extends State<_Cabecera> {
 }
 
 /// Botón de la barra: cuadro blanco de 40x40. Con [color] lleva Cuadrito.
-/// Sin [onTap] solo se dibuja (lo toca quien lo contiene).
 class _BotonBlanco extends StatelessWidget {
   final KipuIcono icono;
   final Color? color;
-  final String? tooltip;
-  final VoidCallback? onTap;
+  final String tooltip;
+  final VoidCallback onTap;
   const _BotonBlanco({
     required this.icono,
     this.color,
-    this.tooltip,
-    this.onTap,
+    required this.tooltip,
+    required this.onTap,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final dibujo = SizedBox(
-      width: 40,
-      height: 40,
-      child: Center(
-        child: color == null
-            ? KipuIcon(icono, size: 20, color: KipuColores.tinta)
-            : Cuadrito(icono, color!, tam: 28),
-      ),
-    );
-    final boton = Material(
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(13),
-      child: onTap == null
-          ? dibujo
-          : InkWell(
-              borderRadius: BorderRadius.circular(13),
-              onTap: onTap,
-              child: dibujo,
-            ),
-    );
-    return tooltip == null ? boton : Tooltip(message: tooltip!, child: boton);
-  }
+      child: InkWell(
+        borderRadius: BorderRadius.circular(13),
+        onTap: onTap,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Center(
+            child: color == null
+                ? KipuIcon(icono, size: 20, color: KipuColores.tinta)
+                : Cuadrito(icono, color!, tam: 28),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Botón blanco de la barra con Cuadrito, texto y detalle.
