@@ -60,7 +60,8 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `diario.dart`, `diario_estudiantes.dart`: Mi diario (agenda, pendientes, anecdotario); evidencias por estudiante.
 - `reportes.dart`, `reportes_exportar.dart`: reportes con gráficos; PDF/Excel.
 - `apoyo_exportar.dart`: PDF «Necesitan apoyo» por colegio, grado y sección (`pdfApoyo`, `criteriosApoyo`); la tarjeta está en Inicio y usa `enRiesgo` de Reportes.
-- `copias.dart`: pantalla de copias de seguridad y Google Drive.
+- `copias.dart`: Sincronizar: copias de seguridad y Google Drive (en la web sin Drive solo ofrece descargar). Capturas: `tool/capturas/copias_test.dart`.
+- `ayuda.dart`: `mostrarAyuda`: temas que abren su sección y correo de soporte.
 
 ## Widgets (lib/widgets)
 - `kipu_icono.dart`: íconos propios. `graficos.dart`: dona y barras. `calendario_rango.dart`: elegir rango de fechas. `selector_color.dart`: colores y segmentos. `ventana.dart`: diálogo con cabecera.

@@ -1,3 +1,4 @@
+import 'dart:convert';
 // Capturas de Mi perfil (no es una prueba normal).
 // Se generan con: flutter test tool/capturas/mi_perfil_test.dart --update-goldens
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -100,7 +101,7 @@ void main() {
   });
 
   testWidgets('pc', (t) async {
-    await _preparar(t, const Size(1366, 1180), 1);
+    await _preparar(t, const Size(1366, 1180), 2);
     await _ver(t, const MiCuenta());
     await expectLater(
       find.byType(MaterialApp),
@@ -115,6 +116,40 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('mi-perfil-celular.png'),
     );
+    await _cerrar(t);
+  });
+  testWidgets('cancelar el cierre de sesión deja en el perfil', (t) async {
+    await _preparar(t, const Size(1366, 1180), 1);
+    await _ver(
+      t,
+      Scaffold(
+        body: Builder(
+          builder: (c) => TextButton(
+            onPressed: () => Navigator.push(
+              c,
+              MaterialPageRoute<void>(builder: (_) => const MiCuenta()),
+            ),
+            child: const Text('abrir'),
+          ),
+        ),
+      ),
+    );
+    Future<void> esperar() async {
+      for (var i = 0; i < 4; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await t.pump(const Duration(milliseconds: 400));
+      }
+    }
+
+    await t.tap(find.text('abrir'));
+    await esperar();
+    await t.tap(find.text('Cerrar sesión'));
+    await esperar();
+    await t.tap(find.text('Cancelar'));
+    await esperar();
+    expect(find.text('Mi perfil'), findsOneWidget);
     await _cerrar(t);
   });
   testWidgets('menu', (t) async {
@@ -203,9 +238,9 @@ void main() {
   testWidgets('nombre firma', (t) async {
     await _preparar(t, const Size(390, 1500), 2);
     await _ver(t, const MiCuenta());
-    await t.ensureVisible(find.text('Editar pie de firma'));
+    await t.ensureVisible(find.text('Así sale en tus PDF'));
     await t.pump();
-    await t.tap(find.text('Editar pie de firma'));
+    await t.tap(find.text('Así sale en tus PDF'));
     for (var i = 0; i < 4; i++) {
       await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 300)),
@@ -225,6 +260,35 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('mi-perfil-pie-firma.png'),
     );
+    await _cerrar(t);
+  });
+  testWidgets('cancelar el pie de firma no pierde la firma', (t) async {
+    await _preparar(t, const Size(390, 1500), 2);
+    final png = Uint8List.fromList(
+      base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      ),
+    );
+    await t.runAsync(() => app.db.guardarFirma(png));
+    await _ver(t, const MiCuenta());
+    Future<void> tocar(String texto) async {
+      await t.ensureVisible(find.text(texto).last);
+      await t.pump();
+      await t.tap(find.text(texto).last);
+      for (var i = 0; i < 4; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 150)),
+        );
+        await t.pump(const Duration(milliseconds: 300));
+      }
+    }
+
+    await tocar('Así sale en tus PDF');
+    await tocar('Quitar');
+    expect(find.text('Agregar firma'), findsOneWidget);
+    await tocar('Cancelar');
+    final firma = await t.runAsync(() => app.db.verFirma().first);
+    expect(firma, png);
     await _cerrar(t);
   });
 }
