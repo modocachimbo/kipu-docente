@@ -48,8 +48,8 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `config_academica.dart`: año, periodos y escalas.
 - `competencias.dart`: competencias y criterios.
 - `cursos.dart`: colegios y cursos (crear y editar).
-- `estudiantes.dart`: avatar del estudiante.
-- `ficha_estudiante.dart`: ficha del estudiante (datos, notas, asistencia).
+- `estudiantes.dart`: avatar e importar estudiantes (pegar lista, Excel; `agregarEstudiantes` no repite).
+- `ficha_estudiante.dart`: ficha del estudiante (datos, notas, asistencia). El acceso a la app de estudio está oculto con `appEstudioActiva`. Capturas: `tool/capturas/ficha_test.dart`.
 - `registro.dart` (6.7k líneas): registro auxiliar: hojas, columnas, notas, conducta. Barra en `_Cabecera`; opciones en `_opciones` (botón + abajo). Usa grep siempre. Capturas: `tool/capturas/registro_test.dart`.
 - `registro_exportar.dart`: registro a PDF/Excel.
 - `calculo_form.dart`: editor de columnas calculadas.

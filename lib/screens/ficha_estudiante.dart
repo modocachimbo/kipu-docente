@@ -15,9 +15,16 @@ import '../data/registro.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/calendario_rango.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
 import 'cursos.dart' show confirmar;
 import 'estudiantes.dart' show elegirFoto;
+import 'registro.dart' show anotarConducta;
+
+/// El ID y la contraseña son para la app de estudio, que todavía no existe.
+/// Se siguen creando con cada estudiante, pero no se muestran ni se envían
+/// hasta que salga: así nadie manda a una familia un acceso que no sirve.
+const appEstudioActiva = false;
 
 const _coral = Color(0xFFE0697A);
 const _gris2 = Color(0xFFA3A1B3);
@@ -125,9 +132,48 @@ class _FichaState extends State<_Ficha> {
   final verClave = ValueNotifier(false);
   final errores = <String, String>{};
 
+  /// Todo lo que se puede cambiar, para saber si falta guardar.
+  String get _estado => [
+    apellidos.text,
+    nombres.text,
+    dni.text,
+    nacimiento.text,
+    observaciones.text,
+    apoderado.text,
+    telefono.text,
+    parentesco,
+    conSegundo,
+    apoderado2.text,
+    telefono2.text,
+    parentesco2,
+    tutor.text,
+    tutorCelular.text,
+    // En un estudiante nuevo se generan solos.
+    if (e != null) ...[codigo.text, clave.text],
+    foto == null ? null : identityHashCode(foto),
+    desde,
+    hasta,
+  ].join('\u0001');
+  late String _guardado;
+
+  /// Cierra la ficha; si hay cambios sin guardar, pregunta antes.
+  Future<void> cerrar() async {
+    if (_estado != _guardado &&
+        !await confirmar(
+          context,
+          '¿Salir sin guardar?',
+          'Se perderán los cambios que hiciste en esta ficha.',
+          accion: 'Salir sin guardar',
+        )) {
+      return;
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
   @override
   void initState() {
     super.initState();
+    _guardado = _estado;
     for (final c in [apellidos, nombres, codigo]) {
       c.addListener(() => setState(() {}));
     }
@@ -140,8 +186,10 @@ class _FichaState extends State<_Ficha> {
     // El tutor pudo cambiar desde otro curso de la sección.
     db.verCurso(curso.id).first.then((c) {
       if (!mounted) return;
+      final sinCambios = _estado == _guardado;
       if (tutor.text.isEmpty) tutor.text = c.tutor ?? '';
       if (tutorCelular.text.isEmpty) tutorCelular.text = c.tutorCelular ?? '';
+      if (sinCambios) _guardado = _estado;
     });
   }
 
@@ -174,7 +222,7 @@ class _FichaState extends State<_Ficha> {
     if (errores.isNotEmpty) {
       setState(() {
         if (errores.containsKey('codigo')) {
-          pestana = 2;
+          pestana = appEstudioActiva ? 2 : 1;
         } else {
           pestana = 1;
         }
@@ -217,7 +265,8 @@ class _FichaState extends State<_Ficha> {
     if (await confirmar(
       context,
       '¿Eliminar estudiante?',
-      '${e!.apellidos}, ${e!.nombres}',
+      'Se borrará a ${_titulo(e!.apellidos)}, ${e!.nombres}, con sus notas, '
+          'asistencia y conducta. Si solo dejó el curso, usa «Se retiró».',
     )) {
       await db.borrarEstudiante(e!.id);
       if (mounted) Navigator.pop(context);
@@ -230,7 +279,12 @@ class _FichaState extends State<_Ficha> {
   Widget build(BuildContext context) {
     final pantalla = MediaQuery.sizeOf(context);
     final ancha = pantalla.width >= 820;
-    return Dialog(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (salio, _) {
+        if (!salio) cerrar();
+      },
+      child: Dialog(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       clipBehavior: Clip.antiAlias,
@@ -245,6 +299,7 @@ class _FichaState extends State<_Ficha> {
           maxHeight: ancha ? 860 : 900,
         ),
         child: ancha ? _dosColumnas() : _unaColumna(),
+      ),
       ),
     );
   }
@@ -268,7 +323,8 @@ class _FichaState extends State<_Ficha> {
                       _Resumen(estado: this, ancha: true),
                       const SizedBox(height: 18),
                     ],
-                    ..._acceso(),
+                    if (e == null && !appEstudioActiva) _consejo(),
+                    if (appEstudioActiva) ..._acceso(),
                   ],
                 ),
               ),
@@ -299,7 +355,10 @@ class _FichaState extends State<_Ficha> {
 
   Widget _unaColumna() {
     final contenido = e == null
-        ? [..._datos(ancha: false), const SizedBox(height: 6), ..._acceso()]
+        ? [
+            ..._datos(ancha: false),
+            if (appEstudioActiva) ...[const SizedBox(height: 6), ..._acceso()],
+          ]
         : switch (pestana) {
             0 => [_Resumen(estado: this, ancha: false)],
             1 => _datos(ancha: false),
@@ -314,7 +373,12 @@ class _FichaState extends State<_Ficha> {
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 2),
             child: _Pestanas(
-              opciones: const ['Resumen', 'Datos', 'Acceso'],
+              opciones: const [
+                ('Resumen', KipuIcono.reportes, Color(0xFF14AEEF)),
+                ('Datos', KipuIcono.ficha, Color(0xFF8B5CF6)),
+                if (appEstudioActiva)
+                  ('Acceso', KipuIcono.llave, Color(0xFFF39C12)),
+              ],
               valor: pestana,
               alertas: {
                 if (errores.keys.any((k) => k != 'codigo')) 1,
@@ -337,6 +401,14 @@ class _FichaState extends State<_Ficha> {
     );
   }
 
+  /// En la computadora, lo que va a la izquierda al crear un estudiante.
+  Widget _consejo() => const Text(
+    'Solo los apellidos y nombres son obligatorios. Lo demás puedes '
+    'completarlo después.\n\nCuando lo guardes, aquí verás su asistencia, '
+    'notas, conducta y anecdotario.',
+    style: TextStyle(fontSize: 13.5, height: 1.45, color: KipuColores.gris),
+  );
+
   Widget _cabecera({required bool compacta}) {
     final tam = compacta ? 80.0 : 100.0;
     final nombre = [
@@ -347,7 +419,7 @@ class _FichaState extends State<_Ficha> {
       if (e == null) 'Toca la foto para ponerle una',
       curso.nombre,
       seccion,
-      if (e != null && codigo.text.isNotEmpty) 'ID ${codigo.text}',
+      if (appEstudioActiva && e != null && codigo.text.isNotEmpty) 'ID ${codigo.text}',
     ].join(' · ');
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -375,7 +447,7 @@ class _FichaState extends State<_Ficha> {
               borderRadius: BorderRadius.circular(12),
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
-                onTap: () => Navigator.pop(context),
+                onTap: cerrar,
                 child: const SizedBox(
                   width: 36,
                   height: 36,
@@ -585,7 +657,7 @@ class _FichaState extends State<_Ficha> {
     );
     final edad = _edad(_aClave(nacimiento.text.trim()));
     return [
-      _Seccion(t: t, icono: KipuIcono.ficha, titulo: 'Datos del estudiante'),
+      _Seccion(t: t, icono: KipuIcono.ficha, color: const Color(0xFF8B5CF6), titulo: 'Datos del estudiante'),
       par(
         _Campo(
           t: t,
@@ -648,7 +720,7 @@ class _FichaState extends State<_Ficha> {
         ),
       ),
       const SizedBox(height: 22),
-      _Seccion(t: t, icono: KipuIcono.apuntes, titulo: 'Observaciones'),
+      _Seccion(t: t, icono: KipuIcono.apuntes, color: const Color(0xFFF39C12), titulo: 'Observaciones'),
       _Campo(
         t: t,
         etiqueta: 'Salud, NEE, cómo aprende',
@@ -658,7 +730,7 @@ class _FichaState extends State<_Ficha> {
         mayusculas: TextCapitalization.sentences,
       ),
       const SizedBox(height: 22),
-      _Seccion(t: t, icono: KipuIcono.familia, titulo: 'Apoderados'),
+      _Seccion(t: t, icono: KipuIcono.familia, color: const Color(0xFFFF3B7F), titulo: 'Apoderados'),
       _Tarjeta(
         t: t,
         titulo: 'Apoderado 1',
@@ -717,7 +789,7 @@ class _FichaState extends State<_Ficha> {
           onTap: () => setState(() => conSegundo = true),
         ),
       const SizedBox(height: 22),
-      _Seccion(t: t, icono: KipuIcono.estudiantes, titulo: 'Tutor/a del aula'),
+      _Seccion(t: t, icono: KipuIcono.estudiantes, color: const Color(0xFF2F7BFF), titulo: 'Tutor/a del aula'),
       _Tarjeta(
         t: t,
         titulo: 'Para todo $seccion',
@@ -786,7 +858,7 @@ class _FichaState extends State<_Ficha> {
     return [
       _Seccion(
         t: t,
-        icono: KipuIcono.llave,
+        icono: KipuIcono.llave, color: const Color(0xFFF39C12),
         titulo: 'Acceso a la app de estudio',
       ),
       Container(
@@ -946,7 +1018,7 @@ class _FichaState extends State<_Ficha> {
                 borderRadius: BorderRadius.circular(14),
               ),
             ),
-            onPressed: () => Navigator.pop(context),
+            onPressed: cerrar,
             child: const Text('Cancelar'),
           ),
         ),
@@ -984,6 +1056,9 @@ class _Resumen extends StatefulWidget {
 class _ResumenState extends State<_Resumen> {
   _FichaState get f => widget.estado;
   late Stream<ResumenFicha> _datos = _abrir();
+
+  /// Mostrar todas las anotaciones del anecdotario.
+  bool _todas = false;
   late final _anecdotas = db.verAnecdotas(estudianteId: f.e!.id);
 
   Stream<ResumenFicha> _abrir() {
@@ -1002,48 +1077,54 @@ class _ResumenState extends State<_Resumen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (var i = 1; i <= ps.length + 1; i++)
-              Builder(
-                builder: (context) {
-                  final p = i > ps.length ? null : i;
-                  final sel = f.verPeriodo == p;
-                  final nombre = p == null
-                      ? 'Año'
-                      : sel
-                      ? ps[i - 1].nombre
-                      : '$i.°';
-                  return Material(
-                    color: sel ? KipuColores.tinta : _campo,
-                    borderRadius: BorderRadius.circular(10),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () => setState(() {
-                        f.verPeriodo = p;
-                        _datos = _abrir();
-                      }),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        child: Text(
-                          nombre,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: sel ? FontWeight.w600 : FontWeight.w400,
-                            color: sel ? Colors.white : KipuColores.gris,
+        // Periodos y «Año» en un solo bloque, con el color del curso.
+        Container(
+          height: 40,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: _campo,
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Row(
+            children: [
+              for (var i = 1; i <= ps.length + 1; i++)
+                Expanded(
+                  child: Builder(
+                    builder: (context) {
+                      final p = i > ps.length ? null : i;
+                      final sel = f.verPeriodo == p;
+                      return Tooltip(
+                        message: p == null ? 'Todo el año' : ps[i - 1].nombre,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setState(() {
+                            f.verPeriodo = p;
+                            _datos = _abrir();
+                          }),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: sel ? t.a : Colors.transparent,
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: Text(
+                              p == null ? 'Año' : ps[i - 1].nombre.split(' ').first,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: sel ? Colors.white : KipuColores.gris,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-          ],
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         StreamBuilder<ResumenFicha>(
@@ -1066,7 +1147,9 @@ class _ResumenState extends State<_Resumen> {
   Widget _contenido(ResumenFicha r, _Tonos t) {
     final p = r.asistencia['P'] ?? 0;
     final tard = r.asistencia['T'] ?? 0;
-    final faltas = (r.asistencia['F'] ?? 0) + (r.asistencia['J'] ?? 0);
+    final faltas = r.asistencia['F'] ?? 0;
+    // La justificada no cuenta, igual que en Asistencia y Reportes.
+    final justificadas = r.asistencia['J'] ?? 0;
     final total = p + tard + faltas;
     final pct = total == 0 ? null : ((p + tard) * 100 / total).round();
     final notas = _estadisticas(r.notas);
@@ -1074,6 +1157,7 @@ class _ResumenState extends State<_Resumen> {
       (t.a, 'Presente', p),
       (t.a400, 'Tardanzas', tard),
       (_coral, 'Faltas', faltas),
+      if (justificadas > 0) (_gris2, 'Justificadas', justificadas),
     ];
     Widget item((Color, String, int) x) => Row(
       mainAxisSize: MainAxisSize.min,
@@ -1148,7 +1232,11 @@ class _ResumenState extends State<_Resumen> {
                           notas.minBaja ? _coral : KipuColores.tinta,
                         ),
                         const SizedBox(height: 6),
-                        dato('Promedio', notas.media, KipuColores.tinta),
+                        dato(
+                          'Promedio',
+                          r.promedio ?? notas.media,
+                          KipuColores.tinta,
+                        ),
                       ],
                     ),
                   ),
@@ -1222,20 +1310,19 @@ class _ResumenState extends State<_Resumen> {
             children: [
               _Seccion(
                 t: t,
-                icono: KipuIcono.sonrisa,
+                icono: KipuIcono.sonrisa, color: const Color(0xFF12C27E),
                 titulo: esAnio ? 'Conducta del año' : 'Conducta del periodo',
                 abajo: 0,
-                accion: f.widget.onAnotar == null
-                    ? null
-                    : TextButton.icon(
-                        style: TextButton.styleFrom(
-                          foregroundColor: t.a,
-                          visualDensity: VisualDensity.compact,
+                accion: _BotonAnotar(
+                  color: const Color(0xFF12C27E),
+                  onTap: () => f.widget.onAnotar != null
+                      ? f.widget.onAnotar!(f.e!)
+                      : anotarConducta(
+                          context,
+                          f.e!,
+                          ColoresRegistro.delColegio(t.a),
                         ),
-                        onPressed: () => f.widget.onAnotar!(f.e!),
-                        icon: KipuIcon(KipuIcono.agregar, size: 16, color: t.a),
-                        label: const Text('Anotar'),
-                      ),
+                ),
               ),
               const SizedBox(height: 10),
               ClipRRect(
@@ -1343,11 +1430,11 @@ class _ResumenState extends State<_Resumen> {
         // Anecdotario (Mi diario).
         _Seccion(
           t: t,
-          icono: KipuIcono.apuntes,
+          icono: KipuIcono.apuntes, color: const Color(0xFFF39C12),
           titulo: 'Anecdotario',
-          accion: TextButton(
-            onPressed: () => editarAnecdota(context, estudiante: f.e!),
-            child: const Text('Anotar'),
+          accion: _BotonAnotar(
+            color: const Color(0xFFF39C12),
+            onTap: () => editarAnecdota(context, estudiante: f.e!),
           ),
         ),
         StreamBuilder<List<AnecdotaCompleta>>(
@@ -1366,13 +1453,17 @@ class _ResumenState extends State<_Resumen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final x in l.take(5)) TarjetaAnecdota(x, conNombre: false),
-                if (l.length > 5)
-                  Text(
-                    'y ${l.length - 5} más en Mi diario › Anecdotario',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: KipuColores.gris,
+                for (final x in _todas ? l : l.take(3))
+                  TarjetaAnecdota(x, conNombre: false),
+                if (l.length > 3)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      style: TextButton.styleFrom(foregroundColor: t.a),
+                      onPressed: () => setState(() => _todas = !_todas),
+                      child: Text(
+                        _todas ? 'Ver menos' : 'Ver las ${l.length} anotaciones',
+                      ),
                     ),
                   ),
               ],
@@ -1527,15 +1618,55 @@ class _PintaDona extends CustomPainter {
 
 // Piezas
 
+/// «+ Anotar» con el fondo suave del color de su sección.
+class _BotonAnotar extends StatelessWidget {
+  final Color color;
+  final VoidCallback onTap;
+  const _BotonAnotar({required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final tinta = Color.lerp(color, Colors.black, .3)!;
+    return Material(
+      color: Color.lerp(color, Colors.white, .88),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              KipuIcon(KipuIcono.agregar, size: 15, color: tinta),
+              const SizedBox(width: 6),
+              Text(
+                'Anotar',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: tinta,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Seccion extends StatelessWidget {
   final _Tonos t;
   final KipuIcono icono;
+  final Color color;
   final String titulo;
   final Widget? accion;
   final double abajo;
   const _Seccion({
     required this.t,
     required this.icono,
+    required this.color,
     required this.titulo,
     this.accion,
     this.abajo = 10,
@@ -1546,23 +1677,14 @@ class _Seccion extends StatelessWidget {
     padding: EdgeInsets.only(top: 8, bottom: abajo),
     child: Row(
       children: [
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: t.a100,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Center(child: KipuIcon(icono, size: 17, color: t.a)),
-        ),
+        Cuadrito(icono, color, tam: 30),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
-            titulo.toUpperCase(),
+            titulo,
             style: const TextStyle(
-              fontSize: 13,
+              fontSize: 15,
               fontWeight: FontWeight.w600,
-              letterSpacing: .4,
               color: KipuColores.tinta,
             ),
           ),
@@ -1873,8 +1995,7 @@ class _Tarjeta extends StatelessWidget {
     final listo = telefono.length >= 9;
     Widget boton(
       KipuIcono ic,
-      Color fondo,
-      Color tinta,
+      Color? color,
       String ayuda,
       VoidCallback f,
     ) => Padding(
@@ -1882,7 +2003,7 @@ class _Tarjeta extends StatelessWidget {
       child: Tooltip(
         message: ayuda,
         child: Material(
-          color: fondo,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(13),
           child: InkWell(
             borderRadius: BorderRadius.circular(13),
@@ -1890,7 +2011,11 @@ class _Tarjeta extends StatelessWidget {
             child: SizedBox(
               width: 40,
               height: 40,
-              child: Center(child: KipuIcon(ic, size: 20, color: tinta)),
+              child: Center(
+                child: color == null
+                    ? KipuIcon(ic, size: 18, color: KipuColores.gris)
+                    : Cuadrito(ic, color, tam: 28),
+              ),
             ),
           ),
         ),
@@ -1941,15 +2066,13 @@ class _Tarjeta extends StatelessWidget {
                 if (listo) ...[
                   boton(
                     KipuIcono.whatsapp,
-                    const Color(0xFFE3F6EC),
                     const Color(0xFF1A9E5C),
                     'Escribir por WhatsApp',
                     () => _whatsapp(telefono, mensaje ?? ''),
                   ),
                   boton(
                     KipuIcono.llamar,
-                    Colors.white,
-                    t.a,
+                    ColorAccion.copiar,
                     'Llamar',
                     () => _llamar(telefono),
                   ),
@@ -1957,8 +2080,7 @@ class _Tarjeta extends StatelessWidget {
                 if (onQuitar != null)
                   boton(
                     KipuIcono.cerrar,
-                    Colors.white,
-                    KipuColores.gris,
+                    null,
                     'Quitar',
                     onQuitar!,
                   ),
@@ -2125,7 +2247,7 @@ class _BotonAcceso extends StatelessWidget {
 }
 
 class _Pestanas extends StatelessWidget {
-  final List<String> opciones;
+  final List<(String, KipuIcono, Color)> opciones;
   final int valor;
   final Set<int> alertas;
   final ValueChanged<int> onCambio;
@@ -2153,31 +2275,26 @@ class _Pestanas extends StatelessWidget {
                 duration: const Duration(milliseconds: 150),
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
-                  color: i == valor ? Colors.white : Colors.transparent,
+                  color: i == valor ? opciones[i].$3 : Colors.transparent,
                   borderRadius: BorderRadius.circular(11),
-                  boxShadow: i == valor
-                      ? const [
-                          BoxShadow(
-                            color: Color(0x141F1B2E),
-                            blurRadius: 4,
-                            offset: Offset(0, 1),
-                          ),
-                        ]
-                      : null,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    KipuIcon(
+                      opciones[i].$2,
+                      size: 17,
+                      color: i == valor ? Colors.white : KipuColores.gris,
+                    ),
+                    const SizedBox(width: 7),
                     Text(
-                      opciones[i],
+                      opciones[i].$1,
                       style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: i == valor
                             ? FontWeight.w600
                             : FontWeight.w500,
-                        color: i == valor
-                            ? KipuColores.tinta
-                            : KipuColores.gris,
+                        color: i == valor ? Colors.white : KipuColores.gris,
                       ),
                     ),
                     if (alertas.contains(i)) ...[

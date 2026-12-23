@@ -30,7 +30,7 @@ import 'cursos.dart' show colorColegio, confirmar;
 import 'estudiantes.dart';
 import 'calculo_form.dart' show EditorCalculo, mostrarDesglose;
 import 'evaluacion.dart' show iconoDe, PantallaEvaluacion;
-import 'ficha_estudiante.dart';
+import 'ficha_estudiante.dart' show abrirFicha;
 import 'instrumento_editor.dart' show evaluarConInstrumento;
 import 'registro_exportar.dart';
 import 'shell.dart' show MenuCajon;
@@ -337,9 +337,9 @@ class _RegistroCursoState extends State<RegistroCurso> {
           periodos: periodos,
           color: colores.base,
           escalaDe: escalaDe,
-          onAnotar: (e) => _anotarConducta(context, e, colores),
+          onAnotar: (e) => anotarConducta(context, e, colores),
         ),
-        onConducta: (e) => _anotarConducta(context, e, colores),
+        onConducta: (e) => anotarConducta(context, e, colores),
         onColumna: (c) => _menuColumna(
           context,
           c,
@@ -1563,7 +1563,6 @@ Future<void> _accionRegistro(
         context,
         id,
         periodo: periodo,
-        color: colores.calculadas,
       );
     case 'columnas':
       await _importarColumnas(context, datos, periodo, periodos, colores);
@@ -5427,7 +5426,7 @@ const _porMejorar = [
   (KipuIcono.celular, 'Usa el celular'),
 ];
 
-Future<void> _anotarConducta(
+Future<void> anotarConducta(
   BuildContext context,
   Estudiante e,
   ColoresRegistro colores,
