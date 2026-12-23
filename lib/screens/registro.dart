@@ -286,15 +286,7 @@ class _RegistroCursoState extends State<RegistroCurso> {
       asistencia: asistencia.isEmpty
           ? 'Hoy · sin pasar'
           : 'Hoy · ${presentes.length} de $total',
-      onAsistencia: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: Text('Asistencia · ${cur.nombre}')),
-            body: PasarLista(datos: widget.datos),
-          ),
-        ),
-      ),
+      onAsistencia: () => abrirAsistencia(context, widget.datos),
       campoBuscar: _campoBuscar,
       onBuscar: (t) => setState(() => _buscar = t),
       onLimpiar: _limpiarBusqueda,

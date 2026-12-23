@@ -14,6 +14,8 @@ import 'package:kipu/data/cuenta.dart';
 import 'package:kipu/data/demo.dart';
 import 'package:kipu/screens/inicio.dart'
     show BotonCampana, FotoPerfil, relojClases;
+import 'package:kipu/screens/asistencia.dart' show PasarLista;
+import 'package:kipu/screens/registro.dart' show RegistroCurso;
 import 'package:kipu/screens/shell.dart';
 import 'package:kipu/theme.dart';
 
@@ -73,7 +75,7 @@ Future<void> _foto(
     for (final img in ['assets/img/profesor.png', 'assets/img/profesora.png']) {
       await precacheImage(AssetImage(img), t.element(find.byType(Shell)));
     }
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    await Future<void>.delayed(const Duration(milliseconds: 1800));
   });
   await t.pump(const Duration(seconds: 2));
   await t.runAsync(
@@ -274,6 +276,83 @@ void main() {
         matchesGoldenFile('plegando-$i.png'),
       );
     }
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('los botones de Inicio abren lo suyo', (t) async {
+    await _tam(t, const Size(1366, 768), 1);
+    await t.runAsync(() async {
+      app.db = KipuDb(NativeDatabase.memory());
+      await cargarDatosDeEjemplo(app.db);
+      await t.pumpWidget(_app(const Shell()));
+    });
+    Future<void> esperar() async {
+      for (var i = 0; i < 12; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await t.pump(const Duration(milliseconds: 150));
+      }
+    }
+
+    await esperar();
+    // La clase abre su registro.
+    await t.tap(find.text('11:40'));
+    await esperar();
+    expect(find.byType(RegistroCurso), findsOneWidget);
+    Navigator.of(t.element(find.byType(RegistroCurso))).pop();
+    await esperar();
+    // El visto abre la asistencia de esa clase.
+    await t.tap(find.byTooltip('Asistencia tomada · tócala para corregirla').first);
+    await esperar();
+    expect(find.byType(PasarLista), findsOneWidget);
+    Navigator.of(t.element(find.byType(PasarLista))).pop();
+    await esperar();
+    // Agregar evento abre el formulario.
+    await t.tap(find.text('Agregar evento'));
+    await esperar();
+    expect(find.byType(Dialog), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('los niveles salen de las notas del registro', (t) async {
+    await _tam(t, const Size(1366, 1000), 1);
+    await t.runAsync(() async {
+      app.db = KipuDb(NativeDatabase.memory());
+      await cargarDatosDeEjemplo(app.db);
+      // La tabla antigua solo la llenan los datos de ejemplo.
+      await app.db.delete(app.db.notas).go();
+      await t.pumpWidget(_app(const Shell()));
+      await Future<void>.delayed(const Duration(seconds: 2));
+    });
+    await t.pump(const Duration(seconds: 2));
+    expect(find.text('Poner notas'), findsNothing);
+    expect(find.text('Destacado'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('con cursos y sin notas no ofrece datos de ejemplo', (t) async {
+    await _tam(t, const Size(1366, 1000), 1);
+    await t.runAsync(() async {
+      app.db = KipuDb(NativeDatabase.memory());
+      await cargarDatosDeEjemplo(app.db);
+      await app.db.delete(app.db.registroNotas).go();
+      await app.db.delete(app.db.registroColumnas).go();
+      await app.db.delete(app.db.asistencias).go();
+      await t.pumpWidget(_app(const Shell()));
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
+    await t.pump(const Duration(seconds: 2));
+    expect(find.text('Poner notas'), findsOneWidget);
+    expect(find.text('Pasar lista'), findsOneWidget);
+    expect(find.textContaining('jemplo'), findsNothing);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('inicio-pc-sin-notas.png'),
+    );
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
   });
