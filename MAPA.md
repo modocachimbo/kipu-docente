@@ -50,7 +50,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `cursos.dart`: colegios y cursos (crear y editar).
 - `estudiantes.dart`: avatar del estudiante.
 - `ficha_estudiante.dart`: ficha del estudiante (datos, notas, asistencia).
-- `registro.dart` (6.7k líneas): registro auxiliar: hojas, columnas, notas, conducta. Usa grep siempre.
+- `registro.dart` (6.7k líneas): registro auxiliar: hojas, columnas, notas, conducta. Barra en `_Cabecera`; opciones en `_opciones` (botón + abajo). Usa grep siempre. Capturas: `tool/capturas/registro_test.dart`.
 - `registro_exportar.dart`: registro a PDF/Excel.
 - `calculo_form.dart`: editor de columnas calculadas.
 - `evaluacion.dart`, `instrumento_editor.dart`, `instrumento_pdf.dart`: evaluación con instrumentos; editor; PDF.
