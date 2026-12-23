@@ -342,6 +342,18 @@ class _Contexto {
 
 /// Lista de un curso. Pestaña Hoy para pasar lista y Historial con la tabla
 /// del periodo. Se usa en la pestaña Asistencia y desde el registro.
+/// Pasar lista de un curso en su propia pantalla (desde el registro e Inicio).
+Future<void> abrirAsistencia(BuildContext context, CursoConColegio datos) =>
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text('Asistencia · ${datos.curso.nombre}')),
+          body: PasarLista(datos: datos),
+        ),
+      ),
+    );
+
 class PasarLista extends StatefulWidget {
   final CursoConColegio datos;
 

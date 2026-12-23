@@ -822,27 +822,6 @@ class KipuDb extends _$KipuDb {
 
   // Notas y estadística
 
-  /// Cantidad de calificaciones por nivel de logro, opcionalmente de un curso.
-  Stream<Map<String, int>> verNiveles({int? cursoId, int? periodo}) {
-    final total = notas.id.count();
-    final q =
-        selectOnly(notas).join([
-            innerJoin(
-              estudiantes,
-              estudiantes.id.equalsExp(notas.estudianteId),
-            ),
-          ])
-          ..addColumns([notas.nota, total])
-          ..groupBy([notas.nota]);
-    if (cursoId != null) q.where(estudiantes.cursoId.equals(cursoId));
-    if (periodo != null) q.where(notas.periodo.equals(periodo));
-    return q.watch().map(
-      (filas) => {
-        for (final f in filas) f.read(notas.nota)!: f.read(total) ?? 0,
-      },
-    );
-  }
-
   /// Estudiante con más AD (para "Destacado del periodo").
   Stream<(Estudiante, CursoConColegio?)?> verDestacado() {
     final ads = notas.id.count();
