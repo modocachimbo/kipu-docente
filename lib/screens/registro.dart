@@ -23,6 +23,7 @@ import '../data/paises.dart';
 import '../data/registro.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
 import 'asistencia.dart';
 import 'cursos.dart' show colorColegio, confirmar;
@@ -53,6 +54,7 @@ class _RegistroCursoState extends State<RegistroCurso> {
   final _hoy = claveFecha(DateTime.now());
   int _periodo = 1;
   String _buscar = '';
+  final _campoBuscar = TextEditingController();
 
   late final _colegios = db.verColegios();
   late final _estudiantes = db.verEstudiantes(_cursoId);
@@ -79,6 +81,17 @@ class _RegistroCursoState extends State<RegistroCurso> {
     db.periodoRegistro(_cursoId).then((p) {
       if (mounted && p != _periodo) setState(() => _abrirPeriodo(p));
     });
+  }
+
+  @override
+  void dispose() {
+    _campoBuscar.dispose();
+    super.dispose();
+  }
+
+  void _limpiarBusqueda() {
+    _campoBuscar.clear();
+    setState(() => _buscar = '');
   }
 
   void _abrirPeriodo(int p) {
@@ -187,15 +200,16 @@ class _RegistroCursoState extends State<RegistroCurso> {
             .where((e) => estaEnPeriodo(e, _periodo))
             .toList()
           ..sort((a, b) => claveOrden(a).compareTo(claveOrden(b)));
-    final lista = delPeriodo
-        .where(
-          (e) =>
-              _buscar.isEmpty ||
-              '${e.apellidos} ${e.nombres}'.toLowerCase().contains(
-                _buscar.toLowerCase(),
-              ),
-        )
-        .toList();
+    final buscado = sinTildes(_buscar.trim());
+    final lista = buscado.isEmpty
+        ? delPeriodo
+        : delPeriodo
+              .where(
+                (e) => sinTildes(
+                  '${e.apellidos} ${e.nombres} ${e.apellidos}',
+                ).contains(buscado),
+              )
+              .toList();
     final total = delPeriodo.length;
     String nombrePeriodo(int p) => p >= 1 && p <= periodos.length
         ? periodos[p - 1].nombre
@@ -281,8 +295,11 @@ class _RegistroCursoState extends State<RegistroCurso> {
           ),
         ),
       ),
+      campoBuscar: _campoBuscar,
       onBuscar: (t) => setState(() => _buscar = t),
-      onNuevaColumna: nuevaColumna,
+      onLimpiar: _limpiarBusqueda,
+      sinEstudiantes: total == 0,
+      onAccion: accion,
       onDescargar: () => _descargarRegistro(
         context,
         datos: widget.datos,
@@ -308,6 +325,8 @@ class _RegistroCursoState extends State<RegistroCurso> {
         key: ValueKey(_periodo),
         ancho: ancho,
         estudiantes: lista,
+        todos: delPeriodo,
+        onLimpiar: _limpiarBusqueda,
         columnas: columnas,
         notas: notas,
         conducta: conducta,
@@ -335,7 +354,7 @@ class _RegistroCursoState extends State<RegistroCurso> {
           columnas,
           config: configs[c.id] ?? const ConfigColumna(),
           grupos: grupos,
-          estudiantes: lista,
+          estudiantes: delPeriodo,
           colores: colores,
           escalas: escalas.values.toList(),
           escalaDefecto: escalaDefecto,
@@ -434,11 +453,15 @@ class _RegistroCursoState extends State<RegistroCurso> {
     return Scaffold(
       drawer: const MenuCajon(),
       backgroundColor: KipuColores.fondo,
-      floatingActionButton: _BotonMas(
-        colores: colores,
-        sinEstudiantes: total == 0,
-        onAccion: accion,
-      ),
+      // En la computadora las opciones están en la cabecera, así el botón
+      // no tapa las notas.
+      floatingActionButton: ancho
+          ? null
+          : _BotonMas(
+              colores: colores,
+              sinEstudiantes: total == 0,
+              onAccion: accion,
+            ),
       body: SafeArea(
         child: Column(
           children: [
@@ -481,7 +504,7 @@ class _Escucha<T> extends StatelessWidget {
 
 // ───────────────────────── Cabecera de la pantalla ─────────────────────────
 
-class _Cabecera extends StatelessWidget {
+class _Cabecera extends StatefulWidget {
   final bool ancho;
   final String titulo;
   final String subtitulo;
@@ -491,9 +514,11 @@ class _Cabecera extends StatelessWidget {
   final ValueChanged<int> onPeriodo;
   final String asistencia;
   final VoidCallback onAsistencia;
+  final TextEditingController campoBuscar;
   final ValueChanged<String> onBuscar;
-  final VoidCallback onNuevaColumna;
-
+  final VoidCallback onLimpiar;
+  final bool sinEstudiantes;
+  final ValueChanged<String> onAccion;
   final VoidCallback onDescargar;
 
   const _Cabecera({
@@ -506,23 +531,35 @@ class _Cabecera extends StatelessWidget {
     required this.onPeriodo,
     required this.asistencia,
     required this.onAsistencia,
+    required this.campoBuscar,
     required this.onBuscar,
-    required this.onNuevaColumna,
+    required this.onLimpiar,
+    required this.sinEstudiantes,
+    required this.onAccion,
     required this.onDescargar,
   });
 
   @override
+  State<_Cabecera> createState() => _CabeceraState();
+}
+
+class _CabeceraState extends State<_Cabecera> {
+  /// En el celular el buscador se abre con la lupa, sobre el título.
+  bool _buscando = false;
+
+  @override
   Widget build(BuildContext context) {
-    final boton = Builder(
-      builder: (ctx) => _BotonBlanco(
-        tam: ancho ? 46 : 40,
-        tooltip: 'Menú',
-        onTap: () => Scaffold.of(ctx).openDrawer(),
-        child: const KipuIcon(KipuIcono.menu, color: KipuColores.tinta),
-      ),
+    final w = widget;
+    final ancho = w.ancho;
+    final color = w.colores.calculadas;
+    final menu = _BotonBlanco(
+      icono: KipuIcono.menu,
+      tooltip: 'Menú',
+      onTap: () => Scaffold.of(context).openDrawer(),
     );
     final textos = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Row(
           children: [
@@ -530,18 +567,18 @@ class _Cabecera extends StatelessWidget {
               width: ancho ? 12 : 10,
               height: ancho ? 12 : 10,
               decoration: BoxDecoration(
-                color: colores.calculadas,
+                color: color,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
             SizedBox(width: ancho ? 10 : 8),
             Flexible(
               child: Text(
-                titulo,
+                w.titulo,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: ancho ? 24 : 17,
+                  fontSize: ancho ? 22 : 17,
                   fontWeight: FontWeight.w600,
                   height: 1.2,
                 ),
@@ -550,148 +587,280 @@ class _Cabecera extends StatelessWidget {
           ],
         ),
         Text(
-          subtitulo,
+          w.subtitulo,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: ancho ? 13.5 : 12,
+            fontSize: ancho ? 13 : 12,
             color: KipuColores.gris,
           ),
         ),
       ],
     );
-    final periodosW = _Periodos(
-      periodos: periodos,
-      elegido: periodo,
-      onTap: onPeriodo,
+    final periodos = _Periodos(
+      periodos: w.periodos,
+      elegido: w.periodo,
+      color: color,
+      onTap: w.onPeriodo,
       corto: !ancho,
     );
+    final buscador = _Buscador(
+      campo: w.campoBuscar,
+      autofocus: !ancho,
+      onBuscar: w.onBuscar,
+      onLimpiar: w.onLimpiar,
+    );
 
-    if (ancho) {
+    if (!ancho) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
-        child: Row(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+        child: Column(
           children: [
-            boton,
-            Container(
-              width: 1,
-              height: 30,
-              margin: const EdgeInsets.symmetric(horizontal: 14),
-              color: const Color(0xFFDADBE8),
+            Row(
+              children: _buscando
+                  ? [
+                      Expanded(child: buscador),
+                      const SizedBox(width: 8),
+                      _BotonBlanco(
+                        icono: KipuIcono.cerrar,
+                        tooltip: 'Cerrar búsqueda',
+                        onTap: () {
+                          w.onLimpiar();
+                          setState(() => _buscando = false);
+                        },
+                      ),
+                    ]
+                  : [
+                      menu,
+                      const SizedBox(width: 10),
+                      Expanded(child: textos),
+                      if (!w.sinEstudiantes) ...[
+                        const SizedBox(width: 8),
+                        _BotonBlanco(
+                          icono: KipuIcono.buscar,
+                          tooltip: 'Buscar estudiante',
+                          onTap: () => setState(() => _buscando = true),
+                        ),
+                      ],
+                    ],
             ),
-            Expanded(child: textos),
-            const SizedBox(width: 12),
-            SizedBox(width: 220, child: _Buscador(onBuscar)),
-            const SizedBox(width: 12),
-            periodosW,
-            const SizedBox(width: 12),
-            _BotonAsistencia(
-              detalle: asistencia,
-              color: colores.calculadas,
-              onTap: onAsistencia,
-            ),
-            const SizedBox(width: 12),
-            _BotonDescargar(color: colores.calculadas, onTap: onDescargar),
-            const SizedBox(width: 12),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: colores.calculadas,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 16,
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: periodos,
+                  ),
                 ),
-              ),
-              onPressed: onNuevaColumna,
-              icon: const KipuIcon(
-                KipuIcono.columna,
-                color: Colors.white,
-                size: 20,
-              ),
-              label: const Text('Nueva columna'),
+                const SizedBox(width: 8),
+                _BotonBlanco(
+                  icono: KipuIcono.asistencia,
+                  color: ColorAccion.agregar,
+                  tooltip: 'Asistencia · ${w.asistencia}',
+                  onTap: w.onAsistencia,
+                ),
+                const SizedBox(width: 8),
+                _BotonBlanco(
+                  icono: KipuIcono.descargar,
+                  color: ColorAccion.pdf,
+                  tooltip: 'Descargar registro',
+                  onTap: w.onDescargar,
+                ),
+              ],
             ),
           ],
         ),
       );
     }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              boton,
-              const SizedBox(width: 10),
-              Expanded(child: textos),
-              const SizedBox(width: 8),
-              Builder(
-                builder: (ctx) => Tooltip(
-                  message: 'Descargar registro',
-                  child: Material(
-                    color: colores.calculadas,
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: onDescargar,
-                      child: const SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: Center(
-                          child: KipuIcon(
-                            KipuIcono.descargar,
-                            size: 21,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Flexible(child: periodosW),
-              const SizedBox(width: 8),
-              _BotonAsistencia(
-                detalle: null,
-                color: colores.calculadas,
-                onTap: onAsistencia,
-              ),
-            ],
-          ),
+
+    const hueco = SizedBox(width: 10);
+    final asistencia = _BotonTexto(
+      icono: KipuIcono.asistencia,
+      color: ColorAccion.agregar,
+      texto: 'Asistencia',
+      detalle: w.asistencia,
+      onTap: w.onAsistencia,
+    );
+    final descargar = _BotonTexto(
+      icono: KipuIcono.descargar,
+      color: ColorAccion.pdf,
+      texto: 'Descargar',
+      detalle: 'PDF o Excel',
+      onTap: w.onDescargar,
+    );
+    final acciones = [
+      PopupMenuButton<String>(
+        tooltip: 'Más opciones',
+        position: PopupMenuPosition.under,
+        onSelected: w.onAccion,
+        itemBuilder: (_) => [
+          // «Nueva columna» ya tiene su botón al lado.
+          for (final (accion, icono, texto, color) in _opcionesDe(
+            sinEstudiantes: w.sinEstudiantes,
+          ))
+            if (accion != 'columna') itemMenu(accion, icono, texto, color),
         ],
+        child: const _BotonBlanco(icono: KipuIcono.mas),
       ),
+      if (!w.sinEstudiantes) ...[
+        hueco,
+        SizedBox(
+          height: 40,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: color,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(13),
+              ),
+            ),
+            onPressed: () => w.onAccion('columna'),
+            icon: const KipuIcon(
+              KipuIcono.columna,
+              color: Colors.white,
+              size: 19,
+            ),
+            label: const Text('Nueva columna'),
+          ),
+        ),
+      ],
+    ];
+    final titulo = [menu, const SizedBox(width: 14), Expanded(child: textos)];
+    // En pantallas medianas no cabe todo en una fila sin cortar el título.
+    final unaFila = MediaQuery.sizeOf(context).width >= 1240;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+      child: unaFila
+          ? Row(
+              children: [
+                ...titulo,
+                hueco,
+                SizedBox(width: 210, child: buscador),
+                hueco,
+                periodos,
+                hueco,
+                asistencia,
+                hueco,
+                descargar,
+                hueco,
+                ...acciones,
+              ],
+            )
+          : Column(
+              children: [
+                Row(children: [...titulo, hueco, ...acciones]),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: buscador),
+                    hueco,
+                    periodos,
+                    hueco,
+                    asistencia,
+                    hueco,
+                    descargar,
+                  ],
+                ),
+              ],
+            ),
     );
   }
 }
 
+/// Botón de la barra: cuadro blanco de 40x40. Con [color] lleva Cuadrito.
+/// Sin [onTap] solo se dibuja (lo toca quien lo contiene).
 class _BotonBlanco extends StatelessWidget {
-  final double tam;
-  final String tooltip;
-  final VoidCallback onTap;
-  final Widget child;
+  final KipuIcono icono;
+  final Color? color;
+  final String? tooltip;
+  final VoidCallback? onTap;
   const _BotonBlanco({
-    required this.tam,
-    required this.tooltip,
-    required this.onTap,
-    required this.child,
+    required this.icono,
+    this.color,
+    this.tooltip,
+    this.onTap,
   });
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: tooltip,
-    child: Material(
+  Widget build(BuildContext context) {
+    final dibujo = SizedBox(
+      width: 40,
+      height: 40,
+      child: Center(
+        child: color == null
+            ? KipuIcon(icono, size: 20, color: KipuColores.tinta)
+            : Cuadrito(icono, color!, tam: 28),
+      ),
+    );
+    final boton = Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: SizedBox(
-          width: tam,
-          height: tam,
-          child: Center(child: child),
+      borderRadius: BorderRadius.circular(13),
+      child: onTap == null
+          ? dibujo
+          : InkWell(
+              borderRadius: BorderRadius.circular(13),
+              onTap: onTap,
+              child: dibujo,
+            ),
+    );
+    return tooltip == null ? boton : Tooltip(message: tooltip!, child: boton);
+  }
+}
+
+/// Botón blanco de la barra con Cuadrito, texto y detalle.
+class _BotonTexto extends StatelessWidget {
+  final KipuIcono icono;
+  final Color color;
+  final String texto;
+  final String detalle;
+  final VoidCallback onTap;
+  const _BotonTexto({
+    required this.icono,
+    required this.color,
+    required this.texto,
+    required this.detalle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(13),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(13),
+      onTap: onTap,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.only(left: 6, right: 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Cuadrito(icono, color, tam: 28),
+            const SizedBox(width: 8),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  texto,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    height: 1.15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  detalle,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    height: 1.15,
+                    color: KipuColores.gris,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     ),
@@ -699,45 +868,76 @@ class _BotonBlanco extends StatelessWidget {
 }
 
 class _Buscador extends StatelessWidget {
+  final TextEditingController campo;
+  final bool autofocus;
   final ValueChanged<String> onBuscar;
-  const _Buscador(this.onBuscar);
+  final VoidCallback onLimpiar;
+  const _Buscador({
+    required this.campo,
+    required this.autofocus,
+    required this.onBuscar,
+    required this.onLimpiar,
+  });
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 46,
-    child: TextField(
-      onChanged: onBuscar,
-      style: const TextStyle(fontSize: 14),
-      decoration: InputDecoration(
-        hintText: 'Buscar estudiante',
-        hintStyle: const TextStyle(color: Color(0xFFA3A1B3), fontSize: 14),
-        prefixIcon: const Padding(
-          padding: EdgeInsets.only(left: 12, right: 6),
-          child: KipuIcon(KipuIcono.buscar, size: 19, color: KipuColores.gris),
-        ),
-        prefixIconConstraints: const BoxConstraints(),
-        contentPadding: const EdgeInsets.symmetric(vertical: 0),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
+  Widget build(BuildContext context) {
+    final borde = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(13),
+      borderSide: BorderSide.none,
+    );
+    return SizedBox(
+      height: 40,
+      child: TextField(
+        controller: campo,
+        autofocus: autofocus,
+        onChanged: onBuscar,
+        style: const TextStyle(fontSize: 14),
+        decoration: InputDecoration(
+          hintText: 'Buscar estudiante',
+          hintStyle: const TextStyle(color: Color(0xFFA3A1B3), fontSize: 14),
+          prefixIcon: const Padding(
+            padding: EdgeInsets.only(left: 12, right: 6),
+            child: KipuIcon(
+              KipuIcono.buscar,
+              size: 18,
+              color: KipuColores.gris,
+            ),
+          ),
+          prefixIconConstraints: const BoxConstraints(),
+          suffixIcon: campo.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Limpiar búsqueda',
+                  onPressed: onLimpiar,
+                  icon: const KipuIcon(
+                    KipuIcono.cerrar,
+                    size: 14,
+                    color: KipuColores.gris,
+                  ),
+                ),
+          suffixIconConstraints: const BoxConstraints(
+            maxWidth: 36,
+            maxHeight: 40,
+          ),
+          contentPadding: EdgeInsets.zero,
+          border: borde,
+          enabledBorder: borde,
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Periodos extends StatelessWidget {
   final List<Periodo> periodos;
   final int elegido;
+  final Color color;
   final ValueChanged<int> onTap;
   final bool corto;
   const _Periodos({
     required this.periodos,
     required this.elegido,
+    required this.color,
     required this.onTap,
     required this.corto,
   });
@@ -746,17 +946,19 @@ class _Periodos extends StatelessWidget {
   Widget build(BuildContext context) {
     String nombre(int i) {
       final n = periodos[i - 1].nombre;
-      if (i != elegido) return n.split(' ').first;
-      return corto
-          ? '${n.split(' ').first} ${n.split(' ').last.substring(0, 3)}'
-          : n;
+      final partes = n.split(' ');
+      if (i != elegido) return partes.first;
+      if (!corto || partes.length < 2) return n;
+      final fin = partes.last;
+      return '${partes.first} ${fin.substring(0, min(3, fin.length))}';
     }
 
     return Container(
-      padding: const EdgeInsets.all(4),
+      height: 40,
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(13),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -764,84 +966,32 @@ class _Periodos extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (var i = 1; i <= periodos.length; i++)
-              GestureDetector(
-                onTap: () => onTap(i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: corto ? 10 : 14,
-                    vertical: corto ? 7 : 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: i == elegido ? KipuColores.tinta : null,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    nombre(i),
-                    style: TextStyle(
-                      fontSize: corto ? 13 : 14,
-                      fontWeight: i == elegido
-                          ? FontWeight.w600
-                          : FontWeight.w500,
-                      color: i == elegido ? Colors.white : KipuColores.gris,
+              Tooltip(
+                message: periodos[i - 1].nombre,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onTap(i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    height: 34,
+                    alignment: Alignment.center,
+                    padding: EdgeInsets.symmetric(horizontal: corto ? 11 : 13),
+                    decoration: BoxDecoration(
+                      color: i == elegido ? color : Colors.transparent,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Text(
+                      nombre(i),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: i == elegido ? Colors.white : KipuColores.gris,
+                      ),
                     ),
                   ),
                 ),
               ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BotonAsistencia extends StatelessWidget {
-  final String? detalle;
-  final Color color;
-  final VoidCallback onTap;
-  const _BotonAsistencia({
-    required this.detalle,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: detalle == null ? 8 : 7,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              KipuIcon(KipuIcono.asistencia, size: 22, color: color),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Asistencia',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
-                  if (detalle != null)
-                    Text(
-                      detalle!,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: KipuColores.gris,
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -853,64 +1003,6 @@ class _BotonAsistencia extends StatelessWidget {
 const _rojoPdf = Color(0xFFE0475B);
 const _verdeExcel = Color(0xFF1E8E5A);
 
-/// Botón blanco con borde del color del curso: "Descargar · PDF o Excel".
-class _BotonDescargar extends StatelessWidget {
-  final Color color;
-  final VoidCallback onTap;
-  const _BotonDescargar({required this.color, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
-      side: BorderSide(color: color, width: 1.6),
-    ),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(7, 6, 14, 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: const Center(
-                child: KipuIcon(
-                  KipuIcono.descargar,
-                  size: 18,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-            const SizedBox(width: 9),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Descargar',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                ),
-                Text(
-                  'PDF o Excel',
-                  style: TextStyle(fontSize: 11.5, color: KipuColores.gris),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// Etiqueta de formato: "PDF" en rojo, "XLSX" en verde.
 /// Etiqueta de formato: "PDF" en rojo, "XLSX" en verde.
 class _Formato extends StatelessWidget {
   final String texto;
@@ -1453,7 +1545,23 @@ Future<void> _descargarRegistro(
   }
 }
 
-typedef _Opcion = (String accion, KipuIcono icono, String texto);
+typedef _Opcion = (String accion, KipuIcono icono, String texto, Color color);
+
+const _opciones = <_Opcion>[
+  ('columna', KipuIcono.columna, 'Nueva columna', ColorAccion.subir),
+  ('azar', KipuIcono.dado, 'Alumno al azar', Color(0xFFFF3B7F)),
+  ('estudiante', KipuIcono.secciones, 'Nuevo estudiante', ColorAccion.agregar),
+  ('importar', KipuIcono.pegar, 'Importar estudiantes', ColorAccion.copiar),
+  ('columnas', KipuIcono.copia, 'Importar columnas', ColorAccion.mover),
+  ('equipos', KipuIcono.equipo, 'Equipos', Color(0xFF14AEEF)),
+  ('colores', KipuIcono.paleta, 'Colores del registro', Color(0xFFC13BD9)),
+];
+
+/// Sin estudiantes solo tiene sentido agregarlos.
+List<_Opcion> _opcionesDe({required bool sinEstudiantes}) => [
+  for (final o in _opciones)
+    if (!sinEstudiantes || const {'estudiante', 'importar'}.contains(o.$1)) o,
+];
 
 Future<void> _accionRegistro(
   BuildContext context,
@@ -1507,18 +1615,7 @@ class _BotonMas extends StatelessWidget {
     required this.onAccion,
   });
 
-  static const _opciones = <_Opcion>[
-    ('colores', KipuIcono.paleta, 'Colores del registro'),
-    ('equipos', KipuIcono.equipo, 'Equipos'),
-    ('columnas', KipuIcono.copia, 'Importar columnas'),
-    ('importar', KipuIcono.pegar, 'Importar estudiantes'),
-    ('estudiante', KipuIcono.secciones, 'Nuevo estudiante'),
-    ('azar', KipuIcono.dado, 'Alumno al azar'),
-    ('columna', KipuIcono.columna, 'Nueva columna'),
-  ];
-
   Future<void> _abrir(BuildContext context) async {
-    final base = colores.calculadas;
     final v = await showGeneralDialog<String>(
       context: context,
       barrierDismissible: true,
@@ -1534,9 +1631,9 @@ class _BotonMas extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                for (final (accion, icono, texto) in _opciones)
-                  if (!sinEstudiantes ||
-                      const {'estudiante', 'importar'}.contains(accion))
+                for (final (accion, icono, texto, color) in _opcionesDe(
+                  sinEstudiantes: sinEstudiantes,
+                ).reversed)
                     Padding(
                       padding: EdgeInsets.only(
                         bottom: accion == 'columna' ? 16 : 10,
@@ -1550,11 +1647,11 @@ class _BotonMas extends StatelessWidget {
                           borderRadius: BorderRadius.circular(18),
                           onTap: () => Navigator.pop(ctx, accion),
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 18, 12),
+                            padding: const EdgeInsets.fromLTRB(10, 9, 18, 9),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                KipuIcon(icono, size: 22, color: base),
+                                Cuadrito(icono, color, tam: 32),
                                 const SizedBox(width: 12),
                                 Text(
                                   texto,
@@ -1733,7 +1830,12 @@ class _SinEstudiantes extends StatelessWidget {
 
 class _Tabla extends StatefulWidget {
   final bool ancho;
+  /// Los que se ven (filtrados por la búsqueda).
   final List<Estudiante> estudiantes;
+
+  /// Todos los del periodo: para la media y el número de lista.
+  final List<Estudiante> todos;
+  final VoidCallback onLimpiar;
   final List<RegistroColumna> columnas;
   final Map<int, Map<int, String>> notas;
   final Map<int, (int, int)> conducta;
@@ -1753,6 +1855,8 @@ class _Tabla extends StatefulWidget {
     super.key,
     required this.ancho,
     required this.estudiantes,
+    required this.todos,
+    required this.onLimpiar,
     required this.columnas,
     required this.notas,
     required this.conducta,
@@ -1820,6 +1924,9 @@ class _TablaState extends State<_Tabla> {
     final fija = w.columnas.where((c) => c.fijada).firstOrNull;
     final libres = w.columnas.where((c) => !c.fijada).toList();
     final c = w.colores;
+    final numeroDe = {
+      for (final (i, e) in w.todos.indexed) e.id: i + 1,
+    };
 
     String? codigoDe(int? id) => id == null
         ? null
@@ -1860,7 +1967,7 @@ class _TablaState extends State<_Tabla> {
         _CeldaMedia(
           texto: tieneEscala(col.tipo)
               ? mediaColumna([
-                  for (final e in w.estudiantes) ?notaDe(col, e).$1,
+                  for (final e in w.todos) ?notaDe(col, e).$1,
                 ], w.escalaDe(col))
               : null,
           escala: w.escalaDe(col),
@@ -1922,7 +2029,7 @@ class _TablaState extends State<_Tabla> {
               0,
               (e, i) => _CeldaNombre(
                 estudiante: e,
-                numero: i + 1,
+                numero: numeroDe[e.id] ?? i + 1,
                 ancho: ancho,
                 conducta: w.conducta[e.id] ?? (0, 0),
                 onTap: () => w.onEstudiante(e),
@@ -1946,6 +2053,29 @@ class _TablaState extends State<_Tabla> {
         ],
       ),
     );
+
+    // La nota se calcula una sola vez por celda.
+    Widget celda(
+      RegistroColumna col,
+      Estudiante e,
+      double ancho, {
+      bool fijada = false,
+    }) {
+      final (valor, recuperada) = notaDe(col, e);
+      return _Celda(
+        valor: valor,
+        recuperada: recuperada,
+        comentario: w.comentarios[col.id]?[e.id],
+        letra: letraDe(col, valor),
+        escala: w.escalaDe(col),
+        calculada: col.tipo == 'calculada',
+        automatica: esAutomatica(col.tipo),
+        fijada: fijada,
+        colores: c,
+        ancho: ancho,
+        onTap: () => w.onCelda(e, col),
+      );
+    }
 
     final anchoNotas = libres.length * celdaW + agregarW;
     final notas = Scrollbar(
@@ -1992,18 +2122,7 @@ class _TablaState extends State<_Tabla> {
                   (e, _) => Row(
                     children: [
                       for (final col in libres)
-                        _Celda(
-                          valor: notaDe(col, e).$1,
-                          recuperada: notaDe(col, e).$2,
-                          comentario: w.comentarios[col.id]?[e.id],
-                          letra: letraDe(col, notaDe(col, e).$1),
-                          escala: w.escalaDe(col),
-                          calculada: col.tipo == 'calculada',
-                          automatica: esAutomatica(col.tipo),
-                          colores: c,
-                          ancho: celdaW,
-                          onTap: () => w.onCelda(e, col),
-                        ),
+                        celda(col, e, celdaW),
                       Container(
                         width: agregarW,
                         decoration: const BoxDecoration(
@@ -2062,19 +2181,7 @@ class _TablaState extends State<_Tabla> {
             Expanded(
               child: lista(
                 2,
-                (e, _) => _Celda(
-                  valor: notaDe(fija, e).$1,
-                  recuperada: notaDe(fija, e).$2,
-                  comentario: w.comentarios[fija.id]?[e.id],
-                  letra: letraDe(fija, notaDe(fija, e).$1),
-                  escala: w.escalaDe(fija),
-                  calculada: fija.tipo == 'calculada',
-                  automatica: esAutomatica(fija.tipo),
-                  fijada: true,
-                  colores: c,
-                  ancho: fijaW,
-                  onTap: () => w.onCelda(e, fija),
-                ),
+                (e, _) => celda(fija, e, fijaW, fijada: true),
                 pie(fija, fijaW, fijada: true),
               ),
             ),
@@ -2107,6 +2214,28 @@ class _TablaState extends State<_Tabla> {
                       child: ColoredBox(color: c.cabecera),
                     ),
                     Positioned.fill(child: notas),
+                    if (w.estudiantes.isEmpty)
+                      Positioned.fill(
+                        top: cabH + filaH,
+                        child: _AvisoTabla(
+                          icono: KipuIcono.buscar,
+                          texto: 'Ningún estudiante con ese nombre',
+                          accion: 'Limpiar búsqueda',
+                          color: c.calculadas,
+                          onTap: w.onLimpiar,
+                        ),
+                      )
+                    else if (w.columnas.isEmpty)
+                      Positioned.fill(
+                        top: cabH,
+                        child: _AvisoTabla(
+                          icono: KipuIcono.columna,
+                          texto: 'Crea tu primera columna para poner notas',
+                          accion: 'Nueva columna',
+                          color: c.calculadas,
+                          onTap: w.onNueva,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -2117,6 +2246,65 @@ class _TablaState extends State<_Tabla> {
       ),
     );
   }
+}
+
+/// Aviso con un botón, sobre la zona de notas vacía.
+class _AvisoTabla extends StatelessWidget {
+  final KipuIcono icono;
+  final String texto;
+  final String accion;
+  final Color color;
+  final VoidCallback onTap;
+  const _AvisoTabla({
+    required this.icono,
+    required this.texto,
+    required this.accion,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Cuadrito(icono, color, tam: 48),
+          const SizedBox(height: 12),
+          Text(
+            texto,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 12),
+          Material(
+            color: Color.lerp(color, Colors.white, .88),
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 11,
+                ),
+                child: Text(
+                  accion,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Color.lerp(color, Colors.black, .3),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _BotonAgregarColumna extends StatelessWidget {
@@ -2367,15 +2555,6 @@ class _CabeceraColumna extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    if (compacta && col.fijada)
-                      const Padding(
-                        padding: EdgeInsets.only(right: 2),
-                        child: KipuIcon(
-                          KipuIcono.chincheta,
-                          size: 13,
-                          color: Colors.white,
-                        ),
-                      ),
                     Flexible(
                       child: Text(
                         col.codigo,
@@ -2403,7 +2582,8 @@ class _CabeceraColumna extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (config?.bloqueada ?? false) ...[
+                    // Las calculadas no se escriben: el candado sobra.
+                    if (!calculada && (config?.bloqueada ?? false)) ...[
                       const SizedBox(width: 3),
                       Tooltip(
                         message: 'Columna bloqueada',
@@ -3041,13 +3221,9 @@ Future<void> _importarColumnas(
           if (curso(k.$1) case final c?)
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-              leading: KipuIcon(
-                k.$1 == destino.curso.id
-                    ? KipuIcono.calendario
-                    : KipuIcono.cursos,
-                size: 26,
-                color: base,
-              ),
+              leading: k.$1 == destino.curso.id
+                  ? const Cuadrito(KipuIcono.calendario, ColorAccion.mover)
+                  : const Cuadrito(KipuIcono.cursos, ColorAccion.copiar),
               title: Text(
                 k.$1 == destino.curso.id
                     ? nombre(k.$2)
@@ -3065,7 +3241,17 @@ Future<void> _importarColumnas(
     ),
   );
   if (elegido == null) return;
-  await db.copiarColumnas(grupos[elegido]!, destino.curso.id, periodo);
+  final copiadas = grupos[elegido]!;
+  await db.copiarColumnas(copiadas, destino.curso.id, periodo);
+  if (!context.mounted) return;
+  final n = copiadas.length;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        n == 1 ? 'Se copió 1 columna, sin notas.' : 'Se copiaron $n columnas, sin notas.',
+      ),
+    ),
+  );
 }
 
 /// Ventana centrada del registro (nota, conducta, equipos, colores...).
@@ -3115,7 +3301,7 @@ class _CabezaHoja extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       ?avatar,
-      if (icono != null) KipuIcon(icono!, size: 34, color: color),
+      if (icono != null) Cuadrito(icono!, color, tam: 44),
       const SizedBox(width: 14),
       Expanded(
         child: Column(
@@ -4982,7 +5168,7 @@ class _FormColumnaState extends State<_FormColumna> {
             etiqueta('¿CON QUÉ EQUIPOS?'),
             if (widget.grupos.isEmpty)
               const Text(
-                'Aún no armas equipos. Hazlo en el botón + → Equipos y '
+                'Aún no armas equipos. Hazlo en Más opciones → Equipos y '
                 'luego elígelos aquí.',
                 style: TextStyle(fontSize: 13, color: KipuColores.gris),
               )
@@ -5135,13 +5321,23 @@ Future<void> _menuColumna(
     ...columnas.where((c) => c.fijada),
   ];
   final i = orden.indexWhere((c) => c.id == col.id);
-  Widget opcion(KipuIcono icono, String texto, String accion, {Color? c}) =>
+  Widget opcion(
+    KipuIcono icono,
+    String texto,
+    String accion,
+    Color color, {
+    bool peligro = false,
+  }) =>
       ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-        leading: KipuIcon(icono, size: 24, color: c ?? base),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        leading: Cuadrito(icono, color, tam: 34),
         title: Text(
           texto,
-          style: TextStyle(fontWeight: FontWeight.w500, color: c),
+          style: TextStyle(
+            fontWeight: FontWeight.w500,
+            color: peligro ? _rojo : null,
+          ),
         ),
         onTap: () => Navigator.pop(context, accion),
       );
@@ -5172,24 +5368,30 @@ Future<void> _menuColumna(
         ),
         const SizedBox(height: 10),
         if (grupo != null)
-          opcion(KipuIcono.equipo, 'Ver integrantes de los equipos', 'equipos'),
-        opcion(KipuIcono.editar, 'Editar columna', 'editar'),
+          opcion(KipuIcono.equipo, 'Ver integrantes de los equipos', 'equipos',
+              const Color(0xFF14AEEF)),
+        opcion(KipuIcono.editar, 'Editar columna', 'editar', ColorAccion.editar),
         if (col.tipo == 'nota')
           opcion(
             KipuIcono.candado,
             config.bloqueada ? 'Desbloquear' : 'Bloquear para no cambiar notas',
             'bloquear',
+            ColorAccion.mover,
           ),
         opcion(
           KipuIcono.chincheta,
           col.fijada ? 'Desfijar' : 'Fijar a la derecha',
           'fijar',
+          ColorAccion.subir,
         ),
         if (!col.fijada && i > 0)
-          opcion(KipuIcono.izquierda, 'Mover a la izquierda', 'izq'),
+          opcion(KipuIcono.izquierda, 'Mover a la izquierda', 'izq',
+              ColorAccion.copiar),
         if (!col.fijada && i < orden.length - 1 && !orden[i + 1].fijada)
-          opcion(KipuIcono.derecha, 'Mover a la derecha', 'der'),
-        opcion(KipuIcono.borrar, 'Eliminar columna', 'borrar', c: _rojo),
+          opcion(KipuIcono.derecha, 'Mover a la derecha', 'der',
+              ColorAccion.agregar),
+        opcion(KipuIcono.borrar, 'Eliminar columna', 'borrar', ColorAccion.borrar,
+            peligro: true),
       ],
     ),
   );

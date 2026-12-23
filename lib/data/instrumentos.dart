@@ -834,7 +834,8 @@ const carpetasIniciales = [
   (Carpeta('actitudes', 'Actitudes', 0xFFE5508E), ['actitud', 'participacion', 'convivencia', 'coevaluacion', 'autoevaluacion', 'metacognicion', 'caritas', 'seguridad']),
 ];
 
-String _sinTildes(String s) {
+/// En minúsculas y sin tildes, para buscar.
+String sinTildes(String s) {
   const de = 'áéíóúüñÁÉÍÓÚÜÑ', a = 'aeiouunAEIOUUN';
   var r = s;
   for (var i = 0; i < de.length; i++) {
@@ -850,14 +851,14 @@ String carpetaSugerida(Instrumento i, List<Carpeta> carpetas) {
   if (i.tipo == TipoInstrumento.prueba && ids.contains('examenes')) {
     return 'examenes';
   }
-  final texto = _sinTildes('${i.nombre} ${i.descripcion}');
+  final texto = sinTildes('${i.nombre} ${i.descripcion}');
   for (final (c, palabras) in carpetasIniciales) {
     if (!ids.contains(c.id)) continue;
     if (palabras.any(texto.contains)) return c.id;
   }
   // También por el nombre de una carpeta creada por el docente.
   for (final c in carpetas) {
-    final n = _sinTildes(c.nombre);
+    final n = sinTildes(c.nombre);
     if (n.length >= 4 && texto.contains(n)) return c.id;
   }
   return '';
