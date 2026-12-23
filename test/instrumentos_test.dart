@@ -211,4 +211,22 @@ void main() {
     expect(validarTramos([70, 90, 55]), isNotNull);
     expect(validarTramos([120, 70, 55]), isNotNull);
   });
+
+  test('repartir suma exacto y respeta el mínimo', () {
+    double suma(List<double> l) =>
+        double.parse(l.fold<double>(0, (s, x) => s + x).toStringAsFixed(4));
+    // Tres iguales no dan 20 redondeando cada una por su lado.
+    expect(repartir([2, 2, 2], 20, .5), [7, 6.5, 6.5]);
+    expect(repartir([1, 1, 1], 100, 1), [34, 33, 33]);
+    expect(repartir([1, 3], 20, .5), [5, 15]);
+    // Lo que ya cuadra no cambia.
+    expect(repartir([4, 6, 10], 20, .5), [4, 6, 10]);
+    for (var n = 1; n <= 60; n++) {
+      final pesos = [for (var i = 0; i < n; i++) (i * 7 % 5).toDouble()];
+      final r = repartir(pesos, 20, .5);
+      expect(suma(r), 20, reason: '$n preguntas');
+      expect(r.every((x) => x > 0), isTrue);
+    }
+    expect(repartir([], 20, .5), isEmpty);
+  });
 }

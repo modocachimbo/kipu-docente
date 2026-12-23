@@ -53,7 +53,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `registro.dart` (6.7k líneas): registro auxiliar: hojas, columnas, notas, conducta. Barra en `_Cabecera`; opciones en `_opciones` (botón + abajo). Usa grep siempre. Capturas: `tool/capturas/registro_test.dart`.
 - `registro_exportar.dart`: registro a PDF/Excel.
 - `calculo_form.dart`: editor de columnas calculadas.
-- `evaluacion.dart`, `instrumento_editor.dart`, `instrumento_pdf.dart`: evaluación con instrumentos; editor; PDF.
+- `evaluacion.dart`, `instrumento_editor.dart`, `instrumento_pdf.dart`: evaluación con instrumentos; editor (rúbrica en tabla en PC y en tarjetas en el celular) y pantalla para evaluar; PDF. Capturas: `tool/capturas/instrumentos_test.dart`.
 - `asistencia.dart`, `asistencia_exportar.dart`: pasar lista; reporte de asistencia.
 - `horario.dart`, `horario_datos.dart`, `horario_exportar.dart`: horario semanal; filas; PDF.
 - `planificacion.dart`, `planificacion_unidad.dart`, `planificacion_exportar.dart`: vistas Año y Semana; ficha de la unidad; descargar.
