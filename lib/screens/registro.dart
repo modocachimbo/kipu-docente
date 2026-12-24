@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:drift/drift.dart' show Value;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -11,7 +12,7 @@ import 'package:intl/intl.dart';
 
 import '../data/colores_notas.dart';
 import '../data/academico.dart';
-import '../data/calculo.dart' show Calculo, TipoCalculo, validarFormula;
+import '../data/calculo.dart' show Calculo, Seleccion, TipoCalculo, validarFormula;
 import '../data/cneb.dart';
 import '../data/columnas.dart';
 import '../data/columnas_db.dart';
@@ -1117,6 +1118,9 @@ class _PanelDescarga extends StatefulWidget {
   final List<Periodo> periodos;
   final int periodo;
   final Set<int> conNotas;
+
+  /// Lo que hay en cada periodo.
+  final Map<int, HojaRegistro> hojas;
   final bool hoja;
   final Color color;
   const _PanelDescarga({
@@ -1124,6 +1128,7 @@ class _PanelDescarga extends StatefulWidget {
     required this.periodos,
     required this.periodo,
     required this.conNotas,
+    required this.hojas,
     required this.hoja,
     required this.color,
   });
@@ -1144,6 +1149,24 @@ class _PanelDescargaState extends State<_PanelDescarga> {
 
   bool get _hayNotas => widget.conNotas.isNotEmpty;
   Color get _color => _formato == 'pdf' ? _rojoPdf : _verdeExcel;
+  List<int> get _elegidos =>
+      _periodo == 0 ? (widget.conNotas.toList()..sort()) : [_periodo];
+
+  /// «7 columnas · 21 estudiantes» de lo que se va a descargar.
+  String get _contenido {
+    final hojas = [for (final p in _elegidos) ?widget.hojas[p]];
+    final columnas = hojas.fold(0, (n, h) => n + h.columnas.length);
+    final estudiantes = {
+      for (final h in hojas)
+        for (final e in h.estudiantes) e.id,
+    }.length;
+    String cuantos(int n, String uno) => '$n $uno${n == 1 ? '' : 's'}';
+    return [
+      if (_periodo == 0) cuantos(hojas.length, 'periodo'),
+      cuantos(columnas, 'columna'),
+      cuantos(estudiantes, 'estudiante'),
+    ].join(' · ');
+  }
 
   Widget _tarjeta(String f) {
     final pdf = f == 'pdf';
@@ -1241,29 +1264,33 @@ class _PanelDescargaState extends State<_PanelDescarga> {
     final habil = p == 0 ? _hayNotas : widget.conNotas.contains(p);
     final activo = habil && _periodo == p;
     final chip = Material(
-      color: activo ? KipuColores.tinta : KipuColores.fondo,
+      color: activo ? widget.color : Colors.transparent,
       borderRadius: BorderRadius.circular(11),
       child: InkWell(
         borderRadius: BorderRadius.circular(11),
         onTap: habil ? () => setState(() => _periodo = p) : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
           child: Text(
             texto,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13.5,
-              fontWeight: activo ? FontWeight.w600 : FontWeight.w500,
+              fontWeight: activo ? FontWeight.w700 : FontWeight.w500,
               color: activo
                   ? Colors.white
-                  : (habil ? KipuColores.gris : const Color(0xFFC9C8D3)),
-              decoration: habil ? null : TextDecoration.lineThrough,
-              decorationColor: const Color(0xFFC9C8D3),
+                  : (habil ? KipuColores.tinta : const Color(0xFFB4B2C2)),
             ),
           ),
         ),
       ),
     );
-    return habil ? chip : Tooltip(message: 'Sin notas todavía', child: chip);
+    return Expanded(
+      flex: p == 0 ? 3 : (_periodo == p ? 3 : 2),
+      child: habil ? chip : Tooltip(message: 'Sin notas todavía', child: chip),
+    );
   }
 
   @override
@@ -1276,13 +1303,18 @@ class _PanelDescargaState extends State<_PanelDescarga> {
           : n.first;
     }
 
-    final chips = Wrap(
-      spacing: 6,
-      runSpacing: 6,
+    final chips = Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: KipuColores.fondo,
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Row(
       children: [
         for (var i = 1; i <= w.periodos.length; i++) _chip(i, corto(i)),
         _chip(0, 'Todo el año'),
       ],
+      ),
     );
     final periodo = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1297,14 +1329,18 @@ class _PanelDescargaState extends State<_PanelDescarga> {
         ),
         const SizedBox(height: 8),
         chips,
-        if (!_hayNotas)
-          const Padding(
-            padding: EdgeInsets.only(top: 10),
-            child: Text(
-              'Todavía no hay notas en ningún periodo.',
-              style: TextStyle(fontSize: 13, color: _rojo),
+        Padding(
+          padding: const EdgeInsets.only(top: 10, left: 2),
+          child: Text(
+            _hayNotas
+                ? 'Se descarga: $_contenido'
+                : 'Todavía no hay notas en ningún periodo.',
+            style: TextStyle(
+              fontSize: 13,
+              color: _hayNotas ? KipuColores.gris : _rojo,
             ),
           ),
+        ),
       ],
     );
     final descargar = FilledButton.icon(
@@ -1314,10 +1350,7 @@ class _PanelDescargaState extends State<_PanelDescarga> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
       ),
       onPressed: _hayNotas
-          ? () => Navigator.pop(context, (
-              _formato,
-              _periodo == 0 ? (w.conNotas.toList()..sort()) : [_periodo],
-            ))
+          ? () => Navigator.pop(context, (_formato, _elegidos))
           : null,
       icon: const KipuIcon(KipuIcono.descargar, size: 20, color: Colors.white),
       label: Text(
@@ -1334,16 +1367,13 @@ class _PanelDescargaState extends State<_PanelDescarga> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Descargar registro de notas',
-            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w600),
+          _CabezaHoja(
+            icono: KipuIcono.descargar,
+            color: ColorAccion.pdf,
+            titulo: 'Descargar registro',
+            subtitulo: w.subtitulo,
           ),
-          const SizedBox(height: 2),
-          Text(
-            w.subtitulo,
-            style: const TextStyle(fontSize: 14, color: KipuColores.gris),
-          ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           if (w.hoja) ...[
             _tarjeta('pdf'),
             const SizedBox(height: 10),
@@ -1392,6 +1422,9 @@ class _PanelDescargaState extends State<_PanelDescarga> {
   }
 }
 
+/// Se está preparando la descarga: otro toque no abre dos ventanas.
+var _abriendoDescarga = false;
+
 Future<void> _descargarRegistro(
   BuildContext context, {
   required CursoConColegio datos,
@@ -1401,16 +1434,20 @@ Future<void> _descargarRegistro(
   required ColoresRegistro colores,
   required Escala? Function(RegistroColumna) escalaDe,
 }) async {
+  if (_abriendoDescarga) return;
+  _abriendoDescarga = true;
   final cur = datos.curso;
   final ancho = MediaQuery.sizeOf(context).width >= 700;
   final subtitulo =
       '${cur.nombre} · ${_gradoCorto(cur)} · ${datos.colegio.nombre}';
 
+  final conNotas = <int>{};
+  final hojas = <int, HojaRegistro>{};
+  try {
   final config = await db.verAnioActivo().asyncExpand(db.verConfigAcademica).first;
   final cfgs = await db.verConfigsColumnas().first;
 
   // Lo que hay en cada periodo, para saber cuáles se pueden descargar.
-  final hojas = <int, HojaRegistro>{};
   for (var p = 1; p <= periodos.length; p++) {
     final columnas = await db.verColumnas(cur.id, p).first;
     // Asistencia y participación al día antes de descargar.
@@ -1421,7 +1458,7 @@ Future<void> _descargarRegistro(
     hojas[p] = HojaRegistro(
       periodo: periodos[p - 1].nombre,
       estudiantes: lista,
-      // Las calculadas todavía no tienen valores; las ocultas no van.
+      // Las ocultas no van.
       columnas: [
         for (final c in columnas)
           if (tieneEscala(c.tipo) && !(cfgs[c.id]?.ocultaEnDescarga ?? false))
@@ -1430,10 +1467,13 @@ Future<void> _descargarRegistro(
       notas: notas,
     );
   }
-  final conNotas = {
+  conNotas.addAll([
     for (final MapEntry(key: p, value: h) in hojas.entries)
       if (h.columnas.any((c) => h.notas[c.id]?.isNotEmpty ?? false)) p,
-  };
+  ]);
+  } finally {
+    _abriendoDescarga = false;
+  }
   if (!context.mounted) return;
 
   final panel = _PanelDescarga(
@@ -1441,6 +1481,7 @@ Future<void> _descargarRegistro(
     periodos: periodos,
     periodo: periodo,
     conNotas: conNotas,
+    hojas: hojas,
     hoja: !ancho,
     color: colores.calculadas,
   );
@@ -1479,6 +1520,11 @@ Future<void> _descargarRegistro(
         );
   if (elegido == null || !context.mounted) return;
   final (formato, elegidos) = elegido;
+  final avisos = ScaffoldMessenger.of(context);
+  void avisar(String t) => avisos
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(t)));
+  avisar('Preparando el ${formato == 'pdf' ? 'PDF' : 'Excel'}…');
 
   final r = ReporteRegistro(
     colegio: datos.colegio.nombre,
@@ -1493,25 +1539,29 @@ Future<void> _descargarRegistro(
     escalaDe: escalaDe,
   );
   try {
+    final Uri? ruta;
     if (formato == 'pdf') {
-      await FilePicker.saveFile(
+      ruta = await FilePicker.saveFile(
         fileName: '${r.archivo}.pdf',
         bytes: await pdfRegistro(r),
         mimeType: 'application/pdf',
       );
     } else {
-      await FilePicker.saveFile(
+      ruta = await FilePicker.saveFile(
         fileName: '${r.archivo}.xlsx',
         bytes: excelRegistro(r),
         mimeType:
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       );
     }
-  } catch (e) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('No se pudo descargar el registro: $e')),
-    );
+    // En la web no hay ruta; en el celular, sin ruta es que se canceló.
+    if (kIsWeb || ruta != null) {
+      avisar('Registro descargado');
+    } else {
+      avisos.hideCurrentSnackBar();
+    }
+  } catch (_) {
+    avisar('No se pudo descargar el registro. Inténtalo otra vez.');
   }
 }
 
@@ -4851,6 +4901,13 @@ class _FormColumnaState extends State<_FormColumna> {
       setState(() => _error = 'Elige el instrumento con el que vas a evaluar');
       return;
     }
+    if (_modo == 'calculada' &&
+        _calculo.tipo != TipoCalculo.formula &&
+        _calculo.seleccion == Seleccion.manual &&
+        _calculo.columnas.isEmpty) {
+      setState(() => _error = 'Elige al menos una columna para calcular');
+      return;
+    }
     if (_modo == 'calculada' && _calculo.tipo == TipoCalculo.formula) {
       final err = validarFormula(_calculo.formula);
       if (err != null) {
@@ -5281,6 +5338,7 @@ class _FormColumnaState extends State<_FormColumna> {
             child: ExpansionTile(
               // Se abre sola si la columna ya usa alguna de estas opciones.
               key: ValueKey(_listo),
+              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
               initiallyExpanded: _masOpcionesAbiertas,
               tilePadding: const EdgeInsets.symmetric(horizontal: 4),
               childrenPadding: EdgeInsets.zero,
@@ -5305,6 +5363,11 @@ class _FormColumnaState extends State<_FormColumna> {
                             d == 0 ? 'Sin decimales' : '$d decimal${d > 1 ? 'es' : ''}',
                           ),
                           selected: _cfg.decimales == d,
+                          showCheckmark: false,
+                          selectedColor: Color.lerp(base, Colors.white, .85),
+                          side: BorderSide(
+                            color: _cfg.decimales == d ? base : _linea,
+                          ),
                           onSelected: (_) => setState(
                             () => _cfg = _cfg.copiar(decimales: d),
                           ),
@@ -5320,6 +5383,11 @@ class _FormColumnaState extends State<_FormColumna> {
                         ChoiceChip(
                           label: Text(r.nombre),
                           selected: _cfg.redondeo == r,
+                          showCheckmark: false,
+                          selectedColor: Color.lerp(base, Colors.white, .85),
+                          side: BorderSide(
+                            color: _cfg.redondeo == r ? base : _linea,
+                          ),
                           onSelected: (_) => setState(
                             () => _cfg = _cfg.copiar(redondeo: r),
                           ),

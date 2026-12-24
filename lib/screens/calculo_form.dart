@@ -10,6 +10,7 @@ import '../data/paises.dart';
 import '../data/registro.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
 
 const _linea = Color(0xFFE6E7F0);
@@ -47,6 +48,9 @@ class EditorCalculo extends StatefulWidget {
 class _EditorCalculoState extends State<EditorCalculo> {
   ConfigAcademica? _config;
   List<ColumnaDato> _todas = const [];
+
+  /// Columnas de recuperación: ya cuentan dentro de la que recuperan.
+  Set<int> _recuperaciones = const {};
   List<(Estudiante, Desglose)>? _muestra;
   int _pedido = 0;
 
@@ -73,10 +77,15 @@ class _EditorCalculoState extends State<EditorCalculo> {
     final anio = await db.verAnioActivo().first;
     final config = await db.verConfigAcademica(anio).first;
     final todas = await db.columnasParaCalculo(widget.cursoId, config);
+    final configs = await db.verConfigsColumnas().first;
     if (!mounted) return;
     setState(() {
       _config = config;
       _todas = todas;
+      _recuperaciones = {
+        for (final e in configs.entries)
+          if (e.value.recupera != null) e.key,
+      };
     });
     _previa();
   }
@@ -111,7 +120,12 @@ class _EditorCalculoState extends State<EditorCalculo> {
     );
   }
 
-  List<ColumnaDato> get _entran => columnasDelCalculo(c, _propia, _todas);
+  List<ColumnaDato> get _entran => columnasDelCalculo(
+    c,
+    _propia,
+    _todas,
+    recuperaciones: _recuperaciones,
+  );
 
   void _set(Calculo n) => widget.onCambio(n);
 
@@ -127,7 +141,23 @@ class _EditorCalculoState extends State<EditorCalculo> {
     ),
   );
 
-  Widget _chip(String t, bool on, VoidCallback tap) => ChoiceChip(
+  /// Ícono y color de cada tipo de cálculo.
+  static (KipuIcono, Color) _deTipo(TipoCalculo t) => switch (t) {
+    TipoCalculo.promedio => (KipuIcono.promedio, const Color(0xFF2F7BFF)),
+    TipoCalculo.nivel => (KipuIcono.notas, const Color(0xFF8B5CF6)),
+    TipoCalculo.suma => (KipuIcono.agregar, const Color(0xFF12C27E)),
+    TipoCalculo.maxima => (KipuIcono.arriba, const Color(0xFF14AEEF)),
+    TipoCalculo.minima => (KipuIcono.abajo, const Color(0xFFFF9500)),
+    TipoCalculo.formula => (KipuIcono.calculadora, const Color(0xFFFF3B7F)),
+  };
+
+  Widget _chip(
+    String t,
+    bool on,
+    VoidCallback tap, [
+    (KipuIcono, Color)? icono,
+  ]) => ChoiceChip(
+    avatar: icono == null ? null : Cuadrito(icono.$1, icono.$2, tam: 24),
     label: Text(t),
     selected: on,
     showCheckmark: false,
@@ -168,7 +198,7 @@ class _EditorCalculoState extends State<EditorCalculo> {
                   n = n.copiar(seleccion: Seleccion.todas);
                 }
                 _set(n);
-              }),
+              }, _deTipo(t)),
           ],
         ),
         Padding(
@@ -327,7 +357,7 @@ class _EditorCalculoState extends State<EditorCalculo> {
                         SizedBox(
                           width: 46,
                           child: Text(
-                            d.valor ?? '—',
+                            (d.valor ?? '—').replaceAll('.', ','),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
@@ -382,9 +412,18 @@ class _EditorCalculoState extends State<EditorCalculo> {
           for (final p in prefijos)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, p),
-              child: Text(
-                '${nombreGrupo(p)} · códigos que empiezan con $p',
-                style: const TextStyle(fontSize: 15),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${nombreGrupo(p)} · códigos que empiezan con $p',
+                      style: const TextStyle(fontSize: 15),
+                    ),
+                  ),
+                  if (c.seleccion == Seleccion.porTipo && c.filtro == p)
+                    KipuIcon(KipuIcono.check, size: 20, color: base),
+                ],
               ),
             ),
         ],
@@ -417,9 +456,18 @@ class _EditorCalculoState extends State<EditorCalculo> {
           for (final id in ids)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, id),
-              child: Text(
-                competenciaPorId(id)?.nombre ?? id,
-                style: const TextStyle(fontSize: 15),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      competenciaPorId(id)?.nombre ?? id,
+                      style: const TextStyle(fontSize: 15),
+                    ),
+                  ),
+                  if (c.seleccion == Seleccion.porCompetencia && c.filtro == id)
+                    KipuIcon(KipuIcono.check, size: 20, color: base),
+                ],
               ),
             ),
         ],
@@ -438,6 +486,7 @@ class _EditorCalculoState extends State<EditorCalculo> {
     final disponibles = [
       for (final x in _todas)
         if (x.id != widget.columnaId &&
+            !_recuperaciones.contains(x.id) &&
             !(x.tipo == 'calculada' && x.periodo == widget.periodo))
           x,
     ];
@@ -458,7 +507,13 @@ class _EditorCalculoState extends State<EditorCalculo> {
           for (final x in disponibles) {
             (porPeriodo[x.periodo] ??= []).add(x);
           }
-          final ps = porPeriodo.keys.toList()..sort();
+          // Primero el periodo en el que se está.
+          final ps = porPeriodo.keys.toList()
+            ..sort((a, b) {
+              if (a == widget.periodo) return -1;
+              if (b == widget.periodo) return 1;
+              return a.compareTo(b);
+            });
           return AlertDialog(
             title: const Text('Elige las columnas'),
             contentPadding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
@@ -470,7 +525,8 @@ class _EditorCalculoState extends State<EditorCalculo> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Text(
-                      '${elegidas.length} elegidas. Puedes usar columnas de '
+                      '${elegidas.length == 1 ? '1 elegida' : '${elegidas.length} elegidas'}. '
+                      'Puedes usar columnas de '
                       'otros periodos, por ejemplo para el promedio anual.',
                       style: const TextStyle(fontSize: 12.5, color: KipuColores.gris),
                     ),
@@ -482,10 +538,9 @@ class _EditorCalculoState extends State<EditorCalculo> {
                         children: [
                           Expanded(
                             child: Text(
-                              nombrePeriodo(p).toUpperCase(),
+                              nombrePeriodo(p),
                               style: TextStyle(
-                                fontSize: 12,
-                                letterSpacing: .5,
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
                                 color: base,
                               ),
@@ -500,7 +555,13 @@ class _EditorCalculoState extends State<EditorCalculo> {
                                 elegidas.addAll(ids);
                               }
                             }),
-                            child: const Text('Todas'),
+                            child: Text(
+                              porPeriodo[p]!.every(
+                                    (x) => elegidas.contains(x.id),
+                                  )
+                                  ? 'Quitar todas'
+                                  : 'Elegir todas',
+                            ),
                           ),
                         ],
                       ),
@@ -534,7 +595,9 @@ class _EditorCalculoState extends State<EditorCalculo> {
                 child: const Text('Cancelar'),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(ctx, elegidas),
+                onPressed: elegidas.isEmpty
+                    ? null
+                    : () => Navigator.pop(ctx, elegidas),
                 child: const Text('Listo'),
               ),
             ],
@@ -570,7 +633,7 @@ class _Aviso extends StatelessWidget {
 }
 
 /// Pesos por grupo: «Exámenes 40 % · Prácticas 30 % · Tareas 30 %».
-class _Grupos extends StatelessWidget {
+class _Grupos extends StatefulWidget {
   final Calculo calculo;
   final List<ColumnaDato> columnas;
   final Color base;
@@ -583,8 +646,26 @@ class _Grupos extends StatelessWidget {
   });
 
   @override
+  State<_Grupos> createState() => _GruposState();
+}
+
+class _GruposState extends State<_Grupos> {
+  /// Sube al quitar o sugerir grupos, para que los campos muestren los nuevos.
+  int _vez = 0;
+
+  static const _margenCampo = EdgeInsets.symmetric(
+    horizontal: 12,
+    vertical: 12,
+  );
+
+  @override
   Widget build(BuildContext context) {
-    final c = calculo;
+    final _Grupos(calculo: c, :columnas, :base, :onCambio) = widget;
+    void rehacer(List<GrupoPeso> g) {
+      _vez++;
+      onCambio(c.copiar(grupos: g));
+    }
+
     final grupos = c.grupos;
     final total = totalPesos(grupos);
     final sinGrupo = [
@@ -637,19 +718,20 @@ class _Grupos extends StatelessWidget {
             ],
           ),
           if (c.porGrupos) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 14),
             for (final (i, g) in grupos.indexed)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: Row(
                   children: [
                     Expanded(
-                      flex: 5,
+                      flex: 4,
                       child: TextFormField(
-                        key: ValueKey('gn-$i-${grupos.length}'),
+                        key: ValueKey('gn-$i-$_vez'),
                         initialValue: g.nombre,
                         decoration: const InputDecoration(
                           isDense: true,
+                          contentPadding: _margenCampo,
                           labelText: 'Grupo',
                         ),
                         onChanged: (t) => grupo(i, g.copiar(nombre: t)),
@@ -659,11 +741,12 @@ class _Grupos extends StatelessWidget {
                     Expanded(
                       flex: 3,
                       child: TextFormField(
-                        key: ValueKey('gp-$i-${grupos.length}'),
+                        key: ValueKey('gp-$i-$_vez'),
                         initialValue: g.prefijo,
                         textCapitalization: TextCapitalization.characters,
                         decoration: const InputDecoration(
                           isDense: true,
+                          contentPadding: _margenCampo,
                           labelText: 'Código',
                           hintText: 'EX',
                         ),
@@ -675,7 +758,7 @@ class _Grupos extends StatelessWidget {
                     SizedBox(
                       width: 78,
                       child: TextFormField(
-                        key: ValueKey('gw-$i-${grupos.length}'),
+                        key: ValueKey('gw-$i-$_vez'),
                         initialValue: numeroGuardado(g.peso, 1),
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
@@ -683,6 +766,7 @@ class _Grupos extends StatelessWidget {
                         textAlign: TextAlign.center,
                         decoration: const InputDecoration(
                           isDense: true,
+                          contentPadding: _margenCampo,
                           suffixText: '%',
                         ),
                         onChanged: (t) {
@@ -694,9 +778,7 @@ class _Grupos extends StatelessWidget {
                     IconButton(
                       tooltip: 'Quitar grupo',
                       visualDensity: VisualDensity.compact,
-                      onPressed: () => onCambio(
-                        c.copiar(grupos: [...grupos]..removeAt(i)),
-                      ),
+                      onPressed: () => rehacer([...grupos]..removeAt(i)),
                       icon: const KipuIcon(
                         KipuIcono.borrar,
                         size: 18,
@@ -734,21 +816,26 @@ class _Grupos extends StatelessWidget {
                   style: const TextStyle(fontSize: 12.5, color: _rojo),
                 ),
               ),
+            const SizedBox(height: 10),
             Wrap(
               spacing: 8,
+              runSpacing: 8,
               children: [
-                TextButton(
-                  onPressed: () => onCambio(
-                    c.copiar(
-                      grupos: [...grupos, const GrupoPeso('Nuevo grupo', '', 0)],
-                    ),
-                  ),
-                  child: const Text('+ Grupo'),
+                _Accion(
+                  KipuIcono.agregar,
+                  'Agregar grupo',
+                  ColorAccion.agregar,
+                  () => rehacer([
+                    ...grupos,
+                    // Propone lo que falta para llegar a 100 %.
+                    GrupoPeso('', '', total < 100 ? 100 - total : 0),
+                  ]),
                 ),
-                TextButton(
-                  onPressed: () =>
-                      onCambio(c.copiar(grupos: gruposSugeridos(columnas))),
-                  child: const Text('Sugerir según los códigos'),
+                _Accion(
+                  KipuIcono.dado,
+                  'Sugerir según los códigos',
+                  ColorAccion.subir,
+                  () => rehacer(gruposSugeridos(columnas)),
                 ),
               ],
             ),
@@ -757,6 +844,43 @@ class _Grupos extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Botón de fondo suave.
+class _Accion extends StatelessWidget {
+  final KipuIcono icono;
+  final String texto;
+  final Color color;
+  final VoidCallback onTap;
+  const _Accion(this.icono, this.texto, this.color, this.onTap);
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Color.lerp(color, Colors.white, .88),
+    borderRadius: BorderRadius.circular(12),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            KipuIcon(icono, size: 16, color: color),
+            const SizedBox(width: 7),
+            Text(
+              texto,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// Constructor de fórmulas: fichas con las columnas y un teclado.
@@ -772,20 +896,7 @@ class _Formula extends StatelessWidget {
     required this.onCambio,
   });
 
-  void _poner(String t) {
-    final l = [...tokens];
-    // Dígitos seguidos forman un solo número: 1, 2 → 12.
-    final esDigito = RegExp(r'^[0-9.]$').hasMatch(t);
-    if (esDigito &&
-        l.isNotEmpty &&
-        RegExp(r'^[0-9.]+$').hasMatch(l.last) &&
-        !(t == '.' && l.last.contains('.'))) {
-      l[l.length - 1] = l.last + t;
-    } else {
-      l.add(t);
-    }
-    onCambio(l);
-  }
+  void _poner(String t) => onCambio(ponerEnFormula(tokens, t));
 
   @override
   Widget build(BuildContext context) {
@@ -852,8 +963,11 @@ class _Formula extends StatelessWidget {
                 tooltip: 'Borrar lo último',
                 onPressed: tokens.isEmpty
                     ? null
-                    : () => onCambio([...tokens]..removeLast()),
-                icon: const KipuIcon(KipuIcono.izquierda, color: KipuColores.tinta),
+                    : () => onCambio(borrarDeFormula(tokens)),
+                icon: const KipuIcon(
+                  KipuIcono.deshacer,
+                  color: KipuColores.tinta,
+                ),
               ),
               IconButton(
                 tooltip: 'Borrar todo',
@@ -865,10 +979,9 @@ class _Formula extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         const Text(
-          'COLUMNAS (su nota sobre 20)',
+          'Columnas (su nota sobre 20)',
           style: TextStyle(
-            fontSize: 11.5,
-            letterSpacing: .5,
+            fontSize: 13,
             fontWeight: FontWeight.w600,
             color: KipuColores.gris,
           ),
@@ -899,7 +1012,7 @@ class _Formula extends StatelessWidget {
         Row(children: [tecla('7'), tecla('8'), tecla('9'), tecla('/', ver: '÷', color: op), tecla('(', color: op)]),
         Row(children: [tecla('4'), tecla('5'), tecla('6'), tecla('*', ver: '×', color: op), tecla(')', color: op)]),
         Row(children: [tecla('1'), tecla('2'), tecla('3'), tecla('-', ver: '−', color: op), tecla('.', ver: ',')]),
-        Row(children: [tecla('0', flex: 3), tecla('+', color: op), tecla('0.', ver: '0,')]),
+        Row(children: [tecla('0', flex: 3), tecla('+', color: op), const Spacer()]),
         const Padding(
           padding: EdgeInsets.only(top: 6, left: 2),
           child: Text(
@@ -939,7 +1052,44 @@ Future<void> mostrarDesglose(
   final r = await showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('${columna.codigo} · ${tituloNombre(estudiante.apellidos)}, ${estudiante.nombres}'),
+      insetPadding: const EdgeInsets.all(16),
+      titlePadding: const EdgeInsets.fromLTRB(20, 18, 12, 8),
+      title: Row(
+        children: [
+          Cuadrito(KipuIcono.calculadora, base, tam: 42),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${tituloNombre(estudiante.apellidos)}, ${estudiante.nombres}',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  [
+                    columna.codigo,
+                    if ((columna.tema ?? '').isNotEmpty) columna.tema!,
+                  ].join(' · '),
+                  style: const TextStyle(fontSize: 13, color: KipuColores.gris),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Cerrar',
+            onPressed: () => Navigator.pop(ctx),
+            icon: const KipuIcon(
+              KipuIcono.cerrar,
+              size: 20,
+              color: KipuColores.gris,
+            ),
+          ),
+        ],
+      ),
       content: SizedBox(
         width: 440,
         child: SingleChildScrollView(
@@ -950,7 +1100,7 @@ Future<void> mostrarDesglose(
               Row(
                 children: [
                   Text(
-                    actual ?? '—',
+                    (actual ?? '—').replaceAll('.', ','),
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
@@ -1030,7 +1180,7 @@ Future<void> mostrarDesglose(
           ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('Cerrar'),
+          child: const Text('Entendido'),
         ),
       ],
     ),
