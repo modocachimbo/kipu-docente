@@ -13,7 +13,7 @@ import 'data/preferencias.dart';
 import 'data/recordatorios.dart';
 import 'screens/bienvenida.dart';
 import 'screens/entrada.dart';
-import 'screens/mas_ajustes.dart' show PantallaBloqueo;
+import 'screens/pin.dart' show PantallaBloqueo;
 import 'screens/shell.dart';
 import 'theme.dart';
 

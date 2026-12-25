@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../data/cuenta.dart';
 import '../data/preferencias.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
+import 'pin.dart';
 
 /// Configuración › General › Más ajustes: tamaño de letra y PIN.
 class MasAjustes extends StatelessWidget {
@@ -23,98 +24,57 @@ class MasAjustes extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const _Titulo('TAMAÑO DE LETRA'),
                   _Caja(
+                    icono: KipuIcono.notas,
+                    color: const Color(0xFF2F7BFF),
+                    titulo: 'Tamaño de letra',
+                    detalle: 'Cambia la letra de toda la app',
                     child: ValueListenableBuilder<double>(
                       valueListenable: escalaLetra,
                       builder: (context, escala, _) => Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final (nombre, e) in tamanosLetra)
-                                ChoiceChip(
-                                  label: Text(nombre),
-                                  selected: (escala - e).abs() < .01,
-                                  onSelected: (_) => db.guardarEscalaLetra(e),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Así se verán los textos de Kipu.',
-                            style: TextStyle(fontSize: 15),
-                          ),
+                          _Tamanos(escala: escala),
+                          const SizedBox(height: 14),
+                          const _Muestra(),
                         ],
                       ),
                     ),
                   ),
-                  const _Titulo('BLOQUEO CON PIN'),
+                  const SizedBox(height: 14),
                   StreamBuilder<bool>(
                     stream: db.verHayPin(),
                     builder: (context, snap) {
                       final hay = snap.data ?? false;
                       return _Caja(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                        icono: KipuIcono.candado,
+                        color: const Color(0xFF12A58C),
+                        titulo: 'Bloqueo con PIN',
+                        detalle: hay
+                            ? 'Activado: Kipu pide tu PIN al abrirse'
+                            : 'Pide 4 números al abrir Kipu, para que nadie '
+                                  'más vea las notas de tus estudiantes',
+                        child: Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
                           children: [
-                            Row(
-                              children: [
-                                KipuIcon(
-                                  KipuIcono.candado,
-                                  size: 26,
-                                  color: KipuColores.morado,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    hay
-                                        ? 'Kipu pide tu PIN al abrirse'
-                                        : 'Pide un PIN de 4 números al abrir '
-                                              'Kipu, para que nadie más vea '
-                                              'las notas de tus estudiantes.',
-                                    style: const TextStyle(fontSize: 14),
-                                  ),
-                                ),
-                              ],
+                            _Accion(
+                              hay ? KipuIcono.editar : KipuIcono.candado,
+                              hay ? 'Cambiar PIN' : 'Poner PIN',
+                              hay ? ColorAccion.editar : ColorAccion.agregar,
+                              () => _ponerPin(context),
                             ),
-                            const SizedBox(height: 12),
-                            if (!hay)
-                              FilledButton(
-                                onPressed: () => _ponerPin(context),
-                                child: const Text('Poner PIN'),
-                              )
-                            else
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton(
-                                      onPressed: () => _ponerPin(context),
-                                      child: const Text('Cambiar PIN'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: OutlinedButton(
-                                      onPressed: () => _quitarPin(context),
-                                      child: const Text('Quitar PIN'),
-                                    ),
-                                  ),
-                                ],
+                            if (hay)
+                              _Accion(
+                                KipuIcono.borrar,
+                                'Quitar PIN',
+                                ColorAccion.borrar,
+                                () => _quitarPin(context),
                               ),
                           ],
                         ),
                       );
                     },
-                  ),
-                  const _Titulo('MUY PRONTO'),
-                  const _Caja(
-                    child: Text(
-                      'Modo oscuro y asistente con inteligencia artificial.',
-                      style: TextStyle(color: KipuColores.gris),
-                    ),
                   ),
                 ],
               ),
@@ -134,323 +94,237 @@ class MasAjustes extends StatelessWidget {
     }
     final pin = await Navigator.push<String>(
       context,
-      MaterialPageRoute(builder: (_) => const _NuevoPin()),
+      MaterialPageRoute(builder: (_) => const NuevoPin()),
     );
     if (pin == null) return;
     await db.guardarPin(pin);
     if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('PIN guardado')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('PIN guardado')));
     }
   }
 
   Future<void> _quitarPin(BuildContext context) async {
     final ok = await pedirPin(context, 'Escribe tu PIN para quitarlo');
-    if (ok == true) await db.quitarPin();
+    if (ok != true) return;
+    await db.quitarPin();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('PIN quitado')));
+    }
   }
 }
 
-class _Titulo extends StatelessWidget {
-  final String texto;
-  const _Titulo(this.texto);
+/// Los tamaños de letra en un solo bloque, cada «A» en su tamaño.
+class _Tamanos extends StatelessWidget {
+  final double escala;
+  const _Tamanos({required this.escala});
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
-    child: Text(
-      texto,
-      style: const TextStyle(
-        fontSize: 13,
-        letterSpacing: 1,
-        fontWeight: FontWeight.w600,
-        color: KipuColores.gris,
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: KipuColores.fondo,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Row(
+      children: [
+        for (final (nombre, e) in tamanosLetra)
+          Expanded(
+            child: Builder(
+              builder: (context) {
+                final on = (escala - e).abs() < .01;
+                final color = on ? Colors.white : KipuColores.tinta;
+                return Semantics(
+                  button: true,
+                  selected: on,
+                  child: Material(
+                    color: on ? KipuColores.morado : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => db.guardarEscalaLetra(e),
+                      // Los botones no crecen con la letra: así no se mueven.
+                      child: MediaQuery.withNoTextScaling(
+                        child: SizedBox(
+                          height: 70,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                height: 32,
+                                child: Center(
+                                  child: Text(
+                                    'A',
+                                    style: TextStyle(
+                                      fontSize: 20 * e,
+                                      height: 1,
+                                      fontWeight: FontWeight.w700,
+                                      color: color,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                nombre,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: on
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: color,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Un pedacito del registro para ver cómo queda la letra.
+class _Muestra extends StatelessWidget {
+  const _Muestra();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0xFFE6E7F0), width: 1.5),
+    ),
+    child: const Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Quispe Mamani, Luz',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              Text(
+                'Así se verán los textos de Kipu',
+                style: TextStyle(fontSize: 13, color: KipuColores.gris),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(width: 12),
+        Text(
+          '17',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF1C9BD8),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Botón de fondo suave.
+class _Accion extends StatelessWidget {
+  final KipuIcono icono;
+  final String texto;
+  final Color color;
+  final VoidCallback onTap;
+  const _Accion(this.icono, this.texto, this.color, this.onTap);
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Color.lerp(color, Colors.white, .88),
+    borderRadius: BorderRadius.circular(13),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(13),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            KipuIcon(icono, size: 18, color: color),
+            const SizedBox(width: 8),
+            Text(
+              texto,
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
 }
 
+/// Tarjeta de un ajuste con su ícono de color.
 class _Caja extends StatelessWidget {
+  final KipuIcono icono;
+  final Color color;
+  final String titulo;
+  final String detalle;
   final Widget child;
-  const _Caja({required this.child});
+  const _Caja({
+    required this.icono,
+    required this.color,
+    required this.titulo,
+    required this.detalle,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
     ),
-    child: child,
-  );
-}
-
-/// Pide el PIN en una pantalla aparte; true si es correcto.
-Future<bool?> pedirPin(BuildContext context, String titulo) =>
-    Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          appBar: AppBar(),
-          body: TecladoPin(
-            titulo: titulo,
-            onCompleto: (pin) async {
-              final ok = await db.pinCorrecto(pin);
-              if (ok && context.mounted) Navigator.pop(context, true);
-              return ok ? null : 'PIN incorrecto';
-            },
-          ),
-        ),
-      ),
-    );
-
-/// Escribir el PIN nuevo dos veces.
-class _NuevoPin extends StatefulWidget {
-  const _NuevoPin();
-
-  @override
-  State<_NuevoPin> createState() => _NuevoPinState();
-}
-
-class _NuevoPinState extends State<_NuevoPin> {
-  String? _primero;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(),
-      body: TecladoPin(
-        key: ValueKey(_primero == null),
-        titulo: _primero == null ? 'Elige un PIN de 4 números' : 'Repite tu PIN',
-        onCompleto: (pin) async {
-          if (_primero == null) {
-            setState(() => _primero = pin);
-            return null;
-          }
-          if (pin != _primero) {
-            setState(() => _primero = null);
-            return 'No coinciden. Empieza de nuevo';
-          }
-          Navigator.pop(context, pin);
-          return null;
-        },
-      ),
-    );
-  }
-}
-
-/// Pantalla que tapa Kipu hasta escribir el PIN. Está encima del Navigator
-/// de la app, así que no abre ventanas: la confirmación va en la misma
-/// pantalla.
-class PantallaBloqueo extends StatefulWidget {
-  const PantallaBloqueo({super.key});
-
-  @override
-  State<PantallaBloqueo> createState() => _PantallaBloqueoState();
-}
-
-class _PantallaBloqueoState extends State<PantallaBloqueo> {
-  bool _olvido = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: _olvido
-            ? Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          '¿Olvidaste tu PIN?',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        const Text(
-                          'Se cerrará tu sesión y se quitará el PIN. Para '
-                          'volver a entrar necesitas el correo y la contraseña '
-                          'de tu cuenta. Tus datos se quedan en este equipo.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: KipuColores.gris),
-                        ),
-                        const SizedBox(height: 20),
-                        FilledButton(
-                          onPressed: () async {
-                            await db.quitarPin();
-                            await db.cerrarSesion();
-                          },
-                          child: const Text('Cerrar sesión'),
-                        ),
-                        const SizedBox(height: 8),
-                        OutlinedButton(
-                          onPressed: () => setState(() => _olvido = false),
-                          child: const Text('Volver'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              )
-            : Column(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Cuadrito(icono, color, tam: 42),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: TecladoPin(
-                      titulo: 'Escribe tu PIN',
-                      onCompleto: (pin) async {
-                        if (await db.pinCorrecto(pin)) {
-                          appBloqueada.value = false;
-                          return null;
-                        }
-                        return 'PIN incorrecto';
-                      },
+                  Text(
+                    titulo,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  TextButton(
-                    onPressed: () => setState(() => _olvido = true),
-                    child: const Text('¿Olvidaste tu PIN?'),
+                  Text(
+                    detalle,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: KipuColores.gris,
+                    ),
                   ),
-                  const SizedBox(height: 12),
                 ],
               ),
-      ),
-    );
-  }
-}
-
-/// Puntos y teclado numérico. [onCompleto] devuelve un error para mostrar o
-/// null si el PIN se aceptó.
-class TecladoPin extends StatefulWidget {
-  final String titulo;
-  final Future<String?> Function(String pin) onCompleto;
-  const TecladoPin({super.key, required this.titulo, required this.onCompleto});
-
-  @override
-  State<TecladoPin> createState() => _TecladoPinState();
-}
-
-class _TecladoPinState extends State<TecladoPin> {
-  static const _largo = 4;
-  String _pin = '';
-  String? _error;
-  bool _ocupado = false;
-
-  Future<void> _tecla(String t) async {
-    if (_ocupado) return;
-    setState(() {
-      _error = null;
-      if (t == '<') {
-        if (_pin.isNotEmpty) _pin = _pin.substring(0, _pin.length - 1);
-      } else if (_pin.length < _largo) {
-        _pin += t;
-      }
-    });
-    if (_pin.length < _largo) return;
-    _ocupado = true;
-    final error = await widget.onCompleto(_pin);
-    if (!mounted) return;
-    setState(() {
-      _ocupado = false;
-      _pin = '';
-      _error = error;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    Widget tecla(String t) => Padding(
-      padding: const EdgeInsets.all(8),
-      child: SizedBox(
-        width: 72,
-        height: 72,
-        child: Material(
-          color: t.isEmpty ? Colors.transparent : Colors.white,
-          shape: const CircleBorder(),
-          child: t.isEmpty
-              ? null
-              : InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => _tecla(t),
-                  child: Center(
-                    child: t == '<'
-                        ? const KipuIcon(
-                            KipuIcono.izquierda,
-                            color: KipuColores.tinta,
-                          )
-                        : Text(
-                            t,
-                            style: const TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                  ),
-                ),
-        ),
-      ),
-    );
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            KipuIcon(KipuIcono.candado, size: 44, color: KipuColores.morado),
-            const SizedBox(height: 14),
-            Text(
-              widget.titulo,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 18),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < _largo; i++)
-                  Container(
-                    width: 16,
-                    height: 16,
-                    margin: const EdgeInsets.symmetric(horizontal: 8),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i < _pin.length
-                          ? KipuColores.morado
-                          : Colors.transparent,
-                      border: Border.all(color: KipuColores.morado, width: 2),
-                    ),
-                  ),
-              ],
-            ),
-            SizedBox(
-              height: 30,
-              child: Center(
-                child: Text(
-                  _error ?? '',
-                  style: const TextStyle(color: Color(0xFFD0384E)),
-                ),
-              ),
-            ),
-            for (final fila in const [
-              ['1', '2', '3'],
-              ['4', '5', '6'],
-              ['7', '8', '9'],
-              ['', '0', '<'],
-            ])
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [for (final t in fila) tecla(t)],
-              ),
           ],
         ),
-      ),
-    );
-  }
+        const SizedBox(height: 16),
+        child,
+      ],
+    ),
+  );
 }

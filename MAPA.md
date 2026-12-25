@@ -44,11 +44,11 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `inicio.dart`: Inicio (`_InicioState` carga una vez los datos de Reportes para Niveles de logro y Necesitan apoyo; encabezado con buscador de estudiantes que abre su ficha, `BotonCampana` y `FotoPerfil` con insignia de verificado si hay plan pagado; «Empieza en 3 pasos», clases de hoy, contadores, estadísticas, banner con frase del día de `data/frases.dart`, `MiCalendario` con semana, selector de mes y agenda del día). Capturas: `tool/capturas/inicio_test.dart` y `calendario_test.dart`.
 - `cuenta.dart`: menú de cuenta (íconos de color), Mi perfil (cabecera, números, mis datos, datos profesionales, firma, cuenta), borrar cuenta, planes, PantallaLegal. Capturas: `tool/capturas/mi_perfil_test.dart`.
 - `configuracion.dart`: Configuración › General.
-- `mas_ajustes.dart`: tamaño de letra, PIN, «Muy pronto».
+- `mas_ajustes.dart`: tamaño de letra y PIN. `pin.dart`: pantalla de bloqueo, elegir y pedir el PIN (`TecladoPin`). Capturas: `tool/capturas/importar_ajustes_test.dart` (también importar estudiantes).
 - `config_academica.dart`: año, periodos y escalas.
 - `competencias.dart`: competencias y criterios.
 - `cursos.dart`: colegios y cursos (crear y editar).
-- `estudiantes.dart`: avatar e importar estudiantes (pegar lista, Excel; `agregarEstudiantes` no repite).
+- `estudiantes.dart`: avatar e importar estudiantes (pegar lista con `leerLista`, Excel; se revisa antes de guardar; `agregarEstudiantes` no repite).
 - `ficha_estudiante.dart`: ficha del estudiante (datos, notas, asistencia). El acceso a la app de estudio está oculto con `appEstudioActiva`. Capturas: `tool/capturas/ficha_test.dart`.
 - `registro.dart` (6.7k líneas): registro auxiliar: hojas, columnas, notas, conducta. Barra en `_Cabecera`; opciones en `_opciones` (botón + abajo). Usa grep siempre. Capturas: `tool/capturas/registro_test.dart`, `registro_ventanas_test.dart` (poner nota, columna, equipos, colores) y `registro_calculo_test.dart` (columna calculada, descarga).
 - `registro_exportar.dart`: registro a PDF/Excel.
