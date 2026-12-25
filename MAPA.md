@@ -44,7 +44,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `inicio.dart`: Inicio (`_InicioState` carga una vez los datos de Reportes para Niveles de logro y Necesitan apoyo; encabezado con buscador de estudiantes que abre su ficha, `BotonCampana` y `FotoPerfil` con insignia de verificado si hay plan pagado; «Empieza en 3 pasos», clases de hoy, contadores, estadísticas, banner con frase del día de `data/frases.dart`, `MiCalendario` con semana, selector de mes y agenda del día). Capturas: `tool/capturas/inicio_test.dart` y `calendario_test.dart`.
 - `cuenta.dart`: menú de cuenta (íconos de color), Mi perfil (cabecera, números, mis datos, datos profesionales, firma, cuenta), borrar cuenta, planes, PantallaLegal. Capturas: `tool/capturas/mi_perfil_test.dart`.
 - `configuracion.dart`: Configuración › General.
-- `mas_ajustes.dart`: tamaño de letra, PIN y pantalla de bloqueo. Capturas: `tool/capturas/importar_ajustes_test.dart` (también importar estudiantes).
+- `mas_ajustes.dart`: tamaño de letra y PIN. `pin.dart`: pantalla de bloqueo, elegir y pedir el PIN (`TecladoPin`). Capturas: `tool/capturas/importar_ajustes_test.dart` (también importar estudiantes).
 - `config_academica.dart`: año, periodos y escalas.
 - `competencias.dart`: competencias y criterios.
 - `cursos.dart`: colegios y cursos (crear y editar).

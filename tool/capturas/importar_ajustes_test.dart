@@ -13,6 +13,7 @@ import 'package:kipu/data/preferencias.dart';
 import 'package:kipu/data/registro.dart';
 import 'package:kipu/main.dart' as app;
 import 'package:kipu/screens/mas_ajustes.dart';
+import 'package:kipu/screens/pin.dart';
 import 'package:kipu/screens/registro.dart';
 import 'package:kipu/theme.dart';
 
@@ -167,12 +168,22 @@ void main() {
     });
   }
 
-  testWidgets('la pantalla de bloqueo funciona fuera del Navigator', (t) async {
-    await abrirElite(t, cel, 1);
-    await t.runAsync(() => app.db.guardarPin('4321'));
+  Future<void> bloquear(WidgetTester t, Size tam, double dpr) async {
+    debugDisableShadows = false;
+    t.view.physicalSize = tam * dpr;
+    t.view.devicePixelRatio = dpr;
+    addTearDown(t.view.reset);
+    await t.runAsync(() async {
+      app.db = KipuDb(NativeDatabase.memory());
+      await app.db.guardarPin('4321');
+      await app.db.guardarAjuste('nombre', 'Yaritza');
+      await app.db.guardarAjuste('genero', 'profesora');
+    });
     appBloqueada.value = true;
+    // Igual que en la app: el bloqueo va encima del Navigator.
     await t.pumpWidget(
       MaterialApp(
+        debugShowCheckedModeBanner: false,
         theme: kipuTema(),
         builder: (_, hijo) => Stack(
           children: [
@@ -183,10 +194,30 @@ void main() {
         home: const Scaffold(body: TextField(autofocus: true)),
       ),
     );
-    await esperar(t, 5);
-    await escribir(t, '4321');
+    await esperar(t, 10);
+  }
+
+  for (final (donde, tam, dpr) in [('pc', pc, 1.5), ('celular', cel, 2.0)]) {
+    testWidgets('$donde: pantalla de bloqueo', (t) async {
+      await bloquear(t, tam, dpr);
+      await foto(t, 'bloqueo-$donde');
+      await escribir(t, '1111');
+      expect(find.text('PIN incorrecto'), findsOneWidget);
+      await foto(t, 'bloqueo-$donde-error');
+      await tocar(t, find.text('¿Olvidaste tu PIN?'));
+      await foto(t, 'bloqueo-$donde-olvido');
+      await tocar(t, find.text('Volver'));
+      await escribir(t, '4321');
+      expect(t.takeException(), isNull);
+      expect(appBloqueada.value, isFalse);
+      await cerrar(t);
+    });
+  }
+
+  testWidgets('bloqueo en un celular chico', (t) async {
+    await bloquear(t, const Size(320, 568), 1);
     expect(t.takeException(), isNull);
-    expect(appBloqueada.value, isFalse);
+    appBloqueada.value = false;
     await cerrar(t);
   });
 }
