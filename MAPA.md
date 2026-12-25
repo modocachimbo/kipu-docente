@@ -41,6 +41,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 ## Pantallas (lib/screens)
 - `entrada.dart`: crear cuenta, iniciar sesión, cuenta de prueba, ElegirPlan. Capturas: `tool/capturas/login_test.dart`.
 - `bienvenida.dart`: completar perfil (paso 2 de 2; PC en tarjeta sobre el fondo de color, con vista previa a la izquierda) y editar perfil. Capturas: `tool/capturas/perfil_test.dart`.
+- `clave.dart`: recuperar y cambiar la contraseña, pregunta de recuperación y `ProtegerCuenta` (una vez, al entrar sin pregunta). Lógica en `data/cuenta.dart`. Capturas: `tool/capturas/ventanas_pequenas_test.dart`.
 - `inicio.dart`: Inicio (`_InicioState` carga una vez los datos de Reportes para Niveles de logro y Necesitan apoyo; encabezado con buscador de estudiantes que abre su ficha, `BotonCampana` y `FotoPerfil` con insignia de verificado si hay plan pagado; «Empieza en 3 pasos», clases de hoy, contadores, estadísticas, banner con frase del día de `data/frases.dart`, `MiCalendario` con semana, selector de mes y agenda del día). Capturas: `tool/capturas/inicio_test.dart` y `calendario_test.dart`.
 - `cuenta.dart`: menú de cuenta (íconos de color), Mi perfil (cabecera, números, mis datos, datos profesionales, firma, cuenta), borrar cuenta, planes, PantallaLegal. Capturas: `tool/capturas/mi_perfil_test.dart`.
 - `configuracion.dart`: Configuración › General.
@@ -64,7 +65,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `ayuda.dart`: `mostrarAyuda`: temas que abren su sección y correo de soporte.
 
 ## Widgets (lib/widgets)
-- `kipu_icono.dart`: íconos propios. `graficos.dart`: dona y barras. `calendario_rango.dart`: elegir rango de fechas. `selector_color.dart`: colores y segmentos. `ventana.dart`: diálogo con cabecera (`CabeceraVentana`). `fondo_kipu.dart`: fondo de color, logo blanco, tarjeta (PC) y hoja (celular) de entrada, bienvenida y bloqueo. `descarga.dart`: `descargarArchivo`, toda descarga PDF/Excel pasa por aquí (avisos y errores).
+- `kipu_icono.dart`: íconos propios. `graficos.dart`: dona y barras. `calendario_rango.dart`: elegir rango de fechas. `selector_color.dart`: colores y segmentos. `ventana.dart`: diálogo con cabecera (`CabeceraVentana`); `DialogoKipu`, `preguntar` y `elegirOpcion` para ventanas cortas (no usar AlertDialog), `AvisoError`. `fondo_kipu.dart`: fondo de color, logo blanco, tarjeta (PC) y hoja (celular) de entrada, bienvenida y bloqueo. `descarga.dart`: `descargarArchivo`, toda descarga PDF/Excel pasa por aquí (avisos y errores).
 
 ## Marca
 - `assets/logo/`: logo SVG (horizontal, horizontal blanco, vertical, ícono). Lo usa `entrada.dart` con flutter_svg.

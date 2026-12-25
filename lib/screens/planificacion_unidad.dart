@@ -15,6 +15,7 @@ import '../theme.dart';
 import '../widgets/cuadrito.dart';
 import '../widgets/calendario_rango.dart';
 import '../widgets/kipu_icono.dart';
+import '../widgets/ventana.dart';
 import 'horario_datos.dart';
 import 'planificacion.dart';
 import 'planificacion_exportar.dart';
@@ -323,18 +324,17 @@ class _PantallaUnidadState extends State<PantallaUnidad> {
   );
 
   Future<void> _mover(BuildContext context, _Ctx c) async {
-    final p = await showDialog<int>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Cambiar de periodo'),
-        children: [
-          for (var i = 1; i <= c.config.periodos.length; i++)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, i),
-              child: Text(c.config.periodos[i - 1].nombre),
-            ),
-        ],
-      ),
+    final p = await elegirOpcion<int>(
+      context,
+      icono: KipuIcono.calendario,
+      color: ColorAccion.mover,
+      titulo: 'Cambiar de periodo',
+      subtitulo: c.unidad.titulo,
+      actual: c.unidad.periodo,
+      opciones: [
+        for (var i = 1; i <= c.config.periodos.length; i++)
+          (i, c.config.periodos[i - 1].nombre),
+      ],
     );
     if (p == null || p == c.unidad.periodo) return;
     await db.editarUnidad(
@@ -344,28 +344,15 @@ class _PantallaUnidadState extends State<PantallaUnidad> {
   }
 
   Future<void> _borrar(BuildContext context, _Ctx c) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('¿Borrar la unidad?'),
-        content: Text(
+    final ok = await preguntar(
+      context,
+      titulo: '¿Borrar la unidad?',
+      texto:
           'Se borran «${c.unidad.titulo}» y sus ${c.sesiones.length} sesiones. '
           'Las columnas del registro que creaste desde ellas se quedan.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFC2334A),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Borrar'),
-          ),
-        ],
-      ),
+      accion: 'Borrar',
+      icono: KipuIcono.borrar,
+      color: ColorAccion.borrar,
     );
     if (ok != true) return;
     await db.borrarUnidad(c.unidad.id);
@@ -1158,24 +1145,25 @@ class _EditorSesion extends StatelessWidget {
       ocupadas: ocupadas,
       horaActual: hhmm(n.hour * 60 + n.minute),
     );
-    final r = await showModalBottomSheet<Object>(
+    final r = await showDialog<Object>(
       context: context,
-      backgroundColor: Colors.white,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: ListView(
+      builder: (ctx) => DialogoKipu(
+        icono: KipuIcono.calendario,
+        color: ColorAccion.mover,
+        titulo: '¿Qué día es la sesión?',
+        subtitulo: 'Próximas clases del curso',
+        desplaza: false,
+        contenido: ListView(
           shrinkWrap: true,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 6),
-              child: Text(
-                'Próximas clases del curso',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
             for (final p in proximas)
               ListTile(
-                leading: KipuIcon(KipuIcono.horario, color: KipuColores.morado),
+                leading: Cuadrito(
+                  KipuIcono.horario,
+                  KipuColores.morado,
+                  tam: 32,
+                ),
                 title: Text(
                   toBeginningOfSentenceCase(
                     DateFormat(
@@ -1196,18 +1184,20 @@ class _EditorSesion extends StatelessWidget {
                 ),
               ),
             ListTile(
-              leading: KipuIcon(
+              leading: const Cuadrito(
                 KipuIcono.calendario,
-                color: KipuColores.morado,
+                ColorAccion.agregar,
+                tam: 32,
               ),
               title: const Text('Otro día…'),
               onTap: () => Navigator.pop(ctx, 'otro'),
             ),
             if (s.fecha != null)
               ListTile(
-                leading: const KipuIcon(
+                leading: const Cuadrito(
                   KipuIcono.cerrar,
-                  color: KipuColores.gris,
+                  ColorAccion.borrar,
+                  tam: 32,
                 ),
                 title: const Text('Quitar la fecha'),
                 onTap: () => Navigator.pop(ctx, 'quitar'),
@@ -1261,25 +1251,13 @@ class _EditorSesion extends StatelessWidget {
   }
 
   Future<void> _borrar(BuildContext context) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('¿Borrar la sesión?'),
-        content: Text('Se borra «${sesion.titulo}».'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFC2334A),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Borrar'),
-          ),
-        ],
-      ),
+    final ok = await preguntar(
+      context,
+      titulo: '¿Borrar la sesión?',
+      texto: 'Se borra «${sesion.titulo}».',
+      accion: 'Borrar',
+      icono: KipuIcono.borrar,
+      color: ColorAccion.borrar,
     );
     if (ok != true) return;
     await db.borrarSesion(sesion.id);

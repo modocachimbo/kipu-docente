@@ -936,49 +936,48 @@ Future<bool> _confirmarBorrarColegio(
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
         final listo = texto.text.trim().toUpperCase() == 'BORRAR';
-        return AlertDialog(
-          icon: const KipuIcon(KipuIcono.aviso, color: rojo, size: 40),
-          title: Text('¿Eliminar ${colegio.nombre}?'),
-          content: SizedBox(
-            width: 380,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Se borrará todo lo que está dentro de este colegio: '
-                  '${cursos.length} ${cursos.length == 1 ? 'curso' : 'cursos'} y '
-                  '$estudiantes ${estudiantes == 1 ? 'estudiante' : 'estudiantes'}, '
-                  'con su asistencia y sus notas. No se puede deshacer.',
-                ),
-                const SizedBox(height: 16),
-                const Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: 'Para confirmar, escribe '),
-                      TextSpan(
-                        text: 'BORRAR',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: rojo,
-                        ),
+        return DialogoKipu(
+          icono: KipuIcono.borrar,
+          color: rojo,
+          titulo: '¿Eliminar ${colegio.nombre}?',
+          ancho: 380,
+          contenido: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Se borrará todo lo que está dentro de este colegio: '
+                '${cursos.length} ${cursos.length == 1 ? 'curso' : 'cursos'} y '
+                '$estudiantes ${estudiantes == 1 ? 'estudiante' : 'estudiantes'}, '
+                'con su asistencia y sus notas. No se puede deshacer.',
+              ),
+              const SizedBox(height: 16),
+              const Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: 'Para confirmar, escribe '),
+                    TextSpan(
+                      text: 'BORRAR',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: rojo,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: texto,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(hintText: 'BORRAR'),
-                  onChanged: (_) => setState(() {}),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: texto,
+                autofocus: true,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(hintText: 'BORRAR'),
+                onChanged: (_) => setState(() {}),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
+          acciones: [
+            OutlinedButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Cancelar'),
             ),
@@ -1437,30 +1436,28 @@ class _Ficha extends StatelessWidget {
   );
 }
 
+/// Pide confirmar algo. Lo que borra sale en rojo; lo demás, en morado.
 Future<bool> confirmar(
   BuildContext context,
   String titulo,
   String texto, {
   String accion = 'Eliminar',
 }) async {
-  final r = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(titulo),
-      content: Text(texto),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          child: Text(accion),
-        ),
-      ],
-    ),
-  );
-  return r ?? false;
+  final borra = RegExp('^(Eliminar|Borrar|Quitar|Reemplazar)').hasMatch(accion);
+  final sale = RegExp('^(Salir|Cerrar)').hasMatch(accion);
+  return await preguntar(
+        context,
+        titulo: titulo,
+        texto: texto,
+        accion: accion,
+        icono: borra
+            ? KipuIcono.borrar
+            : sale
+            ? KipuIcono.salir
+            : KipuIcono.ayuda,
+        color: borra ? ColorAccion.borrar : null,
+      ) ??
+      false;
 }
 
 /// Ventana centrada con cabecera en el color general de la app.

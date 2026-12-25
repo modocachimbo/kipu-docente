@@ -17,7 +17,7 @@ const urlTerminos = 'https://modocachimbo.github.io/kipu-docente/terminos.html';
 const urlBorrarCuenta =
     'https://modocachimbo.github.io/kipu-docente/borrar-cuenta.html';
 
-const actualizacionLegal = '18 de diciembre de 2026';
+const actualizacionLegal = '25 de diciembre de 2026';
 
 class SeccionLegal {
   final String titulo;
@@ -40,8 +40,9 @@ const politicaPrivacidad = DocumentoLegal(
       'Personales del Perú.',
   [
     SeccionLegal('1. Qué datos usamos', [
-      'Datos de tu cuenta: tu nombre y tu correo. De tu contraseña solo '
-          'guardamos una versión cifrada, en tu dispositivo.',
+      'Datos de tu cuenta: tu nombre y tu correo. De tu contraseña '
+          'y de la respuesta a tu pregunta de recuperación solo guardamos una '
+          'versión cifrada, en tu dispositivo.',
       'Si entras con Google o Facebook, solo recibimos tu nombre y tu correo '
           'de esa cuenta. Kipu no publica nada ni ve tus contactos.',
       'Datos que tú registras: colegios, cursos, estudiantes, asistencia, '
@@ -143,7 +144,6 @@ const terminosUso = DocumentoLegal(
     ]),
   ],
 );
-
 
 const borrarCuenta = DocumentoLegal(
   'Borrar tu cuenta de Kipu',

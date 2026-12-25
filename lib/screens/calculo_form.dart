@@ -12,6 +12,7 @@ import '../main.dart';
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
+import '../widgets/ventana.dart';
 
 const _linea = Color(0xFFE6E7F0);
 const _rojo = Color(0xFFC2334A);
@@ -120,12 +121,8 @@ class _EditorCalculoState extends State<EditorCalculo> {
     );
   }
 
-  List<ColumnaDato> get _entran => columnasDelCalculo(
-    c,
-    _propia,
-    _todas,
-    recuperaciones: _recuperaciones,
-  );
+  List<ColumnaDato> get _entran =>
+      columnasDelCalculo(c, _propia, _todas, recuperaciones: _recuperaciones);
 
   void _set(Calculo n) => widget.onCambio(n);
 
@@ -288,12 +285,7 @@ class _EditorCalculoState extends State<EditorCalculo> {
           ),
           if (c.tipo == TipoCalculo.promedio) ...[
             const SizedBox(height: 12),
-            _Grupos(
-              calculo: c,
-              columnas: entran,
-              base: base,
-              onCambio: _set,
-            ),
+            _Grupos(calculo: c, columnas: entran, base: base, onCambio: _set),
           ],
         ],
         _etiqueta('Notas vacías'),
@@ -324,7 +316,10 @@ class _EditorCalculoState extends State<EditorCalculo> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                calculoEnPalabras(c, c.tipo == TipoCalculo.formula ? _todas : entran),
+                calculoEnPalabras(
+                  c,
+                  c.tipo == TipoCalculo.formula ? _todas : entran,
+                ),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               if (c.tipo == TipoCalculo.formula &&
@@ -404,30 +399,16 @@ class _EditorCalculoState extends State<EditorCalculo> {
       if (!prefijos.contains(p)) prefijos.add(p);
     }
     if (prefijos.isEmpty) return _sinColumnas();
-    final r = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('¿Qué tipo de columnas?'),
-        children: [
-          for (final p in prefijos)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, p),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${nombreGrupo(p)} · códigos que empiezan con $p',
-                      style: const TextStyle(fontSize: 15),
-                    ),
-                  ),
-                  if (c.seleccion == Seleccion.porTipo && c.filtro == p)
-                    KipuIcon(KipuIcono.check, size: 20, color: base),
-                ],
-              ),
-            ),
-        ],
-      ),
+    final r = await elegirOpcion<String>(
+      context,
+      icono: KipuIcono.columna,
+      color: base,
+      titulo: '¿Qué tipo de columnas?',
+      actual: c.seleccion == Seleccion.porTipo ? c.filtro : null,
+      opciones: [
+        for (final p in prefijos)
+          (p, '${nombreGrupo(p)} · códigos que empiezan con $p'),
+      ],
     );
     if (r != null) _set(c.copiar(seleccion: Seleccion.porTipo, filtro: r));
   }
@@ -435,7 +416,8 @@ class _EditorCalculoState extends State<EditorCalculo> {
   Future<void> _elegirCompetencia() async {
     final ids = <String>{
       for (final x in _todas)
-        if (x.periodo == widget.periodo && x.competencia.isNotEmpty) x.competencia,
+        if (x.periodo == widget.periodo && x.competencia.isNotEmpty)
+          x.competencia,
     }.toList();
     if (ids.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -448,30 +430,15 @@ class _EditorCalculoState extends State<EditorCalculo> {
       );
       return;
     }
-    final r = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('¿Qué competencia?'),
-        children: [
-          for (final id in ids)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, id),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      competenciaPorId(id)?.nombre ?? id,
-                      style: const TextStyle(fontSize: 15),
-                    ),
-                  ),
-                  if (c.seleccion == Seleccion.porCompetencia && c.filtro == id)
-                    KipuIcon(KipuIcono.check, size: 20, color: base),
-                ],
-              ),
-            ),
-        ],
-      ),
+    final r = await elegirOpcion<String>(
+      context,
+      icono: KipuIcono.diana,
+      color: base,
+      titulo: '¿Qué competencia?',
+      actual: c.seleccion == Seleccion.porCompetencia ? c.filtro : null,
+      opciones: [
+        for (final id in ids) (id, competenciaPorId(id)?.nombre ?? id),
+      ],
     );
     if (r != null) {
       _set(c.copiar(seleccion: Seleccion.porCompetencia, filtro: r));
@@ -479,7 +446,9 @@ class _EditorCalculoState extends State<EditorCalculo> {
   }
 
   void _sinColumnas() => ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Primero crea columnas de notas en el periodo.')),
+    const SnackBar(
+      content: Text('Primero crea columnas de notas en el periodo.'),
+    ),
   );
 
   Future<void> _elegirColumnas() async {
@@ -497,8 +466,9 @@ class _EditorCalculoState extends State<EditorCalculo> {
           : [for (final x in _entran) x.id]),
     };
     final periodos = _config?.periodos ?? const <Periodo>[];
-    String nombrePeriodo(int p) =>
-        p >= 1 && p <= periodos.length ? periodos[p - 1].nombre : '$p.° periodo';
+    String nombrePeriodo(int p) => p >= 1 && p <= periodos.length
+        ? periodos[p - 1].nombre
+        : '$p.° periodo';
     final r = await showDialog<Set<int>>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -514,83 +484,84 @@ class _EditorCalculoState extends State<EditorCalculo> {
               if (b == widget.periodo) return 1;
               return a.compareTo(b);
             });
-          return AlertDialog(
-            title: const Text('Elige las columnas'),
-            contentPadding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
-            content: SizedBox(
-              width: 440,
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(
-                      '${elegidas.length == 1 ? '1 elegida' : '${elegidas.length} elegidas'}. '
-                      'Puedes usar columnas de '
-                      'otros periodos, por ejemplo para el promedio anual.',
-                      style: const TextStyle(fontSize: 12.5, color: KipuColores.gris),
+          return DialogoKipu(
+            icono: KipuIcono.columna,
+            color: base,
+            titulo: 'Elige las columnas',
+            ancho: 440,
+            desplaza: false,
+            contenido: ListView(
+              shrinkWrap: true,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    '${elegidas.length == 1 ? '1 elegida' : '${elegidas.length} elegidas'}. '
+                    'Puedes usar columnas de '
+                    'otros periodos, por ejemplo para el promedio anual.',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: KipuColores.gris,
                     ),
                   ),
-                  for (final p in ps) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 14, 4, 2),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              nombrePeriodo(p),
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: base,
-                              ),
+                ),
+                for (final p in ps) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 14, 4, 2),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            nombrePeriodo(p),
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: base,
                             ),
                           ),
-                          TextButton(
-                            onPressed: () => setState(() {
-                              final ids = [for (final x in porPeriodo[p]!) x.id];
-                              if (ids.every(elegidas.contains)) {
-                                elegidas.removeAll(ids);
-                              } else {
-                                elegidas.addAll(ids);
-                              }
-                            }),
-                            child: Text(
-                              porPeriodo[p]!.every(
-                                    (x) => elegidas.contains(x.id),
-                                  )
-                                  ? 'Quitar todas'
-                                  : 'Elegir todas',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    for (final x in porPeriodo[p]!)
-                      CheckboxListTile(
-                        dense: true,
-                        value: elegidas.contains(x.id),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        title: Text(
-                          x.tema.isEmpty ? x.codigo : '${x.codigo} · ${x.tema}',
                         ),
-                        subtitle: x.tipo == 'calculada'
-                            ? const Text('Calculada')
-                            : null,
-                        onChanged: (on) => setState(() {
-                          if (on == true) {
-                            elegidas.add(x.id);
-                          } else {
-                            elegidas.remove(x.id);
-                          }
-                        }),
+                        TextButton(
+                          onPressed: () => setState(() {
+                            final ids = [for (final x in porPeriodo[p]!) x.id];
+                            if (ids.every(elegidas.contains)) {
+                              elegidas.removeAll(ids);
+                            } else {
+                              elegidas.addAll(ids);
+                            }
+                          }),
+                          child: Text(
+                            porPeriodo[p]!.every((x) => elegidas.contains(x.id))
+                                ? 'Quitar todas'
+                                : 'Elegir todas',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (final x in porPeriodo[p]!)
+                    CheckboxListTile(
+                      dense: true,
+                      value: elegidas.contains(x.id),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(
+                        x.tema.isEmpty ? x.codigo : '${x.codigo} · ${x.tema}',
                       ),
-                  ],
+                      subtitle: x.tipo == 'calculada'
+                          ? const Text('Calculada')
+                          : null,
+                      onChanged: (on) => setState(() {
+                        if (on == true) {
+                          elegidas.add(x.id);
+                        } else {
+                          elegidas.remove(x.id);
+                        }
+                      }),
+                    ),
                 ],
-              ),
+              ],
             ),
-            actions: [
-              TextButton(
+            acciones: [
+              OutlinedButton(
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text('Cancelar'),
               ),
@@ -670,7 +641,8 @@ class _GruposState extends State<_Grupos> {
     final total = totalPesos(grupos);
     final sinGrupo = [
       for (final x in columnas)
-        if (!grupos.any((g) => g.prefijo.toUpperCase() == prefijoDe(x.codigo))) x,
+        if (!grupos.any((g) => g.prefijo.toUpperCase() == prefijoDe(x.codigo)))
+          x,
     ];
     void grupo(int i, GrupoPeso g) =>
         onCambio(c.copiar(grupos: [...grupos]..[i] = g));
@@ -693,7 +665,10 @@ class _GruposState extends State<_Grupos> {
                   children: [
                     Text(
                       'Pesos por grupo',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     Text(
                       'Ej. Exámenes 40 %, Prácticas 30 %, Tareas 30 %',
@@ -793,7 +768,9 @@ class _GruposState extends State<_Grupos> {
                 KipuIcon(
                   (total - 100).abs() < .01 ? KipuIcono.check : KipuIcono.aviso,
                   size: 18,
-                  color: (total - 100).abs() < .01 ? _verde : const Color(0xFFB86E00),
+                  color: (total - 100).abs() < .01
+                      ? _verde
+                      : const Color(0xFFB86E00),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -1003,16 +980,49 @@ class _Formula extends StatelessWidget {
                   tooltip: x.tema.isEmpty ? null : x.tema,
                   backgroundColor: Color.lerp(base, Colors.white, .9),
                   side: BorderSide.none,
-                  labelStyle: TextStyle(fontWeight: FontWeight.w700, color: base),
+                  labelStyle: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: base,
+                  ),
                   onPressed: () => _poner('c:${x.id}'),
                 ),
             ],
           ),
         const SizedBox(height: 10),
-        Row(children: [tecla('7'), tecla('8'), tecla('9'), tecla('/', ver: '÷', color: op), tecla('(', color: op)]),
-        Row(children: [tecla('4'), tecla('5'), tecla('6'), tecla('*', ver: '×', color: op), tecla(')', color: op)]),
-        Row(children: [tecla('1'), tecla('2'), tecla('3'), tecla('-', ver: '−', color: op), tecla('.', ver: ',')]),
-        Row(children: [tecla('0', flex: 3), tecla('+', color: op), const Spacer()]),
+        Row(
+          children: [
+            tecla('7'),
+            tecla('8'),
+            tecla('9'),
+            tecla('/', ver: '÷', color: op),
+            tecla('(', color: op),
+          ],
+        ),
+        Row(
+          children: [
+            tecla('4'),
+            tecla('5'),
+            tecla('6'),
+            tecla('*', ver: '×', color: op),
+            tecla(')', color: op),
+          ],
+        ),
+        Row(
+          children: [
+            tecla('1'),
+            tecla('2'),
+            tecla('3'),
+            tecla('-', ver: '−', color: op),
+            tecla('.', ver: ','),
+          ],
+        ),
+        Row(
+          children: [
+            tecla('0', flex: 3),
+            tecla('+', color: op),
+            const Spacer(),
+          ],
+        ),
         const Padding(
           padding: EdgeInsets.only(top: 6, left: 2),
           child: Text(
@@ -1121,7 +1131,10 @@ Future<void> mostrarDesglose(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     'Confirmada por ti. Kipu sugiere: ${d?.valor ?? '—'}',
-                    style: const TextStyle(fontSize: 12.5, color: KipuColores.gris),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: KipuColores.gris,
+                    ),
                   ),
                 ),
               const Divider(height: 22),
@@ -1130,13 +1143,20 @@ Future<void> mostrarDesglose(
                   padding: const EdgeInsets.symmetric(vertical: 3),
                   child: Row(
                     children: [
-                      Expanded(child: Text(etq, style: const TextStyle(fontSize: 13.5))),
+                      Expanded(
+                        child: Text(
+                          etq,
+                          style: const TextStyle(fontSize: 13.5),
+                        ),
+                      ),
                       Text(
                         v,
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
-                          color: v == 'sin nota' ? KipuColores.gris : KipuColores.tinta,
+                          color: v == 'sin nota'
+                              ? KipuColores.gris
+                              : KipuColores.tinta,
                         ),
                       ),
                     ],
@@ -1161,7 +1181,9 @@ Future<void> mostrarDesglose(
                         selectedColor: Color(v.color),
                         labelStyle: TextStyle(
                           fontWeight: FontWeight.w700,
-                          color: actual == v.codigo ? Colors.white : Color(v.color),
+                          color: actual == v.codigo
+                              ? Colors.white
+                              : Color(v.color),
                         ),
                         onSelected: (_) => Navigator.pop(ctx, v.codigo),
                       ),

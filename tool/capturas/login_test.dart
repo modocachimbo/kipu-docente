@@ -96,14 +96,7 @@ void main() {
       await t.ensureVisible(find.text('¿Olvidaste tu contraseña?'));
       await t.tap(find.text('¿Olvidaste tu contraseña?'));
       await t.pumpAndSettle();
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('login-$donde-olvido.png'),
-      );
-      await t.tap(find.text('Poner contraseña nueva'));
-      await t.pumpAndSettle();
-      expect(find.text('Contraseña (mínimo 6)'), findsOneWidget);
-      expect(find.text('ana@correo.com'), findsOneWidget);
+      expect(find.textContaining('ninguna cuenta con ese'), findsOneWidget);
     });
   }
 

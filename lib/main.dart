@@ -12,6 +12,7 @@ import 'data/database.dart';
 import 'data/preferencias.dart';
 import 'data/recordatorios.dart';
 import 'screens/bienvenida.dart';
+import 'screens/clave.dart';
 import 'screens/entrada.dart';
 import 'screens/pin.dart' show PantallaBloqueo;
 import 'screens/shell.dart';
@@ -216,9 +217,22 @@ class _Puerta extends StatelessWidget {
                 if (nombre.connectionState == ConnectionState.waiting) {
                   return _cargando;
                 }
-                return (nombre.data ?? '').isEmpty
-                    ? const CompletarPerfil()
-                    : const Shell();
+                if ((nombre.data ?? '').isEmpty) {
+                  return const CompletarPerfil();
+                }
+                return StreamBuilder<Cuenta?>(
+                  stream: db.verCuenta(),
+                  builder: (context, cuenta) {
+                    if (cuenta.connectionState == ConnectionState.waiting &&
+                        !cuenta.hasData) {
+                      return _cargando;
+                    }
+                    final c = cuenta.data;
+                    return c != null && c.tieneClave && !c.tienePregunta
+                        ? const ProtegerCuenta()
+                        : const Shell();
+                  },
+                );
               },
             );
           },

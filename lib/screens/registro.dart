@@ -25,6 +25,7 @@ import '../theme.dart';
 import '../widgets/cuadrito.dart';
 import '../widgets/descarga.dart';
 import '../widgets/kipu_icono.dart';
+import '../widgets/ventana.dart';
 import 'asistencia.dart';
 import 'cursos.dart' show colorColegio, confirmar;
 import 'estudiantes.dart';
@@ -3749,22 +3750,13 @@ class _PonerNotaState extends State<_PonerNota> {
   /// Al cerrar: el comentario se guarda y por la nota escrita se pregunta.
   Future<void> _cerrar() => _solo(() async {
     if (_notaPendiente) {
-      final guardar = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('¿Guardar la nota $_texto?'),
-          content: const Text('La escribiste, pero todavía no la guardaste.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('No guardar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Guardar'),
-            ),
-          ],
-        ),
+      final guardar = await preguntar(
+        context,
+        titulo: '¿Guardar la nota $_texto?',
+        texto: 'La escribiste, pero todavía no la guardaste.',
+        accion: 'Guardar',
+        cancelar: 'No guardar',
+        icono: KipuIcono.notas,
       );
       if (guardar == null || !mounted) return;
       if (guardar && !await _escribir(_texto)) return;
@@ -4750,16 +4742,18 @@ class _FormColumnaState extends State<_FormColumna> {
     if (!mounted) return;
     final r = await showDialog<Object>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Instrumento de evaluación'),
-        contentPadding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
-        content: SizedBox(
-          width: 460,
-          child: ListView(
+      builder: (ctx) => DialogoKipu(
+        icono: KipuIcono.rubrica,
+        color: ColorAccion.subir,
+        titulo: 'Instrumento de evaluación',
+        subtitulo: 'Con qué calificas esta columna',
+        ancho: 460,
+        desplaza: false,
+        contenido: ListView(
             shrinkWrap: true,
             children: [
               ListTile(
-                leading: KipuIcon(KipuIcono.notas, color: KipuColores.gris),
+                leading: const Cuadrito(KipuIcono.notas, KipuColores.gris, tam: 32),
                 title: const Text('Ninguno'),
                 subtitle: const Text('Pones la nota a mano'),
                 selected: _ins == null,
@@ -4781,7 +4775,7 @@ class _FormColumnaState extends State<_FormColumna> {
                   ),
                   for (final i in lista)
                     ListTile(
-                      leading: KipuIcon(iconoDe(i.tipo), color: KipuColores.morado),
+                      leading: Cuadrito(iconoDe(i.tipo), KipuColores.morado, tam: 32),
                       title: Text(i.nombre),
                       subtitle: Text('${i.tipo.nombre} · ${i.resumen}'),
                       selected: _ins?.id == i.id,
@@ -4799,13 +4793,12 @@ class _FormColumnaState extends State<_FormColumna> {
                 ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
+        acciones: [
+          OutlinedButton(
             onPressed: () => Navigator.pop(ctx, 'evaluacion'),
             child: const Text('Crear o editar en Evaluación'),
           ),
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Cancelar'),
           ),

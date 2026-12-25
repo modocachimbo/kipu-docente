@@ -17,7 +17,7 @@ const clavePlan = 'plan';
 
 /// Versión de los Términos y la Política de privacidad que aceptó el docente.
 const claveLegal = 'legal_aceptado';
-const versionLegal = '2026-12-18';
+const versionLegal = '2026-12-25';
 
 /// Cobros con Google Play. Mientras sea false, Kipu es gratis: no se piden
 /// planes ni hay prueba de 7 días, y se esconden las pantallas de compra.
@@ -37,6 +37,10 @@ class Cuenta {
   final String? sal;
   final String? claveHash;
 
+  /// Pregunta para recuperar la contraseña y su respuesta («sal:hash»).
+  final String? pregunta;
+  final String? respuesta;
+
   const Cuenta({
     required this.proveedor,
     required this.nombre,
@@ -44,7 +48,28 @@ class Cuenta {
     required this.creada,
     this.sal,
     this.claveHash,
+    this.pregunta,
+    this.respuesta,
   });
+
+  bool get tieneClave => claveHash != null;
+  bool get tienePregunta => pregunta != null && respuesta != null;
+
+  Cuenta copiar({
+    String? sal,
+    String? claveHash,
+    String? pregunta,
+    String? respuesta,
+  }) => Cuenta(
+    proveedor: proveedor,
+    nombre: nombre,
+    correo: correo,
+    creada: creada,
+    sal: sal ?? this.sal,
+    claveHash: claveHash ?? this.claveHash,
+    pregunta: pregunta ?? this.pregunta,
+    respuesta: respuesta ?? this.respuesta,
+  );
 
   String get nombreProveedor => switch (proveedor) {
     'google' => 'Google',
@@ -60,6 +85,8 @@ class Cuenta {
     'creada': creada.toIso8601String(),
     if (sal != null) 'sal': sal,
     if (claveHash != null) 'clave': claveHash,
+    if (pregunta != null) 'pregunta': pregunta,
+    if (respuesta != null) 'respuesta': respuesta,
   };
 
   static Cuenta? deTexto(String? s) {
@@ -74,6 +101,8 @@ class Cuenta {
             DateTime.tryParse(m['creada'] as String? ?? '') ?? DateTime.now(),
         sal: m['sal'] as String?,
         claveHash: m['clave'] as String?,
+        pregunta: m['pregunta'] as String?,
+        respuesta: m['respuesta'] as String?,
       );
     } catch (_) {
       return null;
@@ -140,6 +169,29 @@ String _nuevaSal() {
   return base64Url.encode(List.generate(16, (_) => r.nextInt(256)));
 }
 
+const _claveFallos = 'recuperar_fallos';
+const _maxFallos = 5;
+const _esperaFallos = Duration(minutes: 15);
+
+/// Preguntas para recuperar la contraseña.
+const preguntasClave = [
+  '¿Cómo se llamaba tu primera mascota?',
+  '¿Cuál es el nombre de tu mejor amigo de la infancia?',
+  '¿En qué ciudad se conocieron tus padres?',
+  '¿Cómo se llamaba tu profesor favorito?',
+  '¿Cuál era tu apodo de niño?',
+];
+
+/// «  Peluchín » y «peluchin» valen igual.
+String normalizarRespuesta(String r) {
+  const de = 'áéíóúü', a = 'aeiouu';
+  var t = r.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  for (var i = 0; i < de.length; i++) {
+    t = t.replaceAll(de[i], a[i]);
+  }
+  return t;
+}
+
 String normalizarCorreo(String c) => c.trim().toLowerCase();
 
 bool correoValido(String c) =>
@@ -166,11 +218,23 @@ extension CuentaDb on KipuDb {
     required String correo,
     required String clave,
   }) async {
-    final existente = await leerCuenta();
+    var existente = await leerCuenta();
+    // Quien solo miraba con la cuenta de prueba empieza su propia cuenta.
+    if (existente?.proveedor == 'demo') {
+      await _soltarDemo();
+      existente = null;
+    }
     final c = normalizarCorreo(correo);
     if (existente != null && existente.correo != c) {
       return 'En este equipo ya hay una cuenta con ${existente.correo}. '
           'Inicia sesión con ella.';
+    }
+    // Crear la cuenta otra vez cambiaba la contraseña con solo saber el
+    // correo: para eso está «¿Olvidaste tu contraseña?».
+    if (existente != null) {
+      return existente.tieneClave
+          ? 'Ya tienes una cuenta con este correo. Toca «Iniciar sesión».'
+          : _entraCon(existente);
     }
     final sal = _nuevaSal();
     final cuenta = Cuenta(
@@ -191,11 +255,107 @@ extension CuentaDb on KipuDb {
     if (cuenta == null) {
       return 'No hay ninguna cuenta en este equipo. Crea tu cuenta primero.';
     }
-    if (cuenta.correo != normalizarCorreo(correo) ||
-        cuenta.sal == null ||
-        cuenta.claveHash != _hash(cuenta.sal!, clave)) {
+    if (cuenta.correo != normalizarCorreo(correo)) {
       return 'El correo o la contraseña no coinciden.';
     }
+    if (!cuenta.tieneClave) return _entraCon(cuenta);
+    if (!claveCorrecta(cuenta, clave)) {
+      return 'El correo o la contraseña no coinciden.';
+    }
+    await _abrirSesion();
+    return null;
+  }
+
+  String _entraCon(Cuenta c) => c.proveedor == 'demo'
+      ? 'Aquí solo está la cuenta de prueba. Crea tu cuenta primero.'
+      : 'Esta cuenta no tiene contraseña: entra con '
+            '${c.proveedor == 'facebook' ? 'Facebook' : 'Google'}.';
+
+  /// Deja de usar la cuenta de prueba. Los datos que haya se quedan, pero el
+  /// perfil de ejemplo se borra para que el docente escriba el suyo.
+  Future<void> _soltarDemo() =>
+      (delete(ajustes)..where(
+            (a) => a.clave.isIn(const [
+              claveCuenta,
+              clavePlan,
+              'nombre',
+              'genero',
+              'lugar',
+            ]),
+          ))
+          .go();
+
+  bool claveCorrecta(Cuenta c, String clave) =>
+      c.sal != null && c.claveHash == _hash(c.sal!, clave);
+
+  Future<void> _ponerClave(Cuenta c, String nueva) async {
+    final sal = _nuevaSal();
+    final con = c.copiar(sal: sal, claveHash: _hash(sal, nueva));
+    await guardarAjuste(claveCuenta, jsonEncode(con.aJson()));
+  }
+
+  /// Cambia la contraseña con la sesión abierta. Pide la actual, salvo que la
+  /// cuenta entre con Google o Facebook. Devuelve el error o null.
+  Future<String?> cambiarClave({
+    required String actual,
+    required String nueva,
+  }) async {
+    final c = await leerCuenta();
+    if (c == null) return 'No hay ninguna cuenta en este equipo.';
+    if (pideClaveActual(c) && !claveCorrecta(c, actual)) {
+      return 'La contraseña actual no es correcta.';
+    }
+    await _ponerClave(c, nueva);
+    return null;
+  }
+
+  /// Quien acaba de entrar con Google o Facebook ya demostró que es su correo.
+  bool pideClaveActual(Cuenta c) => c.tieneClave && c.proveedor == 'correo';
+
+  Future<void> guardarPregunta(String pregunta, String respuesta) async {
+    final c = await leerCuenta();
+    if (c == null) return;
+    final sal = _nuevaSal();
+    final con = c.copiar(
+      pregunta: pregunta,
+      respuesta: '$sal:${_hash(sal, normalizarRespuesta(respuesta))}',
+    );
+    await guardarAjuste(claveCuenta, jsonEncode(con.aJson()));
+  }
+
+  /// Pone una contraseña nueva si la respuesta es correcta y abre la sesión.
+  /// Con [_maxFallos] respuestas malas hay que esperar [_esperaFallos].
+  Future<String?> recuperarClave({
+    required String respuesta,
+    required String nueva,
+    DateTime? ahora,
+  }) async {
+    final t = ahora ?? DateTime.now();
+    final c = await leerCuenta();
+    if (c == null || !c.tienePregunta) {
+      return 'Esta cuenta no tiene pregunta para recuperar la contraseña.';
+    }
+    final partes = (await leerAjuste(_claveFallos) ?? '').split('|');
+    var fallos = int.tryParse(partes.first) ?? 0;
+    final ultimo = partes.length > 1 ? DateTime.tryParse(partes[1]) : null;
+    if (ultimo != null && t.difference(ultimo).abs() >= _esperaFallos) {
+      fallos = 0;
+    }
+    if (fallos >= _maxFallos) {
+      final faltan = _esperaFallos - t.difference(ultimo!).abs();
+      final min = (faltan.inSeconds / 60).ceil();
+      return 'Demasiados intentos. Vuelve a probar en '
+          '$min ${min == 1 ? 'minuto' : 'minutos'}.';
+    }
+    final corte = c.respuesta!.indexOf(':');
+    final sal = c.respuesta!.substring(0, corte);
+    if (_hash(sal, normalizarRespuesta(respuesta)) !=
+        c.respuesta!.substring(corte + 1)) {
+      await guardarAjuste(_claveFallos, '${fallos + 1}|${t.toIso8601String()}');
+      return 'La respuesta no es correcta.';
+    }
+    await (delete(ajustes)..where((a) => a.clave.equals(_claveFallos))).go();
+    await _ponerClave(c, nueva);
     await _abrirSesion();
     return null;
   }
@@ -208,10 +368,12 @@ extension CuentaDb on KipuDb {
     String nombre = '',
   }) async {
     final c = normalizarCorreo(correo);
-    final existente = await leerCuenta();
-    if (existente != null &&
-        existente.proveedor != 'demo' &&
-        existente.correo != c) {
+    var existente = await leerCuenta();
+    if (existente?.proveedor == 'demo') {
+      await _soltarDemo();
+      existente = null;
+    }
+    if (existente != null && existente.correo != c) {
       return 'En este equipo ya hay una cuenta con ${existente.correo}. '
           'Entra con ella.';
     }
@@ -225,6 +387,8 @@ extension CuentaDb on KipuDb {
       // Si ya tenía contraseña, la conserva para poder entrar también así.
       sal: existente?.correo == c ? existente?.sal : null,
       claveHash: existente?.correo == c ? existente?.claveHash : null,
+      pregunta: existente?.pregunta,
+      respuesta: existente?.respuesta,
     );
     await guardarAjuste(claveCuenta, jsonEncode(cuenta.aJson()));
     await _abrirSesion();
