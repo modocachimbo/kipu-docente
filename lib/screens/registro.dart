@@ -2,9 +2,7 @@ import 'dart:convert' show jsonEncode;
 import 'dart:math';
 
 import 'package:drift/drift.dart' show Value;
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -25,6 +23,7 @@ import '../data/registro.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
+import '../widgets/descarga.dart';
 import '../widgets/kipu_icono.dart';
 import 'asistencia.dart';
 import 'cursos.dart' show colorColegio, confirmar;
@@ -1520,12 +1519,7 @@ Future<void> _descargarRegistro(
         );
   if (elegido == null || !context.mounted) return;
   final (formato, elegidos) = elegido;
-  final avisos = ScaffoldMessenger.of(context);
-  void avisar(String t) => avisos
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(t)));
-  avisar('Preparando el ${formato == 'pdf' ? 'PDF' : 'Excel'}…');
-
+  final pdf = formato == 'pdf';
   final r = ReporteRegistro(
     colegio: datos.colegio.nombre,
     curso: cur,
@@ -1538,31 +1532,14 @@ Future<void> _descargarRegistro(
     hojas: [for (final p in elegidos) hojas[p]!],
     escalaDe: escalaDe,
   );
-  try {
-    final Uri? ruta;
-    if (formato == 'pdf') {
-      ruta = await FilePicker.saveFile(
-        fileName: '${r.archivo}.pdf',
-        bytes: await pdfRegistro(r),
-        mimeType: 'application/pdf',
-      );
-    } else {
-      ruta = await FilePicker.saveFile(
-        fileName: '${r.archivo}.xlsx',
-        bytes: excelRegistro(r),
-        mimeType:
-            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      );
-    }
-    // En la web no hay ruta; en el celular, sin ruta es que se canceló.
-    if (kIsWeb || ruta != null) {
-      avisar('Registro descargado');
-    } else {
-      avisos.hideCurrentSnackBar();
-    }
-  } catch (_) {
-    avisar('No se pudo descargar el registro. Inténtalo otra vez.');
-  }
+  if (!context.mounted) return;
+  await descargarArchivo(
+    context,
+    nombre: r.archivo,
+    tipo: pdf ? TipoArchivo.pdf : TipoArchivo.excel,
+    que: 'Registro',
+    crear: () async => pdf ? await pdfRegistro(r) : excelRegistro(r),
+  );
 }
 
 typedef _Opcion = (String accion, KipuIcono icono, String texto, Color color);

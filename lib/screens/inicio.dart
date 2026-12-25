@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:file_picker/file_picker.dart';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -18,6 +17,7 @@ import '../data/diario_db.dart' show colorTipoEvento, nombreTipoEvento;
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
+import '../widgets/descarga.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/para_hoy.dart';
 import '../widgets/ventana.dart';
@@ -2320,23 +2320,24 @@ Future<void> _descargarApoyo(
   );
   if (r == null) return;
   final (elegidos, filtro) = r;
-  final docente = await db.leerAjuste('nombre') ?? '';
-  final bytes = await pdfApoyo(
-    lista: elegidos,
-    filtro: filtro,
-    docente: docente,
-    anio: anio,
-    firma: await db.leerFirmaDocente(),
-  );
   final nombre = filtro
       .replaceAll('·', '')
       .replaceAll(RegExp(r'[^A-Za-zÁÉÍÓÚáéíóúÑñ0-9 ]'), '')
       .trim()
       .replaceAll(RegExp(r'\s+'), '-');
-  await FilePicker.saveFile(
-    fileName: 'Necesitan-apoyo-$nombre.pdf',
-    bytes: bytes,
-    mimeType: 'application/pdf',
+  if (!context.mounted) return;
+  await descargarArchivo(
+    context,
+    nombre: 'Necesitan-apoyo-$nombre',
+    tipo: TipoArchivo.pdf,
+    que: 'Necesitan apoyo',
+    crear: () async => pdfApoyo(
+      lista: elegidos,
+      filtro: filtro,
+      docente: await db.leerAjuste('nombre') ?? '',
+      anio: anio,
+      firma: await db.leerFirmaDocente(),
+    ),
   );
 }
 
@@ -2391,26 +2392,11 @@ class _FiltroApoyoState extends State<_FiltroApoyo> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Cuadrito(KipuIcono.descargar, color, tam: 34),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text(
-                  'Descargar PDF',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: KipuColores.tinta,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Elige de quiénes. Deja «Todos» para incluir a todos.',
-            style: TextStyle(fontSize: 13, color: KipuColores.gris),
+          CabeceraVentana(
+            KipuIcono.descargar,
+            color,
+            'Descargar «Necesitan apoyo»',
+            'Elige de quiénes. «Todos» incluye a todos.',
           ),
           const SizedBox(height: 14),
           _CampoFiltro<int>(

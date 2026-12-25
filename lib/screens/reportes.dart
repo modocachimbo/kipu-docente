@@ -1,6 +1,4 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Uint8List;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/academico.dart';
@@ -11,6 +9,7 @@ import '../data/reportes.dart';
 import '../main.dart' show db;
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
+import '../widgets/descarga.dart';
 import '../widgets/graficos.dart';
 import '../widgets/kipu_icono.dart';
 import 'cursos.dart' show colorColegio;
@@ -350,25 +349,17 @@ class _PantallaReportesState extends State<PantallaReportes> {
         'Reporte de notas ${info.alcance}${datos.length == 1 ? ' ${datos.first.nombre}' : ''}'
             .replaceAll(RegExp(r'[\\/:*?"<>|·]'), '')
             .replaceAll(RegExp(r'\s+'), ' ');
-    try {
-      final (Uint8List bytes, String ext, String mime) = formato == 'pdf'
-          ? (await pdfConsolidado(datos, info), 'pdf', 'application/pdf')
-          : (
-              excelConsolidado(datos, info),
-              'xlsx',
-              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            );
-      await FilePicker.saveFile(
-        fileName: '$nombre.$ext',
-        bytes: bytes,
-        mimeType: mime,
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo descargar: $e')),
-      );
-    }
+    if (!mounted) return;
+    final pdf = formato == 'pdf';
+    await descargarArchivo(
+      context,
+      nombre: nombre,
+      tipo: pdf ? TipoArchivo.pdf : TipoArchivo.excel,
+      que: 'Reporte de notas',
+      crear: () async => pdf
+          ? await pdfConsolidado(datos, info)
+          : excelConsolidado(datos, info),
+    );
   }
 }
 
@@ -1770,33 +1761,24 @@ class _Estudiante extends StatelessWidget {
     final anec = [for (final x in d.anecdotas) if (x.$2.id == e.id) x];
     final anual = d.anual(e.id);
 
-    Future<void> libreta() async {
-      final docente = await db.leerAjuste('nombre') ?? '';
-      try {
-        final bytes = await pdfLibreta(
-          d,
-          e,
-          InfoReporte(
-            docente: docente,
-            firma: await db.leerFirmaDocente(),
-            alcance: c.alcance,
-            anio: c.anio,
-            periodo: c.periodo,
-            color: KipuColores.morado,
-          ),
-        );
-        await FilePicker.saveFile(
-          fileName: 'Informe ${tituloNombre(e.apellidos)} ${tituloNombre(e.nombres)}.pdf',
-          bytes: bytes,
-          mimeType: 'application/pdf',
-        );
-      } catch (err) {
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo descargar: $err')),
-        );
-      }
-    }
+    Future<void> libreta() => descargarArchivo(
+      context,
+      nombre: 'Informe ${tituloNombre(e.apellidos)} ${tituloNombre(e.nombres)}',
+      tipo: TipoArchivo.pdf,
+      que: 'Informe',
+      crear: () async => pdfLibreta(
+        d,
+        e,
+        InfoReporte(
+          docente: await db.leerAjuste('nombre') ?? '',
+          firma: await db.leerFirmaDocente(),
+          alcance: c.alcance,
+          anio: c.anio,
+          periodo: c.periodo,
+          color: KipuColores.morado,
+        ),
+      ),
+    );
 
     Future<void> whatsapp() async {
       final cel = (e.telefono ?? '').replaceAll(RegExp(r'\D'), '');

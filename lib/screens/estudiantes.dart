@@ -13,6 +13,7 @@ import '../data/registro.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
+import '../widgets/descarga.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/ventana.dart';
 
@@ -142,7 +143,7 @@ class _RevisarListaState extends State<_RevisarLista> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Cabeza(
+          CabeceraVentana(
             _pegar ? KipuIcono.pegar : KipuIcono.columna,
             _pegar ? ColorAccion.copiar : ColorAccion.excel,
             _pegar ? 'Pegar lista' : 'Revisa la lista',
@@ -311,47 +312,6 @@ class _RevisarListaState extends State<_RevisarLista> {
   }
 }
 
-/// Cabecera de las ventanas de importar: ícono, título y cerrar.
-class _Cabeza extends StatelessWidget {
-  final KipuIcono icono;
-  final Color color;
-  final String titulo;
-  final String subtitulo;
-  const _Cabeza(this.icono, this.color, this.titulo, this.subtitulo);
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Cuadrito(icono, color, tam: 42),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              titulo,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-            ),
-            Text(
-              subtitulo,
-              style: const TextStyle(fontSize: 13, color: KipuColores.gris),
-            ),
-          ],
-        ),
-      ),
-      IconButton(
-        tooltip: 'Cerrar',
-        onPressed: () => Navigator.pop(context),
-        icon: const KipuIcon(
-          KipuIcono.cerrar,
-          size: 20,
-          color: KipuColores.gris,
-        ),
-      ),
-    ],
-  );
-}
-
 /// Dice si alguien ya está en el curso (mismo nombre o mismo DNI).
 bool Function(FilaExcel) buscadorRepetidos(List<Estudiante> actuales) {
   String nombre(String ap, String no) =>
@@ -495,7 +455,7 @@ Future<void> importarEstudiantes(
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 12, 8),
-              child: _Cabeza(
+              child: CabeceraVentana(
                 KipuIcono.estudiantes,
                 ColorAccion.agregar,
                 'Importar estudiantes',
@@ -534,11 +494,12 @@ Future<void> importarEstudiantes(
     case 'pegar':
       await pegarLista(context, cursoId, periodo: periodo);
     case 'plantilla':
-      await FilePicker.saveFile(
-        fileName: 'plantilla-estudiantes.xlsx',
-        bytes: plantillaExcel(),
-        mimeType:
-            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      await descargarArchivo(
+        context,
+        nombre: 'plantilla-estudiantes',
+        tipo: TipoArchivo.excel,
+        que: 'Plantilla',
+        crear: () async => plantillaExcel(),
       );
     case 'subir':
       final f = await FilePicker.pickFile(
