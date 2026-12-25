@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 
 import '../data/cuenta.dart';
@@ -11,6 +10,7 @@ import '../data/frases.dart';
 import '../data/preferencias.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/fondo_kipu.dart';
 import '../widgets/kipu_icono.dart';
 
 /// Pide el PIN en una pantalla aparte; true si es correcto.
@@ -228,21 +228,9 @@ class _MarcoPin extends StatelessWidget {
                   child: Center(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(12, 24, 40, 24),
-                      child: Container(
-                        constraints: const BoxConstraints(maxWidth: 430),
-                        width: double.infinity,
-                        padding: const EdgeInsets.fromLTRB(28, 32, 28, 24),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(32),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x33101342),
-                              blurRadius: 50,
-                              offset: Offset(0, 20),
-                            ),
-                          ],
-                        ),
+                      child: TarjetaSobreFondo(
+                        ancho: 430,
+                        margen: const EdgeInsets.fromLTRB(28, 32, 28, 24),
                         child: Center(heightFactor: 1, child: child),
                       ),
                     ),
@@ -253,7 +241,7 @@ class _MarcoPin extends StatelessWidget {
           : Column(
               children: [
                 const SizedBox(height: 18),
-                const _Logo(alto: 34),
+                const LogoBlanco(alto: 34),
                 Expanded(
                   child: Center(
                     child: SingleChildScrollView(
@@ -274,7 +262,7 @@ class _MarcoPin extends StatelessWidget {
         value: SystemUiOverlayStyle.light,
         child: Stack(
           children: [
-            const Positioned.fill(child: _Fondo()),
+            const Positioned.fill(child: FondoKipu()),
             Positioned.fill(child: SafeArea(child: contenido)),
             if (onVolver != null)
               Positioned(
@@ -311,57 +299,6 @@ class _MarcoPin extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Degradado con el color elegido por el docente y círculos suaves.
-class _Fondo extends StatelessWidget {
-  const _Fondo();
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Color.lerp(KipuColores.morado, Colors.white, .1)!,
-          KipuColores.morado,
-          Color.lerp(KipuColores.moradoOscuro, Colors.black, .18)!,
-        ],
-      ),
-    ),
-    child: const CustomPaint(painter: _Circulos()),
-  );
-}
-
-class _Circulos extends CustomPainter {
-  const _Circulos();
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final p = Paint()..color = Colors.white.withValues(alpha: .06);
-    final r = math.max(s.width, s.height);
-    canvas
-      ..clipRect(Offset.zero & s)
-      ..drawCircle(Offset(s.width * .02, s.height * .06), r * .24, p)
-      ..drawCircle(Offset(s.width * 1.02, s.height * .34), r * .2, p)
-      ..drawCircle(Offset(s.width * .3, s.height * 1.04), r * .3, p);
-  }
-
-  @override
-  bool shouldRepaint(_Circulos old) => false;
-}
-
-class _Logo extends StatelessWidget {
-  final double alto;
-  const _Logo({required this.alto});
-
-  @override
-  Widget build(BuildContext context) => SvgPicture.asset(
-    'assets/logo/kipu-logo-horizontal-blanco.svg',
-    height: alto,
-    semanticsLabel: 'Kipu Docente',
-  );
 }
 
 /// Lado izquierdo en la computadora: hora, fecha, saludo y la frase del día.
@@ -413,7 +350,7 @@ class _PanelHoraState extends State<_PanelHora> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const _Logo(alto: 44),
+              const LogoBlanco(alto: 44),
               const Spacer(),
               Text(
                 DateFormat('H:mm').format(ahora),
