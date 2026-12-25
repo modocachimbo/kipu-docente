@@ -14,6 +14,7 @@ import '../main.dart' show db;
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
+import '../widgets/ventana.dart';
 
 const _verde = Color(0xFF16A37F);
 const _ambar = Color(0xFFE07B1F);
@@ -166,25 +167,15 @@ class _PantallaCopiasState extends State<PantallaCopias> {
   }
 
   Future<void> _desconectar() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('¿Desconectar Google Drive?'),
-        content: const Text(
+    final ok = await preguntar(
+      context,
+      titulo: '¿Desconectar Google Drive?',
+      texto:
           'Las copias que ya están en tu Drive se quedan ahí. Kipu dejará de '
           'subir copias nuevas hasta que lo vuelvas a conectar.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Desconectar'),
-          ),
-        ],
-      ),
+      accion: 'Desconectar',
+      icono: KipuIcono.copia,
+      color: ColorAccion.borrar,
     );
     if (ok == true) await copias.desconectarDrive();
   }
@@ -209,10 +200,11 @@ class _PantallaCopiasState extends State<PantallaCopias> {
     if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const KipuIcon(KipuIcono.refrescar, size: 34, color: _ambar),
-        title: const Text('¿Restaurar esta copia?'),
-        content: Column(
+      builder: (ctx) => DialogoKipu(
+        icono: KipuIcono.refrescar,
+        color: _ambar,
+        titulo: '¿Restaurar esta copia?',
+        contenido: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -244,8 +236,8 @@ class _PantallaCopiasState extends State<PantallaCopias> {
             ),
           ],
         ),
-        actions: [
-          TextButton(
+        acciones: [
+          OutlinedButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancelar'),
           ),
@@ -307,13 +299,8 @@ class _PantallaCopiasState extends State<PantallaCopias> {
       if (mounted) setState(() => _ocupado = null);
     }
     if (!mounted) return;
-    await showModalBottomSheet<void>(
+    await showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) => _ListaCopias(
         titulo: 'Copias en Google Drive',
         subtitulo: 'Carpeta «$nombreCarpetaDrive» de tu Drive',
@@ -333,13 +320,8 @@ class _PantallaCopiasState extends State<PantallaCopias> {
   }
 
   Future<void> _verLocales() async {
-    await showModalBottomSheet<void>(
+    await showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) => _ListaCopias(
         titulo: 'Copias en este equipo',
         subtitulo: 'Se borran si desinstalas Kipu.',
@@ -358,13 +340,8 @@ class _PantallaCopiasState extends State<PantallaCopias> {
     );
   }
 
-  Future<void> _ajustes() => showModalBottomSheet<void>(
+  Future<void> _ajustes() => showDialog<void>(
     context: context,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    isScrollControlled: true,
     builder: (_) => const _AjustesCopias(),
   );
 
@@ -1186,75 +1163,41 @@ class _ListaCopias extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * .75,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  titulo,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) => DialogoKipu(
+    icono: KipuIcono.copia,
+    color: _azulDrive,
+    titulo: titulo,
+    subtitulo: subtitulo,
+    ancho: 520,
+    desplaza: false,
+    contenido: filas.isEmpty
+        ? const Padding(
+            padding: EdgeInsets.all(30),
+            child: Text(
+              'Todavía no hay copias.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: KipuColores.gris),
+            ),
+          )
+        : ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            children: [
+              for (final (n, d, tap) in filas)
+                ListTile(
+                  leading: const Cuadrito(KipuIcono.copia, _azulDrive, tam: 36),
+                  onTap: tap,
+                  title: Text(n, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(d),
+                  trailing: _BotonSuave(
+                    KipuIcono.refrescar,
+                    'Restaurar',
+                    _ambar,
+                    tap,
                   ),
                 ),
-                Text(
-                  subtitulo,
-                  style: const TextStyle(fontSize: 13, color: KipuColores.gris),
-                ),
-              ],
-            ),
+            ],
           ),
-          if (filas.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(30),
-              child: Text(
-                'Todavía no hay copias.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: KipuColores.gris),
-              ),
-            ),
-          Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
-              children: [
-                for (final (n, d, tap) in filas)
-                  ListTile(
-                    leading: const Cuadrito(
-                      KipuIcono.copia,
-                      _azulDrive,
-                      tam: 36,
-                    ),
-                    onTap: tap,
-                    title: Text(
-                      n,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(d),
-                    trailing: _BotonSuave(
-                      KipuIcono.refrescar,
-                      'Restaurar',
-                      _ambar,
-                      tap,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
   );
 }
 
@@ -1264,85 +1207,79 @@ class _AjustesCopias extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<AjustesCopias>(
     valueListenable: copias.ajustes,
-    builder: (context, a, _) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    builder: (context, a, _) => DialogoKipu(
+      icono: KipuIcono.ajustes,
+      color: _azulDrive,
+      titulo: 'Ajustes de las copias',
+      subtitulo: 'Los cambios se guardan solos',
+      contenido: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Frecuencia',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
             children: [
-              const Text(
-                'Ajustes de las copias',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'Frecuencia',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final (f, t) in const [
-                    (Frecuencia.cambios, 'Después de cada cambio'),
-                    (Frecuencia.diaria, 'Diaria'),
-                    (Frecuencia.semanal, 'Semanal'),
-                  ])
-                    ChoiceChip(
-                      showCheckmark: false,
-                      label: Text(t),
-                      selected: a.frecuencia == f,
-                      onSelected: (_) =>
-                          copias.cambiarAjustes(a.copiar(frecuencia: f)),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Copias a conservar',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final n in const [5, 10, 20, 30])
-                    ChoiceChip(
-                      showCheckmark: false,
-                      label: Text('$n'),
-                      selected: a.conservar == n,
-                      onSelected: (_) =>
-                          copias.cambiarAjustes(a.copiar(conservar: n)),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              if (copias.estado.value.cuentaDrive != null)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Mantener todas las copias en Google Drive',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: const Text(
-                    'No se borra ninguna; ocupa más espacio en tu Drive.',
-                    style: TextStyle(fontSize: 12.5, color: KipuColores.gris),
-                  ),
-                  value: a.todasEnDrive,
-                  onChanged: (v) =>
-                      copias.cambiarAjustes(a.copiar(todasEnDrive: v)),
+              for (final (f, t) in const [
+                (Frecuencia.cambios, 'Después de cada cambio'),
+                (Frecuencia.diaria, 'Diaria'),
+                (Frecuencia.semanal, 'Semanal'),
+              ])
+                ChoiceChip(
+                  showCheckmark: false,
+                  label: Text(t),
+                  selected: a.frecuencia == f,
+                  onSelected: (_) =>
+                      copias.cambiarAjustes(a.copiar(frecuencia: f)),
                 ),
-              const SizedBox(height: 4),
-              Text(
-                'Nombre de este equipo en las copias: ${copias.dispositivo}',
-                style: const TextStyle(fontSize: 12.5, color: KipuColores.gris),
-              ),
             ],
           ),
-        ),
+          const SizedBox(height: 16),
+          const Text(
+            'Copias a conservar',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final n in const [5, 10, 20, 30])
+                ChoiceChip(
+                  showCheckmark: false,
+                  label: Text('$n'),
+                  selected: a.conservar == n,
+                  onSelected: (_) =>
+                      copias.cambiarAjustes(a.copiar(conservar: n)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (copias.estado.value.cuentaDrive != null)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Mantener todas las copias en Google Drive',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              subtitle: const Text(
+                'No se borra ninguna; ocupa más espacio en tu Drive.',
+                style: TextStyle(fontSize: 12.5, color: KipuColores.gris),
+              ),
+              value: a.todasEnDrive,
+              onChanged: (v) =>
+                  copias.cambiarAjustes(a.copiar(todasEnDrive: v)),
+            ),
+          const SizedBox(height: 4),
+          Text(
+            'Nombre de este equipo en las copias: ${copias.dispositivo}',
+            style: const TextStyle(fontSize: 12.5, color: KipuColores.gris),
+          ),
+        ],
       ),
     ),
   );

@@ -21,6 +21,7 @@ const extensionCopia = 'kipu';
 bool ajusteLocal(String clave) =>
     clave == 'sesion' ||
     clave == 'cuenta' ||
+    clave == 'recuperar_fallos' ||
     clave == 'plan' ||
     clave == 'pin' ||
     clave == 'tamano_letra' ||

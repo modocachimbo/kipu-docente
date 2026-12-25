@@ -82,9 +82,8 @@ class _PantallaEvaluacionState extends State<PantallaEvaluacion> {
   @override
   void initState() {
     super.initState();
-    _biblioteca = Stream.fromFuture(
-      db.prepararBiblioteca(),
-    ).asyncExpand((_) => db.verBiblioteca());
+    _biblioteca = Stream.fromFuture(db.prepararBiblioteca())
+        .asyncExpand((_) => db.verBiblioteca());
   }
 
   @override
@@ -135,8 +134,7 @@ class _PantallaEvaluacionState extends State<PantallaEvaluacion> {
     if (r == null) return;
     var guardar = r;
     if (nuevo) {
-      final destino =
-          carpeta ?? carpetaSugerida(r, await db.leerCarpetas());
+      final destino = carpeta ?? carpetaSugerida(r, await db.leerCarpetas());
       guardar = r.copiar(carpeta: destino);
     }
     await db.guardarInstrumento(guardar);
@@ -373,45 +371,45 @@ class _PantallaEvaluacionState extends State<PantallaEvaluacion> {
     bool error = false,
   }) => showDialog<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(titulo),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(intro),
-            const SizedBox(height: 10),
-            for (final l in lineas)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2, right: 8),
-                      child: KipuIcon(
-                        error ? KipuIcono.aviso : KipuIcono.check,
-                        size: 16,
-                        color: error ? _rojo : KipuColores.morado,
-                      ),
+    builder: (ctx) => DialogoKipu(
+      icono: error ? KipuIcono.aviso : KipuIcono.check,
+      color: error ? _rojo : ColorAccion.agregar,
+      titulo: titulo,
+      contenido: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(intro),
+          const SizedBox(height: 10),
+          for (final l in lineas)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2, right: 8),
+                    child: KipuIcon(
+                      error ? KipuIcono.aviso : KipuIcono.check,
+                      size: 16,
+                      color: error ? _rojo : KipuColores.morado,
                     ),
-                    Expanded(child: Text(l)),
-                  ],
-                ),
+                  ),
+                  Expanded(child: Text(l)),
+                ],
               ),
-            if (error) ...[
-              const SizedBox(height: 6),
-              const Text(
-                'Consejo: descarga la plantilla desde el botón Crear para ver '
-                'el formato.',
-                style: TextStyle(fontSize: 13, color: KipuColores.gris),
-              ),
-            ],
+            ),
+          if (error) ...[
+            const SizedBox(height: 6),
+            const Text(
+              'Consejo: descarga la plantilla desde el botón Crear para ver '
+              'el formato.',
+              style: TextStyle(fontSize: 13, color: KipuColores.gris),
+            ),
           ],
-        ),
+        ],
       ),
-      actions: [
+      acciones: [
         FilledButton(
           onPressed: () => Navigator.pop(ctx),
           child: const Text('Entendido'),
@@ -580,7 +578,8 @@ class _PantallaEvaluacionState extends State<PantallaEvaluacion> {
     switch (accion) {
       case 'editar':
         final r = await _formCarpeta(context, carpeta: c);
-        if (r != null) await db.editarCarpeta(c.copiar(nombre: r.$1, color: r.$2));
+        if (r != null)
+          await db.editarCarpeta(c.copiar(nombre: r.$1, color: r.$2));
       case 'eliminar':
         if (await confirmar(
           context,
@@ -608,43 +607,47 @@ class _PantallaEvaluacionState extends State<PantallaEvaluacion> {
     return showDialog<String>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(titulo),
-          contentPadding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
-          content: SizedBox(
-            width: 420,
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (final c in carpetas)
-                  _OpcionCarpeta(
-                    nombre: c.nombre,
-                    color: Color(c.color),
-                    activo: elegida == c.id,
-                    onTap: () => setState(() => elegida = c.id),
-                  ),
+        builder: (ctx, setState) => DialogoKipu(
+          icono: KipuIcono.carpeta,
+          color: ColorAccion.mover,
+          titulo: titulo,
+          ancho: 420,
+          desplaza: false,
+          contenido: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final c in carpetas)
                 _OpcionCarpeta(
-                  nombre: 'Sin carpeta',
-                  color: KipuColores.gris,
-                  activo: elegida == _sinCarpeta,
-                  onTap: () => setState(() => elegida = _sinCarpeta),
+                  nombre: c.nombre,
+                  color: Color(c.color),
+                  activo: elegida == c.id,
+                  onTap: () => setState(() => elegida = c.id),
                 ),
-                ListTile(
-                  leading: KipuIcon(KipuIcono.agregar, color: KipuColores.morado),
-                  title: const Text('Nueva carpeta'),
-                  onTap: () async {
-                    final r = await _formCarpeta(ctx);
-                    if (r == null) return;
-                    final c = await db.crearCarpeta(r.$1, r.$2);
-                    carpetas = [...carpetas, c];
-                    setState(() => elegida = c.id);
-                  },
+              _OpcionCarpeta(
+                nombre: 'Sin carpeta',
+                color: KipuColores.gris,
+                activo: elegida == _sinCarpeta,
+                onTap: () => setState(() => elegida = _sinCarpeta),
+              ),
+              ListTile(
+                leading: const Cuadrito(
+                  KipuIcono.agregar,
+                  ColorAccion.agregar,
+                  tam: 32,
                 ),
-              ],
-            ),
+                title: const Text('Nueva carpeta'),
+                onTap: () async {
+                  final r = await _formCarpeta(ctx);
+                  if (r == null) return;
+                  final c = await db.crearCarpeta(r.$1, r.$2);
+                  carpetas = [...carpetas, c];
+                  setState(() => elegida = c.id);
+                },
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
+          acciones: [
+            OutlinedButton(
               onPressed: () => Navigator.pop(ctx),
               child: const Text('Cancelar'),
             ),
@@ -736,7 +739,13 @@ class _PantallaEvaluacionState extends State<PantallaEvaluacion> {
         gestiones.values.every((v) => v == gestionPrivada);
     final pestanas = [
       _Vista.mios,
-      if (privado) ...[_Vista.libre, _Vista.cneb] else ...[_Vista.cneb, _Vista.libre],
+      if (privado) ...[
+        _Vista.libre,
+        _Vista.cneb,
+      ] else ...[
+        _Vista.cneb,
+        _Vista.libre,
+      ],
     ];
     final agregados = {for (final m in mios ?? const <Instrumento>[]) m.origen};
 
@@ -843,7 +852,9 @@ class _PantallaEvaluacionState extends State<PantallaEvaluacion> {
       return [
         _Contador('${r.length} en tu biblioteca'),
         if (r.isEmpty)
-          const _VacioTexto('Nada coincide. Prueba en las colecciones CNEB o Libre.'),
+          const _VacioTexto(
+            'Nada coincide. Prueba en las colecciones CNEB o Libre.',
+          ),
         for (final i in r)
           _tarjeta(
             i,
@@ -904,10 +915,8 @@ class _PantallaEvaluacionState extends State<PantallaEvaluacion> {
             scrollDirection: Axis.horizontal,
             itemCount: usados.length,
             separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (_, k) => _Reciente(
-              ins: usados[k],
-              onTap: () => _editar(usados[k]),
-            ),
+            itemBuilder: (_, k) =>
+                _Reciente(ins: usados[k], onTap: () => _editar(usados[k])),
           ),
         ),
         const SizedBox(height: 16),
@@ -926,14 +935,22 @@ class _PantallaEvaluacionState extends State<PantallaEvaluacion> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Cuadrito(KipuIcono.agregar, ColorAccion.agregar, tam: 24),
+                    const Cuadrito(
+                      KipuIcono.agregar,
+                      ColorAccion.agregar,
+                      tam: 24,
+                    ),
                     const SizedBox(width: 7),
                     Text(
                       'Nueva carpeta',
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
-                        color: Color.lerp(ColorAccion.agregar, Colors.black, .3),
+                        color: Color.lerp(
+                          ColorAccion.agregar,
+                          Colors.black,
+                          .3,
+                        ),
                       ),
                     ),
                   ],
@@ -963,7 +980,8 @@ class _PantallaEvaluacionState extends State<PantallaEvaluacion> {
                     color: Color(c.color),
                     cantidad: porCarpeta[c.id] ?? 0,
                     onTap: () => setState(() => _carpeta = c.id),
-                    onAccion: (a) => _accionCarpeta(c, a, porCarpeta[c.id] ?? 0),
+                    onAccion: (a) =>
+                        _accionCarpeta(c, a, porCarpeta[c.id] ?? 0),
                   ),
                 ),
               if (sinCarpeta > 0 || carpetas.isEmpty)
@@ -1063,65 +1081,62 @@ class _PantallaEvaluacionState extends State<PantallaEvaluacion> {
 String _nivelPrincipal(Instrumento i) =>
     i.niveles.isEmpty ? '' : i.niveles.first;
 
-Future<(String, int)?> _formCarpeta(
-  BuildContext context, {
-  Carpeta? carpeta,
-}) {
+Future<(String, int)?> _formCarpeta(BuildContext context, {Carpeta? carpeta}) {
   final nombre = TextEditingController(text: carpeta?.nombre);
   var color = carpeta?.color ?? coloresCarpeta.first;
   String? error;
   return showDialog<(String, int)>(
     context: context,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) => AlertDialog(
-        title: Text(carpeta == null ? 'Nueva carpeta' : 'Editar carpeta'),
-        content: SizedBox(
-          width: 380,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                controller: nombre,
-                autofocus: true,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: 'Nombre',
-                  hintText: 'Ej. Presentación de trabajos',
-                  errorText: error,
-                ),
+      builder: (ctx, setState) => DialogoKipu(
+        icono: KipuIcono.carpeta,
+        color: Color(color),
+        titulo: carpeta == null ? 'Nueva carpeta' : 'Editar carpeta',
+        ancho: 400,
+        contenido: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: nombre,
+              autofocus: true,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: 'Nombre',
+                hintText: 'Ej. Presentación de trabajos',
+                errorText: error,
               ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final c in coloresCarpeta)
-                    InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => setState(() => color = c),
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: Color(c),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: c == color
-                                ? KipuColores.tinta
-                                : Colors.transparent,
-                            width: 3,
-                          ),
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 9,
+              runSpacing: 10,
+              children: [
+                for (final c in coloresCarpeta)
+                  InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => setState(() => color = c),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: Color(c),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: c == color
+                              ? KipuColores.tinta
+                              : Colors.transparent,
+                          width: 3,
                         ),
                       ),
                     ),
-                ],
-              ),
-            ],
-          ),
+                  ),
+              ],
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
+        acciones: [
+          OutlinedButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Cancelar'),
           ),
@@ -1297,15 +1312,17 @@ class _Pestanas extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         if (MediaQuery.sizeOf(context).width >= 520) ...[
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: v == actual ? Colors.white : _colorVista(v),
-                            shape: BoxShape.circle,
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: v == actual
+                                  ? Colors.white
+                                  : _colorVista(v),
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 7),
+                          const SizedBox(width: 7),
                         ],
                         Flexible(
                           child: Text(
@@ -1315,7 +1332,9 @@ class _Pestanas extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: v == actual ? Colors.white : KipuColores.tinta,
+                              color: v == actual
+                                  ? Colors.white
+                                  : KipuColores.tinta,
                             ),
                           ),
                         ),
@@ -1380,11 +1399,19 @@ class _TarjetaCarpeta extends StatelessWidget {
                       ),
                       onSelected: onAccion,
                       itemBuilder: (_) => [
-                        itemMenu('editar', KipuIcono.editar,
-                            'Renombrar o cambiar color', ColorAccion.editar),
-                        itemMenu('eliminar', KipuIcono.borrar,
-                            'Eliminar carpeta', ColorAccion.borrar,
-                            peligro: true),
+                        itemMenu(
+                          'editar',
+                          KipuIcono.editar,
+                          'Renombrar o cambiar color',
+                          ColorAccion.editar,
+                        ),
+                        itemMenu(
+                          'eliminar',
+                          KipuIcono.borrar,
+                          'Eliminar carpeta',
+                          ColorAccion.borrar,
+                          peligro: true,
+                        ),
                       ],
                     )
                   else
@@ -1461,10 +1488,19 @@ class _CabeceraCarpeta extends StatelessWidget {
           onSelected: onAccion,
           icon: const Icon(Icons.more_vert),
           itemBuilder: (_) => [
-            itemMenu('editar', KipuIcono.editar, 'Renombrar o cambiar color',
-                ColorAccion.editar),
-            itemMenu('eliminar', KipuIcono.borrar, 'Eliminar carpeta',
-                ColorAccion.borrar, peligro: true),
+            itemMenu(
+              'editar',
+              KipuIcono.editar,
+              'Renombrar o cambiar color',
+              ColorAccion.editar,
+            ),
+            itemMenu(
+              'eliminar',
+              KipuIcono.borrar,
+              'Eliminar carpeta',
+              ColorAccion.borrar,
+              peligro: true,
+            ),
           ],
         ),
     ],
@@ -1504,8 +1540,14 @@ class _CarpetaVacia extends StatelessWidget {
           alignment: WrapAlignment.center,
           children: [
             FilledButton(onPressed: onCrear, child: const Text('Crear')),
-            OutlinedButton(onPressed: onSubir, child: const Text('Subir Excel')),
-            OutlinedButton(onPressed: onColeccion, child: const Text('Ver colecciones')),
+            OutlinedButton(
+              onPressed: onSubir,
+              child: const Text('Subir Excel'),
+            ),
+            OutlinedButton(
+              onPressed: onColeccion,
+              child: const Text('Ver colecciones'),
+            ),
           ],
         ),
       ],
@@ -1527,7 +1569,7 @@ class _OpcionCarpeta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-    leading: KipuIcon(KipuIcono.carpeta, color: color),
+    leading: Cuadrito(KipuIcono.carpeta, color, tam: 32),
     title: Text(
       nombre,
       style: TextStyle(fontWeight: activo ? FontWeight.w700 : FontWeight.w400),
@@ -1574,7 +1616,10 @@ class _Reciente extends StatelessWidget {
                     Text(
                       ins.tipo.nombre,
                       maxLines: 1,
-                      style: const TextStyle(fontSize: 12, color: KipuColores.gris),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: KipuColores.gris,
+                      ),
                     ),
                   ],
                 ),
@@ -1631,7 +1676,10 @@ class _Grupo extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: KipuColores.moradoClaro,
                     borderRadius: BorderRadius.circular(20),
@@ -1651,7 +1699,11 @@ class _Grupo extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ?accion,
-                const KipuIcon(KipuIcono.abajo, size: 20, color: KipuColores.gris),
+                const KipuIcon(
+                  KipuIcono.abajo,
+                  size: 20,
+                  color: KipuColores.gris,
+                ),
               ],
             ),
             children: hijos,
@@ -1781,7 +1833,10 @@ class _TarjetaInstrumento extends StatelessWidget {
                                 color: KipuColores.fondo,
                                 borderRadius: BorderRadius.circular(20),
                               ),
-                              child: Text(e, style: const TextStyle(fontSize: 12)),
+                              child: Text(
+                                e,
+                                style: const TextStyle(fontSize: 12),
+                              ),
                             ),
                         ],
                       ),
@@ -1818,19 +1873,44 @@ class _TarjetaInstrumento extends StatelessWidget {
                   onSelected: onAccion,
                   icon: const Icon(Icons.more_vert),
                   itemBuilder: (_) => [
-                    itemMenu('editar', KipuIcono.editar, 'Editar',
-                        ColorAccion.editar),
-                    itemMenu('mover', KipuIcono.carpeta, 'Mover a carpeta',
-                        ColorAccion.mover),
-                    itemMenu('duplicar', KipuIcono.copiar, 'Duplicar',
-                        ColorAccion.copiar),
-                    itemMenu('pdf', KipuIcono.descargar, 'Descargar PDF',
-                        ColorAccion.pdf),
-                    itemMenu('excel', KipuIcono.descargar,
-                        'Descargar en Excel', ColorAccion.excel),
+                    itemMenu(
+                      'editar',
+                      KipuIcono.editar,
+                      'Editar',
+                      ColorAccion.editar,
+                    ),
+                    itemMenu(
+                      'mover',
+                      KipuIcono.carpeta,
+                      'Mover a carpeta',
+                      ColorAccion.mover,
+                    ),
+                    itemMenu(
+                      'duplicar',
+                      KipuIcono.copiar,
+                      'Duplicar',
+                      ColorAccion.copiar,
+                    ),
+                    itemMenu(
+                      'pdf',
+                      KipuIcono.descargar,
+                      'Descargar PDF',
+                      ColorAccion.pdf,
+                    ),
+                    itemMenu(
+                      'excel',
+                      KipuIcono.descargar,
+                      'Descargar en Excel',
+                      ColorAccion.excel,
+                    ),
                     const PopupMenuDivider(),
-                    itemMenu('eliminar', KipuIcono.borrar, 'Eliminar',
-                        ColorAccion.borrar, peligro: true),
+                    itemMenu(
+                      'eliminar',
+                      KipuIcono.borrar,
+                      'Eliminar',
+                      ColorAccion.borrar,
+                      peligro: true,
+                    ),
                   ],
                 ),
             ],
@@ -2073,7 +2153,11 @@ class _TramosState extends State<_Tramos> {
             spacing: 10,
             runSpacing: 10,
             children: [
-              for (var i = 0; i < e.valores.length && i < _eq[e.id]!.length; i++)
+              for (
+                var i = 0;
+                i < e.valores.length && i < _eq[e.id]!.length;
+                i++
+              )
                 SizedBox(
                   width: e.valores[i].codigo.length > 3 ? 150 : 104,
                   child: TextField(
@@ -2133,9 +2217,7 @@ class _VistaInstrumentoState extends State<VistaInstrumento> {
   @override
   Widget build(BuildContext context) {
     final z = _zoom;
-    final comps = [
-      for (final c in ins.competencias) ?competenciaPorId(c),
-    ];
+    final comps = [for (final c in ins.competencias) ?competenciaPorId(c)];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2145,9 +2227,11 @@ class _VistaInstrumentoState extends State<VistaInstrumento> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                [ins.tipo.nombre, ...ins.niveles, if (ins.area.isNotEmpty) ins.area]
-                    .join(' · ')
-                    .toUpperCase(),
+                [
+                  ins.tipo.nombre,
+                  ...ins.niveles,
+                  if (ins.area.isNotEmpty) ins.area,
+                ].join(' · ').toUpperCase(),
                 style: TextStyle(
                   fontSize: 11.5,
                   letterSpacing: .5,
@@ -2172,7 +2256,10 @@ class _VistaInstrumentoState extends State<VistaInstrumento> {
             padding: const EdgeInsets.only(top: 2),
             child: Text(
               'Competencia: ${c.nombre}',
-              style: TextStyle(fontSize: 13 * z, color: KipuColores.moradoOscuro),
+              style: TextStyle(
+                fontSize: 13 * z,
+                color: KipuColores.moradoOscuro,
+              ),
             ),
           ),
         if (ins.descripcion.isNotEmpty) ...[
@@ -2180,7 +2267,11 @@ class _VistaInstrumentoState extends State<VistaInstrumento> {
           Text(
             ins.descripcion,
             textAlign: TextAlign.justify,
-            style: TextStyle(fontSize: 13.5 * z, color: KipuColores.gris, height: 1.4),
+            style: TextStyle(
+              fontSize: 13.5 * z,
+              color: KipuColores.gris,
+              height: 1.4,
+            ),
           ),
         ],
         const SizedBox(height: 14),
@@ -2246,20 +2337,24 @@ class _RubricaTabla extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = ins.escala.length;
     final suma = ins.items.fold<double>(0, (s, i) => s + ins.pesoDe(i));
-    Widget celda(String t, {bool negrita = false, Color? color, bool centro = false}) =>
-        Padding(
-          padding: const EdgeInsets.all(10),
-          child: Text(
-            t,
-            textAlign: centro ? TextAlign.center : TextAlign.justify,
-            style: TextStyle(
-              fontSize: 12.5 * zoom,
-              height: 1.35,
-              color: color,
-              fontWeight: negrita ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-        );
+    Widget celda(
+      String t, {
+      bool negrita = false,
+      Color? color,
+      bool centro = false,
+    }) => Padding(
+      padding: const EdgeInsets.all(10),
+      child: Text(
+        t,
+        textAlign: centro ? TextAlign.center : TextAlign.justify,
+        style: TextStyle(
+          fontSize: 12.5 * zoom,
+          height: 1.35,
+          color: color,
+          fontWeight: negrita ? FontWeight.w600 : FontWeight.w400,
+        ),
+      ),
+    );
     return LayoutBuilder(
       builder: (context, c) {
         final ancho = (c.maxWidth - 150 * zoom) / n;
@@ -2305,17 +2400,19 @@ class _RubricaTabla extends StatelessWidget {
                     TableCell(
                       verticalAlignment: TableCellVerticalAlignment.fill,
                       child: Container(
-                      color: KipuColores.fondo.withValues(alpha: .6),
-                      child: celda(
-                        ins.ponderada && suma > 0
-                            ? '${it.texto}\n${numeroCorto(ins.pesoDe(it) / suma * 100)} %'
-                            : it.texto,
-                        negrita: true,
+                        color: KipuColores.fondo.withValues(alpha: .6),
+                        child: celda(
+                          ins.ponderada && suma > 0
+                              ? '${it.texto}\n${numeroCorto(ins.pesoDe(it) / suma * 100)} %'
+                              : it.texto,
+                          negrita: true,
+                        ),
                       ),
                     ),
-                    ),
                     for (var k = 0; k < n; k++)
-                      celda(k < it.descriptores.length ? it.descriptores[k] : ''),
+                      celda(
+                        k < it.descriptores.length ? it.descriptores[k] : '',
+                      ),
                   ],
                 ),
             ],
@@ -2401,7 +2498,9 @@ class _RubricaTarjetas extends StatelessWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            k < it.descriptores.length ? it.descriptores[k] : '',
+                            k < it.descriptores.length
+                                ? it.descriptores[k]
+                                : '',
                             textAlign: TextAlign.justify,
                             style: TextStyle(fontSize: 13 * zoom, height: 1.35),
                           ),
@@ -2435,9 +2534,16 @@ class _VistaLista extends StatelessWidget {
           children: [
             for (var k = 0; k < n; k++)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
-                  color: colorNivel(k, n, ascendente: false).withValues(alpha: .12),
+                  color: colorNivel(
+                    k,
+                    n,
+                    ascendente: false,
+                  ).withValues(alpha: .12),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -2453,14 +2559,20 @@ class _VistaLista extends StatelessWidget {
               ),
             if (ins.noObservado)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: KipuColores.fondo,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   'No observado',
-                  style: TextStyle(fontSize: 12.5 * zoom, color: KipuColores.gris),
+                  style: TextStyle(
+                    fontSize: 12.5 * zoom,
+                    color: KipuColores.gris,
+                  ),
                 ),
               ),
           ],
@@ -2497,7 +2609,10 @@ class _VistaLista extends StatelessWidget {
                   const SizedBox(width: 12),
                   Text(
                     '${numeroCorto(it.peso)} ${cotejo ? 'pts' : '×'}',
-                    style: TextStyle(fontSize: 13 * zoom, color: KipuColores.gris),
+                    style: TextStyle(
+                      fontSize: 13 * zoom,
+                      color: KipuColores.gris,
+                    ),
                   ),
                 ],
               ],
@@ -2530,7 +2645,10 @@ class _VistaPrueba extends StatelessWidget {
             Expanded(
               child: Text(
                 'Total: ${numeroCorto(ins.puntajeTotal)} puntos',
-                style: TextStyle(fontSize: 14 * zoom, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontSize: 14 * zoom,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             const Text('Mostrar clave'),
@@ -2550,7 +2668,10 @@ class _VistaPrueba extends StatelessWidget {
                   width: 32 * zoom,
                   child: Text(
                     '${k + 1}.',
-                    style: TextStyle(fontSize: 14 * zoom, color: KipuColores.gris),
+                    style: TextStyle(
+                      fontSize: 14 * zoom,
+                      color: KipuColores.gris,
+                    ),
                   ),
                 ),
                 Expanded(
@@ -2582,7 +2703,10 @@ class _VistaPrueba extends StatelessWidget {
                 const SizedBox(width: 12),
                 Text(
                   '${numeroCorto(it.peso)} pts',
-                  style: TextStyle(fontSize: 13 * zoom, color: KipuColores.gris),
+                  style: TextStyle(
+                    fontSize: 13 * zoom,
+                    color: KipuColores.gris,
+                  ),
                 ),
               ],
             ),

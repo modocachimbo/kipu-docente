@@ -137,7 +137,7 @@ class CabeceraVentana extends StatelessWidget {
   final KipuIcono icono;
   final Color color;
   final String titulo;
-  final String subtitulo;
+  final String? subtitulo;
   const CabeceraVentana(
     this.icono,
     this.color,
@@ -159,10 +159,11 @@ class CabeceraVentana extends StatelessWidget {
               titulo,
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
             ),
-            Text(
-              subtitulo,
-              style: const TextStyle(fontSize: 13, color: KipuColores.gris),
-            ),
+            if (subtitulo != null)
+              Text(
+                subtitulo!,
+                style: const TextStyle(fontSize: 13, color: KipuColores.gris),
+              ),
           ],
         ),
       ),
@@ -176,5 +177,222 @@ class CabeceraVentana extends StatelessWidget {
         ),
       ),
     ],
+  );
+}
+
+/// Ventana corta para preguntar, avisar o elegir: cabecera con cuadrito de
+/// color, contenido y botones del mismo ancho.
+class DialogoKipu extends StatelessWidget {
+  final KipuIcono icono;
+  final Color color;
+  final String titulo;
+  final String? subtitulo;
+  final double ancho;
+  final Widget contenido;
+  final List<Widget> acciones;
+
+  /// Ponlo en false si [contenido] ya se desplaza solo (un ListView).
+  final bool desplaza;
+
+  const DialogoKipu({
+    super.key,
+    required this.icono,
+    required this.color,
+    required this.titulo,
+    required this.contenido,
+    this.subtitulo,
+    this.ancho = 420,
+    this.acciones = const [],
+    this.desplaza = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    const apretado = ButtonStyle(
+      padding: WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+      ),
+    );
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: ancho),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 10, 12),
+              child: CabeceraVentana(icono, color, titulo, subtitulo),
+            ),
+            Flexible(
+              child: desplaza
+                  ? SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: DefaultTextStyle.merge(
+                        style: const TextStyle(fontSize: 14.5, height: 1.4),
+                        child: contenido,
+                      ),
+                    )
+                  : contenido,
+            ),
+            if (acciones.isEmpty)
+              const SizedBox(height: 16)
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                child: Theme(
+                  data: tema.copyWith(
+                    outlinedButtonTheme: OutlinedButtonThemeData(
+                      style: apretado.merge(tema.outlinedButtonTheme.style),
+                    ),
+                    filledButtonTheme: FilledButtonThemeData(
+                      style: apretado.merge(tema.filledButtonTheme.style),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < acciones.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 10),
+                        Expanded(child: acciones[i]),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Pregunta con dos botones. Devuelve true si toca [accion], false si toca
+/// [cancelar] y null si cierra la ventana.
+Future<bool?> preguntar(
+  BuildContext context, {
+  required String titulo,
+  required String texto,
+  required String accion,
+  KipuIcono icono = KipuIcono.ayuda,
+  Color? color,
+  String cancelar = 'Cancelar',
+}) {
+  final tono = color ?? KipuColores.morado;
+  return showDialog<bool>(
+    context: context,
+    builder: (ctx) => DialogoKipu(
+      icono: icono,
+      color: tono,
+      titulo: titulo,
+      contenido: Text(texto),
+      acciones: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(cancelar, textAlign: TextAlign.center),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: tono),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(accion, textAlign: TextAlign.center),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Lista corta para elegir una opción; marca la [actual].
+Future<T?> elegirOpcion<T>(
+  BuildContext context, {
+  required KipuIcono icono,
+  required Color color,
+  required String titulo,
+  required List<(T, String)> opciones,
+  String? subtitulo,
+  T? actual,
+}) => showDialog<T>(
+  context: context,
+  builder: (ctx) => DialogoKipu(
+    icono: icono,
+    color: color,
+    titulo: titulo,
+    subtitulo: subtitulo,
+    desplaza: false,
+    contenido: ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      children: [
+        for (final (valor, texto) in opciones)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Material(
+              color: valor == actual
+                  ? Color.lerp(color, Colors.white, .86)
+                  : KipuColores.fondo,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.pop(ctx, valor),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          texto,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: valor == actual
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                      if (valor == actual)
+                        KipuIcon(KipuIcono.check, size: 18, color: color),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  ),
+);
+
+/// Mensaje de error en una caja roja suave.
+class AvisoError extends StatelessWidget {
+  final String texto;
+  const AvisoError(this.texto, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(top: 6, bottom: 6),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFDECEF),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: [
+        const KipuIcon(KipuIcono.aviso, size: 20, color: Color(0xFFD0384E)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            texto,
+            style: const TextStyle(color: Color(0xFFB02A3E), fontSize: 13.5),
+          ),
+        ),
+      ],
+    ),
   );
 }

@@ -56,6 +56,7 @@ Future<void> _preparar(WidgetTester t, Size s, double dpr) async {
       correo: 'lucia.ramos@gmail.com',
       nombre: 'Lucía Ramos Flores',
     );
+    await app.db.cambiarClave(actual: '', nueva: 'secreta1');
     await app.db.guardarPerfil(
       nombre: 'Lucía Ramos Flores',
       genero: 'profesora',

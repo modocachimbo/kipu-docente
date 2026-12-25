@@ -9,6 +9,7 @@ import '../main.dart';
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
+import '../widgets/ventana.dart';
 import 'bienvenida.dart' show EditarPerfil;
 import 'cuenta.dart';
 import 'cursos.dart' show confirmar;
@@ -65,10 +66,7 @@ class Configuracion extends StatelessWidget {
                   )
               else
                 for (final t in tarjetas)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: t,
-                  ),
+                  Padding(padding: const EdgeInsets.only(bottom: 10), child: t),
             ],
           );
           return Align(
@@ -91,7 +89,9 @@ class Configuracion extends StatelessWidget {
                       icono: KipuIcono.estudiantes,
                       color: const Color(0xFF4F5BD5),
                       // Mientras Kipu es gratis no hay plan que mostrar.
-                      titulo: cobrosActivos ? 'Mi perfil y mi plan' : 'Mi perfil',
+                      titulo: cobrosActivos
+                          ? 'Mi perfil y mi plan'
+                          : 'Mi perfil',
                       texto: cobrosActivos
                           ? 'Tus datos, tu personaje y tu suscripción'
                           : 'Tus datos, tu personaje y tu firma',
@@ -144,8 +144,7 @@ class Configuracion extends StatelessWidget {
                       icono: KipuIcono.dado,
                       color: const Color(0xFF12A58C),
                       titulo: 'Cargar datos de ejemplo',
-                      texto:
-                          'Colegios, alumnos y notas inventados para probar Kipu',
+                      texto: 'Colegios, alumnos y notas inventados para probar Kipu',
                       onTap: () async {
                         if (await confirmar(
                           context,
@@ -405,9 +404,11 @@ Future<void> editarPerfil(BuildContext context) => Navigator.push(
 Future<void> elegirEstilo(BuildContext context) async {
   final elegido = await showDialog<KipuEstilo>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Color de la app'),
-      content: Wrap(
+    builder: (ctx) => DialogoKipu(
+      icono: KipuIcono.paleta,
+      color: KipuColores.morado,
+      titulo: 'Color de la app',
+      contenido: Wrap(
         spacing: 14,
         runSpacing: 14,
         children: [

@@ -133,22 +133,10 @@ class _PantallaPlanificacionState extends State<PantallaPlanificacion> {
         d.cursos.where((c) => c.curso.id == cursoId).firstOrNull ??
         d.cursos.firstOrNull;
     final ancho = MediaQuery.sizeOf(context).width >= 900;
-    final selector = SegmentedButton<bool>(
-      showSelectedIcon: false,
-      style: SegmentedButton.styleFrom(
-        selectedBackgroundColor: KipuColores.morado,
-        selectedForegroundColor: Colors.white,
-        backgroundColor: Colors.white,
-        side: BorderSide.none,
-        visualDensity: VisualDensity.compact,
-      ),
-      segments: const [
-        ButtonSegment(value: false, label: Text('Año')),
-        ButtonSegment(value: true, label: Text('Semana')),
-      ],
-      selected: {semana},
-      onSelectionChanged: (s) =>
-          db.guardarAjuste('planificacion_vista', s.first ? 'semana' : 'anio'),
+    final selector = _SelectorVista(
+      semana: semana,
+      onCambio: (v) =>
+          db.guardarAjuste('planificacion_vista', v ? 'semana' : 'anio'),
     );
     return Scaffold(
       appBar: AppBar(
@@ -1932,6 +1920,59 @@ class _BotonCuadro extends StatelessWidget {
           ),
         ),
       ),
+    ),
+  );
+}
+
+/// «Año» y «Semana» en un solo bloque blanco, cada una con su color.
+class _SelectorVista extends StatelessWidget {
+  final bool semana;
+  final ValueChanged<bool> onCambio;
+  const _SelectorVista({required this.semana, required this.onCambio});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 40,
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(13),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (valor, texto, color) in [
+          (false, 'Año', colorSeccion('Planificación')),
+          (true, 'Semana', ColorAccion.agregar),
+        ])
+          Semantics(
+            button: true,
+            selected: semana == valor,
+            child: Material(
+              color: semana == valor ? color : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => onCambio(valor),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Center(
+                    child: Text(
+                      texto,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: semana == valor
+                            ? Colors.white
+                            : KipuColores.gris,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     ),
   );
 }

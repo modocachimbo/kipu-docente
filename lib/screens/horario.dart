@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/cuadrito.dart';
 import '../widgets/descarga.dart';
 import '../widgets/kipu_icono.dart';
+import '../widgets/selector_color.dart' show KipuSegmentos;
 import '../widgets/ventana.dart';
 import 'cursos.dart' show colorColegio;
 import 'horario_datos.dart';
@@ -1443,14 +1444,10 @@ class _VentanaFilaState extends State<_VentanaFila> {
       contenido: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: false, label: Text('Clase')),
-              ButtonSegment(value: true, label: Text('Recreo')),
-            ],
-            selected: {_recreo},
-            showSelectedIcon: false,
-            onSelectionChanged: (v) => setState(() => _recreo = v.first),
+          KipuSegmentos(
+            const ['Clase', 'Recreo'],
+            _recreo ? 1 : 0,
+            (i) => setState(() => _recreo = i == 1),
           ),
           const SizedBox(height: 18),
           Row(

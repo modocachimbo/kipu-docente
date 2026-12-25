@@ -14,6 +14,7 @@ import '../main.dart';
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
+import '../widgets/ventana.dart';
 import 'cursos.dart' show confirmar;
 import 'evaluacion.dart' show colorNivel, numeroCorto;
 
@@ -713,47 +714,47 @@ class _Competencias extends StatelessWidget {
             ..sort(
               (a, b) => ordenAreas.indexOf(a).compareTo(ordenAreas.indexOf(b)),
             );
-          return AlertDialog(
-            title: const Text('Competencias que evalúa'),
-            contentPadding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
-            content: SizedBox(
-              width: 520,
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final a in areas) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                      child: Text(
-                        a.toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          letterSpacing: .5,
-                          fontWeight: FontWeight.w600,
-                          color: KipuColores.gris,
-                        ),
+          return DialogoKipu(
+            icono: KipuIcono.diana,
+            color: ColorAccion.mover,
+            titulo: 'Competencias que evalúa',
+            ancho: 520,
+            desplaza: false,
+            contenido: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final a in areas) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Text(
+                      a.toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        letterSpacing: .5,
+                        fontWeight: FontWeight.w600,
+                        color: KipuColores.gris,
                       ),
                     ),
-                    for (final c in porArea[a]!)
-                      CheckboxListTile(
-                        dense: true,
-                        value: elegidas.contains(c.id),
-                        title: Text(c.nombre),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        onChanged: (on) => setState(() {
-                          if (on == true) {
-                            elegidas.add(c.id);
-                          } else {
-                            elegidas.remove(c.id);
-                          }
-                        }),
-                      ),
-                  ],
+                  ),
+                  for (final c in porArea[a]!)
+                    CheckboxListTile(
+                      dense: true,
+                      value: elegidas.contains(c.id),
+                      title: Text(c.nombre),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      onChanged: (on) => setState(() {
+                        if (on == true) {
+                          elegidas.add(c.id);
+                        } else {
+                          elegidas.remove(c.id);
+                        }
+                      }),
+                    ),
                 ],
-              ),
+              ],
             ),
-            actions: [
-              TextButton(
+            acciones: [
+              OutlinedButton(
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text('Cancelar'),
               ),
@@ -1418,25 +1419,24 @@ class _TablaRubrica extends StatelessWidget {
     );
     final r = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          '${it.texto.isEmpty ? 'Criterio ${i + 1}' : it.texto} · ${x.escala[k].nombre}',
-        ),
-        content: SizedBox(
-          width: 420,
-          child: TextField(
-            controller: c,
-            autofocus: true,
-            minLines: 4,
-            maxLines: 8,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              hintText: 'Qué hace el estudiante en este nivel',
-            ),
+      builder: (ctx) => DialogoKipu(
+        icono: KipuIcono.editar,
+        color: ColorAccion.editar,
+        titulo:
+            '${it.texto.isEmpty ? 'Criterio ${i + 1}' : it.texto} · ${x.escala[k].nombre}',
+        ancho: 420,
+        contenido: TextField(
+          controller: c,
+          autofocus: true,
+          minLines: 4,
+          maxLines: 8,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            hintText: 'Qué hace el estudiante en este nivel',
           ),
         ),
-        actions: [
-          TextButton(
+        acciones: [
+          OutlinedButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Cancelar'),
           ),
@@ -1958,22 +1958,13 @@ class _EvaluarInstrumentoState extends State<EvaluarInstrumento> {
 
   /// Al salir con algo sin guardar, pregunta qué hacer.
   Future<void> _salir() async {
-    final guardar = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('¿Guardar antes de salir?'),
-        content: Text('Lo que marcaste a ${_e.nombres} todavía no se guardó.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Salir sin guardar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Guardar y salir'),
-          ),
-        ],
-      ),
+    final guardar = await preguntar(
+      context,
+      titulo: '¿Guardar antes de salir?',
+      texto: 'Lo que marcaste a ${_e.nombres} todavía no se guardó.',
+      accion: 'Guardar y salir',
+      cancelar: 'Salir sin guardar',
+      icono: KipuIcono.rubrica,
     );
     if (guardar == null || !mounted) return;
     if (guardar) await _guardar(paso: 0);

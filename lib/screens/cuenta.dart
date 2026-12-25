@@ -15,6 +15,7 @@ import '../widgets/firma.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/ventana.dart';
 import 'bienvenida.dart' show EditarPerfil;
+import 'clave.dart';
 import 'cursos.dart' show confirmar;
 import 'shell.dart' show irASeccion;
 
@@ -201,6 +202,37 @@ class _MenuCuenta extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Contraseña y pregunta de recuperación. La cuenta de prueba no las tiene.
+class _Seguridad extends StatelessWidget {
+  const _Seguridad();
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<Cuenta?>(
+    stream: db.verCuenta(),
+    builder: (context, s) {
+      final c = s.data;
+      if (c == null || c.proveedor == 'demo') return const SizedBox.shrink();
+      return _Grupo([
+        _Fila(
+          c.tieneClave ? 'Cambiar contraseña' : 'Poner una contraseña',
+          icono: KipuIcono.llave,
+          tono: const Color(0xFFFF9500),
+          sub: c.tieneClave ? null : 'Para entrar también con tu correo',
+          onTap: () => cambiarClave(context),
+        ),
+        if (c.tieneClave)
+          _Fila(
+            'Pregunta de recuperación',
+            icono: KipuIcono.ayuda,
+            tono: const Color(0xFF8B5CF6),
+            sub: c.pregunta ?? 'Falta elegirla',
+            onTap: () => cambiarPregunta(context),
+          ),
+      ]);
+    },
+  );
 }
 
 /// Devuelve true si de verdad se cerró la sesión.
@@ -404,6 +436,8 @@ class MiCuenta extends StatelessWidget {
               const _TarjetaMiPlan(),
             ],
             const _Titulo('CUENTA'),
+            const _Seguridad(),
+            const SizedBox(height: 10),
             _Grupo([
               _Fila(
                 'Términos de uso',
@@ -497,94 +531,76 @@ class _DialogoBorrarState extends State<_DialogoBorrar> {
   @override
   Widget build(BuildContext context) {
     final listo = _texto.text.trim().toUpperCase() == 'BORRAR';
-    return AlertDialog(
-      icon: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: const Color(0xFFFCE4E8),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: const Center(
-          child: Text(
-            '!',
-            style: TextStyle(
-              color: _rojo,
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
+    return DialogoKipu(
+      icono: KipuIcono.borrar,
+      color: _rojo,
+      titulo: '¿Borrar tu cuenta?',
+      contenido: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text.rich(
+            TextSpan(
+              style: TextStyle(height: 1.45),
+              children: [
+                TextSpan(text: 'Se borrarán tu cuenta y '),
+                TextSpan(
+                  text: 'todos tus datos',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                TextSpan(
+                  text:
+                      ': colegios, cursos, estudiantes, notas, asistencia, '
+                      'configuración y las copias guardadas en este equipo. '
+                      'Las copias en Google Drive se borran desde tu Drive. ',
+                ),
+                TextSpan(
+                  text: 'No hay forma de recuperarlos después.',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ],
             ),
           ),
-        ),
-      ),
-      title: const Text('¿Borrar tu cuenta?'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text.rich(
-              TextSpan(
-                style: TextStyle(height: 1.45),
-                children: [
-                  TextSpan(text: 'Se borrarán tu cuenta y '),
-                  TextSpan(
-                    text: 'todos tus datos',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  TextSpan(
-                    text:
-                        ': colegios, cursos, estudiantes, notas, asistencia, '
-                        'configuración y las copias guardadas en este equipo. '
-                        'Las copias en Google Drive se borran desde tu Drive. ',
-                  ),
-                  TextSpan(
-                    text: 'No hay forma de recuperarlos después.',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ],
+          if (cobrosActivos) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF6E8),
+                borderRadius: BorderRadius.circular(12),
               ),
-            ),
-            if (cobrosActivos) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF6E8),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text(
-                  'Borrar la cuenta no cancela tu suscripción. Cancélala en '
-                  'Google Play › Pagos y suscripciones para que no te cobren.',
-                  style: TextStyle(fontSize: 13, color: Color(0xFF8A4B12)),
-                ),
+              child: const Text(
+                'Borrar la cuenta no cancela tu suscripción. Cancélala en '
+                'Google Play › Pagos y suscripciones para que no te cobren.',
+                style: TextStyle(fontSize: 13, color: Color(0xFF8A4B12)),
               ),
-            ],
-            const SizedBox(height: 14),
-            const Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: 'Escribe '),
-                  TextSpan(
-                    text: 'BORRAR',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  TextSpan(text: ' para confirmar'),
-                ],
-              ),
-            ),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _texto,
-              autofocus: true,
-              textCapitalization: TextCapitalization.characters,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(hintText: 'BORRAR'),
             ),
           ],
-        ),
+          const SizedBox(height: 14),
+          const Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: 'Escribe '),
+                TextSpan(
+                  text: 'BORRAR',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                TextSpan(text: ' para confirmar'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _texto,
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(hintText: 'BORRAR'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
+      acciones: [
+        OutlinedButton(
           onPressed: () => Navigator.pop(context, false),
           child: const Text('Cancelar'),
         ),
@@ -1715,13 +1731,15 @@ class _SelectorPlanesState extends State<SelectorPlanes> {
 /// Los cobros con Google Play se conectan cuando la app esté publicada.
 Future<void> avisarPagosPronto(BuildContext context) => showDialog(
   context: context,
-  builder: (ctx) => AlertDialog(
-    title: const Text('Pagos muy pronto'),
-    content: const Text(
+  builder: (ctx) => DialogoKipu(
+    icono: KipuIcono.aviso,
+    color: KipuColores.morado,
+    titulo: 'Pagos muy pronto',
+    contenido: const Text(
       'Los pagos con Google Play se activarán cuando Kipu esté publicado en '
       'Play Store. Mientras tanto puedes usar tu prueba gratis.',
     ),
-    actions: [
+    acciones: [
       FilledButton(
         onPressed: () => Navigator.pop(ctx),
         child: const Text('Entendido'),

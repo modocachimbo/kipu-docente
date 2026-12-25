@@ -18,6 +18,7 @@ import '../widgets/cuadrito.dart';
 import '../widgets/fondo_kipu.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/ventana.dart';
+import 'clave.dart';
 import 'cuenta.dart';
 import 'cursos.dart' show confirmar;
 
@@ -253,41 +254,8 @@ class _FormularioState extends State<_Formulario> {
     _error = null;
   });
 
-  Future<void> _olvido() async {
-    final crear = await ventanaCentrada<bool>(
-      context: context,
-      ancho: 420,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const CabeceraVentana(
-              KipuIcono.llave,
-              Color(0xFFFF9500),
-              '¿Olvidaste tu contraseña?',
-              'Puedes poner una nueva',
-            ),
-            const SizedBox(height: 14),
-            const Text(
-              'Tu cuenta se guarda solo en este equipo. Escribe el mismo '
-              'correo con una contraseña nueva: tus datos se mantienen.',
-              style: TextStyle(fontSize: 14.5, height: 1.4),
-            ),
-            const SizedBox(height: 18),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Poner contraseña nueva'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (crear != true || !mounted) return;
-    _clave.clear();
-    _cambiar(true);
-  }
+  Future<void> _olvido() =>
+      recuperarClave(context, correo: _correo.text, hayGoogle: _hayGoogle);
 
   @override
   void dispose() {
@@ -570,7 +538,7 @@ class _FormularioState extends State<_Formulario> {
                 child: const Text('¿Olvidaste tu contraseña?'),
               ),
             ),
-          if (_error != null) _AvisoError(_error!),
+          if (_error != null) AvisoError(_error!),
           const SizedBox(height: 6),
           FilledButton(
             onPressed: _ocupado ? null : _enviar,
@@ -678,33 +646,6 @@ class _IconoCampo extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: 48,
     child: Center(child: KipuIcon(icono, size: 20, color: KipuColores.morado)),
-  );
-}
-
-class _AvisoError extends StatelessWidget {
-  final String texto;
-  const _AvisoError(this.texto);
-
-  @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(top: 6, bottom: 6),
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFDECEF),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Row(
-      children: [
-        const KipuIcon(KipuIcono.aviso, size: 20, color: Color(0xFFD0384E)),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            texto,
-            style: const TextStyle(color: Color(0xFFB02A3E), fontSize: 13.5),
-          ),
-        ),
-      ],
-    ),
   );
 }
 
