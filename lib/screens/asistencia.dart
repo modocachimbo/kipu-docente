@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -11,6 +10,7 @@ import '../data/registro.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
+import '../widgets/descarga.dart';
 import '../widgets/calendario_rango.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/selector_color.dart' show textoSobre;
@@ -1873,20 +1873,15 @@ class _HistorialState extends State<_Historial> {
       fechas: fechas,
       marcas: marcas,
     );
-    if (tipo == 'pdf') {
-      await FilePicker.saveFile(
-        fileName: '${r.archivo}.pdf',
-        bytes: await pdfAsistencia(r),
-        mimeType: 'application/pdf',
-      );
-    } else {
-      await FilePicker.saveFile(
-        fileName: '${r.archivo}.xlsx',
-        bytes: excelAsistencia(r),
-        mimeType:
-            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      );
-    }
+    if (!mounted) return;
+    final pdf = tipo == 'pdf';
+    await descargarArchivo(
+      context,
+      nombre: r.archivo,
+      tipo: pdf ? TipoArchivo.pdf : TipoArchivo.excel,
+      que: 'Asistencia',
+      crear: () async => pdf ? await pdfAsistencia(r) : excelAsistencia(r),
+    );
   }
 
   @override
@@ -1985,7 +1980,10 @@ class _HistorialState extends State<_Historial> {
           filtro('notas', 'Con notas'),
         ];
         final exportar = PopupMenuButton<String>(
-          tooltip: 'Exportar',
+          borderRadius: BorderRadius.circular(12),
+          tooltip: fechas.isEmpty
+              ? 'Aún no hay asistencia en este periodo'
+              : 'Descargar la asistencia del ${_p.nombre}',
           enabled: fechas.isNotEmpty,
           onSelected: (t) => _exportar(t, todos, fechas, marcas),
           itemBuilder: (_) => [
@@ -2011,13 +2009,22 @@ class _HistorialState extends State<_Historial> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                KipuIcon(KipuIcono.descargar, size: 18, color: ctx.base),
+                KipuIcon(
+                  KipuIcono.descargar,
+                  size: 18,
+                  color: fechas.isEmpty
+                      ? const Color(0xFFB4B2C2)
+                      : ctx.base,
+                ),
                 const SizedBox(width: 6),
                 Text(
-                  ancho ? 'PDF / Excel' : 'Exportar',
-                  style: const TextStyle(
+                  'Descargar',
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
+                    color: fechas.isEmpty
+                        ? const Color(0xFFB4B2C2)
+                        : KipuColores.tinta,
                   ),
                 ),
                 const SizedBox(width: 2),

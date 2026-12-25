@@ -56,7 +56,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `evaluacion.dart`, `instrumento_editor.dart`, `instrumento_pdf.dart`: evaluación con instrumentos; editor (rúbrica en tabla en PC y en tarjetas en el celular) y pantalla para evaluar; PDF. Capturas: `tool/capturas/instrumentos_test.dart`.
 - `asistencia.dart`, `asistencia_exportar.dart`: pasar lista; reporte de asistencia.
 - `horario.dart`, `horario_datos.dart`, `horario_exportar.dart`: horario semanal; filas; PDF.
-- `planificacion.dart`, `planificacion_unidad.dart`, `planificacion_exportar.dart`: vistas Año y Semana; ficha de la unidad; descargar.
+- `planificacion.dart`, `planificacion_unidad.dart`, `planificacion_exportar.dart`: vistas Año y Semana; ficha de la unidad; descargar. Capturas de descargas: `tool/capturas/descargas_test.dart`.
 - `diario.dart`, `diario_estudiantes.dart`: Mi diario (agenda, pendientes, anecdotario); evidencias por estudiante.
 - `reportes.dart`, `reportes_exportar.dart`: reportes con gráficos; PDF/Excel.
 - `apoyo_exportar.dart`: PDF «Necesitan apoyo» por colegio, grado y sección (`pdfApoyo`, `criteriosApoyo`); la tarjeta está en Inicio y usa `enRiesgo` de Reportes.
@@ -64,7 +64,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `ayuda.dart`: `mostrarAyuda`: temas que abren su sección y correo de soporte.
 
 ## Widgets (lib/widgets)
-- `kipu_icono.dart`: íconos propios. `graficos.dart`: dona y barras. `calendario_rango.dart`: elegir rango de fechas. `selector_color.dart`: colores y segmentos. `ventana.dart`: diálogo con cabecera.
+- `kipu_icono.dart`: íconos propios. `graficos.dart`: dona y barras. `calendario_rango.dart`: elegir rango de fechas. `selector_color.dart`: colores y segmentos. `ventana.dart`: diálogo con cabecera (`CabeceraVentana`). `descarga.dart`: `descargarArchivo`, toda descarga PDF/Excel pasa por aquí (avisos y errores).
 
 ## Marca
 - `assets/logo/`: logo SVG (horizontal, horizontal blanco, vertical, ícono). Lo usa `entrada.dart` con flutter_svg.

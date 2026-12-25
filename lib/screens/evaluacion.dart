@@ -13,14 +13,13 @@ import '../data/paises.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
+import '../widgets/descarga.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/ventana.dart';
 import 'cursos.dart' show confirmar;
 import 'instrumento_editor.dart';
 import 'instrumento_pdf.dart';
 
-const _mimeExcel =
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const _rojo = Color(0xFFC2334A);
 const _linea = Color(0xFFE6E7F0);
 
@@ -242,64 +241,98 @@ class _PantallaEvaluacionState extends State<PantallaEvaluacion> {
     );
   }
 
-  Future<void> _descargar(Instrumento ins, {bool plantilla = false}) async {
-    try {
-      await FilePicker.saveFile(
-        fileName: plantilla
-            ? 'plantilla-${nombreArchivo(ins).split('-mi-').first.replaceAll('.xlsx', '')}.xlsx'
-            : nombreArchivo(ins),
-        bytes: excelDeInstrumento(ins),
-        mimeType: _mimeExcel,
-      );
-    } catch (_) {
-      _aviso('No se pudo guardar el archivo. Inténtalo de nuevo.');
-    }
+  Future<void> _descargar(Instrumento ins, {bool plantilla = false}) {
+    final nombre = nombreArchivo(ins).replaceAll('.xlsx', '');
+    return descargarArchivo(
+      context,
+      nombre: plantilla ? 'plantilla-${nombre.split('-mi-').first}' : nombre,
+      tipo: TipoArchivo.excel,
+      que: plantilla ? 'Plantilla' : 'Instrumento',
+      crear: () async => excelDeInstrumento(ins),
+    );
   }
 
   Future<void> _pdf(Instrumento ins) async {
     var conClave = false;
     if (ins.tipo == TipoInstrumento.prueba) {
-      final r = await showDialog<bool>(
+      final r = await ventanaCentrada<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Descargar examen en PDF'),
-          content: const Text(
-            '¿Para los estudiantes (sin respuestas) o la versión del docente '
-            'con la clave?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Con clave'),
+        ancho: 440,
+        builder: (ctx) {
+          Widget opcion(
+            bool clave,
+            KipuIcono icono,
+            Color color,
+            String titulo,
+            String detalle,
+          ) => ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 2,
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Para estudiantes'),
+            leading: Cuadrito(icono, color),
+            title: Text(
+              titulo,
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
-          ],
-        ),
+            subtitle: Text(detalle),
+            trailing: const KipuIcon(
+              KipuIcono.descargar,
+              size: 18,
+              color: KipuColores.gris,
+            ),
+            onTap: () => Navigator.pop(ctx, clave),
+          );
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 12, 8),
+                child: CabeceraVentana(
+                  KipuIcono.examen,
+                  ColorAccion.pdf,
+                  'Descargar examen',
+                  'Elige la versión en PDF',
+                ),
+              ),
+              opcion(
+                false,
+                KipuIcono.estudiantes,
+                const Color(0xFF2F7BFF),
+                'Para estudiantes',
+                'Sin las respuestas, listo para imprimir',
+              ),
+              opcion(
+                true,
+                KipuIcono.llave,
+                const Color(0xFFFF9500),
+                'Para el docente',
+                'Con la clave de respuestas',
+              ),
+              const SizedBox(height: 10),
+            ],
+          );
+        },
       );
       if (r == null) return;
       conClave = r;
     }
-    try {
-      final firma = await db.leerFirmaDocente();
-      final bytes = await pdfInstrumento(
-        ins,
-        conClave: conClave,
-        docente: firma.pie(await db.leerAjuste('nombre') ?? ''),
-      );
-      await FilePicker.saveFile(
-        fileName: nombreArchivo(ins, ext: 'pdf').replaceFirst(
-          '.pdf',
-          conClave ? '-clave.pdf' : '.pdf',
-        ),
-        bytes: bytes,
-        mimeType: 'application/pdf',
-      );
-    } catch (_) {
-      _aviso('No se pudo crear el PDF. Inténtalo de nuevo.');
-    }
+    if (!mounted) return;
+    final nombre = nombreArchivo(ins, ext: 'pdf').replaceFirst('.pdf', '');
+    await descargarArchivo(
+      context,
+      nombre: conClave ? '$nombre-clave' : nombre,
+      tipo: TipoArchivo.pdf,
+      que: ins.tipo == TipoInstrumento.prueba ? 'Examen' : 'Instrumento',
+      crear: () async {
+        final firma = await db.leerFirmaDocente();
+        return pdfInstrumento(
+          ins,
+          conClave: conClave,
+          docente: firma.pie(await db.leerAjuste('nombre') ?? ''),
+        );
+      },
+    );
   }
 
   Future<void> _subir({String? carpeta}) async {
