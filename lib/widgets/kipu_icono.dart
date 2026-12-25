@@ -62,6 +62,7 @@ enum KipuIcono {
   llamar,
   llave,
   candado,
+  correo,
   ojo,
   ojoCerrado,
   refrescar,
@@ -295,6 +296,10 @@ const _svg = <KipuIcono, String>{
 <rect x="5" y="10" width="14" height="11" rx="3" fill="R"/>
 <rect x="5" y="10" width="14" height="11" rx="3" stroke="T"/>
 <path d="M8 10V7.5a4 4 0 0 1 8 0V10M12 14.5v2.5" stroke="T"/>''',
+  KipuIcono.correo: '''
+<rect x="3" y="5" width="18" height="14" rx="3" fill="R"/>
+<rect x="3" y="5" width="18" height="14" rx="3" stroke="T"/>
+<path d="M3.8 7.5 12 13l8.2-5.5" stroke="T"/>''',
   KipuIcono.ojo: '''
 <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="R"/>
 <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" stroke="T"/>

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:kipu/data/cuenta.dart';
 import 'package:kipu/data/database.dart';
 import 'package:kipu/main.dart' as app;
 import 'package:kipu/screens/entrada.dart';
@@ -42,8 +43,13 @@ Future<void> _tam(WidgetTester t, Size s, double dpr) async {
   addTearDown(t.view.reset);
 }
 
-Future<void> _foto(WidgetTester t, Size s, double dpr, String nombre,
-    {bool iniciar = false}) async {
+Future<void> _foto(
+  WidgetTester t,
+  Size s,
+  double dpr,
+  String nombre, {
+  bool iniciar = false,
+}) async {
   await _tam(t, s, dpr);
   await t.runAsync(() async {
     await t.pumpWidget(_app(const Entrada()));
@@ -67,8 +73,60 @@ void main() {
     app.db = KipuDb(NativeDatabase.memory());
   });
 
-  testWidgets('pc', (t) => _foto(t, const Size(1366, 768), 1, 'login-pc.png'));
-  testWidgets('pc iniciar', (t) =>
-      _foto(t, const Size(1366, 768), 1, 'login-pc-iniciar.png', iniciar: true));
-  testWidgets('celular', (t) => _foto(t, const Size(390, 844), 2, 'login-celular.png'));
+  for (final (donde, tam) in [
+    ('pc', const Size(1366, 768)),
+    ('celular', const Size(390, 844)),
+  ]) {
+    testWidgets(donde, (t) => _foto(t, tam, 2, 'login-$donde.png'));
+
+    testWidgets('$donde: iniciar sesión, error y contraseña olvidada', (
+      t,
+    ) async {
+      await _foto(t, tam, 2, 'login-$donde-iniciar.png', iniciar: true);
+      await t.enterText(find.byType(TextFormField).first, 'ana@correo.com');
+      await t.enterText(find.byType(TextFormField).last, '123456');
+      await t.ensureVisible(find.text('Iniciar sesión').last);
+      await t.tap(find.text('Iniciar sesión').last);
+      await t.pumpAndSettle();
+      expect(find.textContaining('No hay ninguna cuenta'), findsOneWidget);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('login-$donde-error.png'),
+      );
+      await t.ensureVisible(find.text('¿Olvidaste tu contraseña?'));
+      await t.tap(find.text('¿Olvidaste tu contraseña?'));
+      await t.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('login-$donde-olvido.png'),
+      );
+      await t.tap(find.text('Poner contraseña nueva'));
+      await t.pumpAndSettle();
+      expect(find.text('Contraseña (mínimo 6)'), findsOneWidget);
+      expect(find.text('ana@correo.com'), findsOneWidget);
+    });
+  }
+
+  testWidgets('pantallas chicas sin desbordes', (t) async {
+    for (final tam in const [Size(320, 568), Size(900, 600), Size(800, 1280)]) {
+      await _tam(t, tam, 1);
+      await t.pumpWidget(_app(const Entrada()));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull, reason: '$tam');
+    }
+  });
+
+  testWidgets('si ya hay cuenta, empieza en iniciar sesión', (t) async {
+    await t.runAsync(
+      () => app.db.crearCuentaCorreo(correo: 'ana@correo.com', clave: '123456'),
+    );
+    await _tam(t, const Size(390, 844), 1);
+    await t.runAsync(() async {
+      await t.pumpWidget(_app(const Entrada()));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await t.pumpAndSettle();
+    expect(find.text('ana@correo.com'), findsOneWidget);
+    expect(find.text('¿Olvidaste tu contraseña?'), findsOneWidget);
+  });
 }
