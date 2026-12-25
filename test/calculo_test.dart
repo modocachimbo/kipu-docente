@@ -278,4 +278,17 @@ void main() {
     expect(calculoEnPalabras(const Calculo(porGrupos: true, grupos: [GrupoPeso('Exámenes', 'EX', 40), GrupoPeso('Tareas', 'T', 60)]), cols),
         'Promedio = 40 % Exámenes + 60 % Tareas');
   });
+
+  test('teclado de la fórmula: números, coma y borrar', () {
+    List<String> escribir(String teclas) =>
+        teclas.split('').fold(const [], ponerEnFormula);
+    expect(escribir('12+3'), ['12', '+', '3']);
+    expect(escribir('.4'), ['0.4']);
+    expect(escribir('0.4.5'), ['0.45']);
+    expect(escribir('05'), ['5']);
+    expect(borrarDeFormula(['c:1', '*', '0.4']), ['c:1', '*', '0.']);
+    expect(borrarDeFormula(['c:1', '*', '4']), ['c:1', '*']);
+    expect(borrarDeFormula(['c:12']), isEmpty);
+    expect(borrarDeFormula(const []), isEmpty);
+  });
 }
