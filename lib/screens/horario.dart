@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../data/cuenta.dart' show CuentaDb;
@@ -8,6 +7,7 @@ import '../data/database.dart';
 import '../main.dart' show db;
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
+import '../widgets/descarga.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/ventana.dart';
 import 'cursos.dart' show colorColegio;
@@ -378,29 +378,26 @@ class _PantallaHorarioState extends State<PantallaHorario> {
     }
   }
 
-  Future<void> _descargar(_Datos d, Colegio? colegio) async {
-    final docente = await db.leerAjuste('nombre') ?? '';
-    final bytes = await pdfHorario(
-      colegio: colegio,
-      colegios: d.colegios,
-      clases: d.clases,
-      franjas: d.franjas,
-      docente: docente,
-      semana: textoSemana(DateTime.now()),
-      firma: await db.leerFirmaDocente(),
-    );
-    final nombre = colegio == null
+  Future<void> _descargar(_Datos d, Colegio? colegio) => descargarArchivo(
+    context,
+    nombre: colegio == null
         ? 'horario-todos-mis-colegios'
         : 'horario-${colegio.nombre}'.toLowerCase().replaceAll(
             RegExp(r'[^a-z0-9áéíóúñ]+'),
             '-',
-          );
-    await FilePicker.saveFile(
-      fileName: '$nombre.pdf',
-      bytes: bytes,
-      mimeType: 'application/pdf',
-    );
-  }
+          ),
+    tipo: TipoArchivo.pdf,
+    que: 'Horario',
+    crear: () async => pdfHorario(
+      colegio: colegio,
+      colegios: d.colegios,
+      clases: d.clases,
+      franjas: d.franjas,
+      docente: await db.leerAjuste('nombre') ?? '',
+      semana: textoSemana(DateTime.now()),
+      firma: await db.leerFirmaDocente(),
+    ),
+  );
 
   Future<void> _ponerEnVacia(
     BuildContext context,

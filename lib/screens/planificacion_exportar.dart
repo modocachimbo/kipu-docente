@@ -16,14 +16,12 @@ import '../data/planificacion.dart';
 import '../data/planificacion_excel.dart';
 import '../main.dart' show db;
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
+import '../widgets/descarga.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/ventana.dart';
 import 'horario_datos.dart' show aula;
 import 'planificacion.dart' show nombreCurso;
-
-const _xlsx =
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const _verdeExcel = Color(0xFF1D6F42);
 
 String _archivo(String s) => s
     .toLowerCase()
@@ -174,57 +172,160 @@ class _DescargarState extends State<_Descargar> {
   }
 
   Future<void> _descargar(String? formato) async {
-    setState(() => _ocupado = true);
     final bloques = _elegidos;
     final c = widget.curso;
-    try {
-      if (_excel) {
+    setState(() => _ocupado = true);
+    final listo = await descargarArchivo(
+      context,
+      nombre: _archivo(_nombre),
+      tipo: _excel ? TipoArchivo.excel : TipoArchivo.pdf,
+      que: 'Planificación',
+      crear: () async {
+        final docente = await db.leerAjuste('nombre') ?? '';
+        final firma = await db.leerFirmaDocente();
+        if (!_excel) {
+          return pdfPlanificacion(
+            curso: c,
+            bloques: bloques,
+            periodos: widget.periodos,
+            docente: docente,
+            firma: firma,
+            simple: widget.privado,
+          );
+        }
         if (formato != null) {
           final j = jsonDecode(formato) as Map<String, dynamic>;
           final r = llenarFormato(base64Decode(j['datos'] as String), [
             for (final b in bloques) ...b.filas,
           ]);
-          if (r.bytes == null) throw r.error ?? 'formato no válido';
-          await FilePicker.saveFile(
-            fileName: '${_archivo(_nombre)}.xlsx',
-            bytes: r.bytes!,
-            mimeType: _xlsx,
-          );
-        } else {
-          await FilePicker.saveFile(
-            fileName: '${_archivo(_nombre)}.xlsx',
-            bytes: excelPlanificacion(
-              titulo:
-                  '${c.colegio.nombre} · ${c.curso.nombre} ${aula(c.curso)} · '
-                  'Planificación ${widget.anio}',
-              bloques: bloques,
-              firma: await db.leerFirmaDocente(),
-              docente: await db.leerAjuste('nombre') ?? '',
-            ),
-            mimeType: _xlsx,
-          );
+          return r.bytes ?? (throw r.error ?? 'formato no válido');
         }
-      } else {
-        await FilePicker.saveFile(
-          fileName: '${_archivo(_nombre)}.pdf',
-          bytes: await pdfPlanificacion(
-            curso: c,
-            bloques: bloques,
-            periodos: widget.periodos,
-            docente: await db.leerAjuste('nombre') ?? '',
-            firma: await db.leerFirmaDocente(),
-            simple: widget.privado,
-          ),
-          mimeType: 'application/pdf',
+        return excelPlanificacion(
+          titulo:
+              '${c.colegio.nombre} · ${c.curso.nombre} ${aula(c.curso)} · '
+              'Planificación ${widget.anio}',
+          bloques: bloques,
+          firma: firma,
+          docente: docente,
         );
-      }
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _ocupado = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('No se pudo descargar: $e')));
-    }
+      },
+    );
+    if (!mounted) return;
+    if (listo) return Navigator.pop(context);
+    setState(() => _ocupado = false);
+  }
+
+  static String _cuantos(int n, String uno, String varios) =>
+      '$n ${n == 1 ? uno : varios}';
+
+  /// Tarjeta para elegir PDF o Excel, cada uno con su color.
+  /// El Excel propio del colegio: subirlo, o quitar el ya guardado.
+  Widget _formatoColegio(String? nombre) {
+    const color = ColorAccion.excel;
+    final guardado = nombre != null;
+    return Material(
+      color: Color.lerp(color, Colors.white, .92),
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: guardado ? null : _subirFormato,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              const Cuadrito(KipuIcono.carpeta, color),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      guardado
+                          ? 'Formato del colegio guardado'
+                          : 'Subir el formato de mi colegio',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      nombre ?? 'Súbelo una vez y Kipu llena sus columnas',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: KipuColores.gris,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (guardado)
+                TextButton(
+                  onPressed: () => db.borrarAjuste(_claveFormato),
+                  child: const Text('Quitar'),
+                )
+              else
+                const KipuIcon(
+                  KipuIcono.derecha,
+                  size: 18,
+                  color: KipuColores.gris,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tarjetaFormato(bool excel) {
+    final on = _excel == excel;
+    final color = excel ? ColorAccion.excel : ColorAccion.pdf;
+    return Expanded(
+      child: Material(
+        color: on ? Color.lerp(color, Colors.white, .9) : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: on ? color : const Color(0xFFECEDF4),
+            width: 1.5,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => setState(() => _excel = excel),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Cuadrito(
+                  excel ? KipuIcono.columna : KipuIcono.notas,
+                  color,
+                  tam: 34,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        excel ? 'Excel' : 'PDF',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        excel ? 'Para editar' : 'Para imprimir',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: KipuColores.gris,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -282,14 +383,11 @@ class _DescargarState extends State<_Descargar> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
+              CabeceraVentana(
+                KipuIcono.descargar,
+                colorSeccion('Planificación'),
                 'Descargar planificación',
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              Text(
                 nombreCurso(widget.curso.curso),
-                style: const TextStyle(color: KipuColores.gris),
               ),
               const SizedBox(height: 14),
               Row(
@@ -298,34 +396,41 @@ class _DescargarState extends State<_Descargar> {
                     opcion(
                       'unidad',
                       'Esta unidad',
-                      '${_bloque(widget.unidad!)?.sesiones.length ?? 0} sesiones',
+                      _cuantos(
+                        _bloque(widget.unidad!)?.sesiones.length ?? 0,
+                        'sesión',
+                        'sesiones',
+                      ),
                     ),
                     const SizedBox(width: 8),
                   ],
-                  opcion('periodo', 'El $per', '${enPeriodo.length} unidades'),
+                  opcion(
+                    'periodo',
+                    'El $per',
+                    _cuantos(enPeriodo.length, 'unidad', 'unidades'),
+                  ),
                   const SizedBox(width: 8),
                   opcion(
                     'anio',
                     'Todo el año',
-                    '${widget.bloques.length} unidades',
+                    _cuantos(widget.bloques.length, 'unidad', 'unidades'),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
-              SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: false, label: Text('PDF')),
-                  ButtonSegment(value: true, label: Text('Excel')),
+              Row(
+                children: [
+                  _tarjetaFormato(false),
+                  const SizedBox(width: 8),
+                  _tarjetaFormato(true),
                 ],
-                selected: {_excel},
-                onSelectionChanged: (s) => setState(() => _excel = s.first),
               ),
               const SizedBox(height: 10),
               Text(
                 _excel
                     ? (nombreFormato != null
-                          ? 'Con el formato de tu colegio ($nombreFormato): una fila por sesión.'
+                          ? 'Con el formato de tu colegio ($nombreFormato): '
+                                '${_cuantos(sesionesDe, 'fila', 'filas')}, una por sesión.'
                           : 'Una fila por sesión con su fecha, tema, competencia, '
                                 'actividades y materiales. Listo para subir.')
                     : widget.privado
@@ -335,57 +440,47 @@ class _DescargarState extends State<_Descargar> {
                 style: const TextStyle(fontSize: 13, color: KipuColores.gris),
               ),
               if (_excel) ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        nombreFormato == null
-                            ? '¿Tu colegio te da su propio Excel? Súbelo una vez y Kipu llena sus columnas.'
-                            : 'Formato del colegio guardado.',
-                        style: const TextStyle(fontSize: 12.5),
-                      ),
-                    ),
-                    if (nombreFormato != null)
-                      TextButton(
-                        onPressed: () => db.borrarAjuste(_claveFormato),
-                        child: const Text('Quitar'),
-                      )
-                    else
-                      OutlinedButton(
-                        onPressed: _subirFormato,
-                        child: const Text('Subir formato del colegio'),
-                      ),
-                  ],
-                ),
+                const SizedBox(height: 12),
+                _formatoColegio(nombreFormato),
               ],
               const SizedBox(height: 16),
               Row(
-                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancelar'),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    style: _excel
-                        ? FilledButton.styleFrom(backgroundColor: _verdeExcel)
-                        : null,
-                    onPressed: _ocupado || _elegidos.isEmpty
-                        ? null
-                        : () => _descargar(formato),
-                    icon: const KipuIcon(
-                      KipuIcono.descargar,
-                      color: Colors.white,
-                      size: 20,
+                  Expanded(
+                    flex: 2,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancelar'),
                     ),
-                    label: Text(
-                      _elegidos.isEmpty
-                          ? 'No hay unidades'
-                          : _excel
-                          ? 'Descargar .xlsx ($sesionesDe sesiones)'
-                          : 'Descargar PDF',
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 3,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _excel
+                            ? ColorAccion.excel
+                            : ColorAccion.pdf,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      onPressed: _ocupado || _elegidos.isEmpty
+                          ? null
+                          : () => _descargar(formato),
+                      icon: const KipuIcon(
+                        KipuIcono.descargar,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                      label: Text(
+                        _ocupado
+                            ? 'Preparando…'
+                            : _elegidos.isEmpty
+                            ? 'No hay unidades'
+                            : 'Descargar ${_excel ? 'Excel' : 'PDF'}',
+                      ),
                     ),
                   ),
                 ],

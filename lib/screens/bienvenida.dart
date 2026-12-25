@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:intl/intl.dart';
+import 'package:flutter/services.dart';
 
 import '../data/cuenta.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/cuadrito.dart';
 import '../widgets/elegir_cumple.dart';
+import '../widgets/fondo_kipu.dart';
+import '../widgets/kipu_icono.dart';
 
 /// Último paso al crear la cuenta: los datos del docente. El personaje
 /// (profesora o profesor) se elige solo según el sexo.
@@ -14,80 +16,115 @@ class CompletarPerfil extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // En celular el fondo es blanco, como en Telegram; en PC la tarjeta
-    // blanca va sobre el fondo de Kipu.
-    final pc = MediaQuery.sizeOf(context).width >= 900;
+    final salir = Center(
+      child: TextButton(
+        onPressed: db.cerrarSesion,
+        child: const Text('Salir y entrar con otra cuenta'),
+      ),
+    );
     return Scaffold(
-      backgroundColor: pc ? KipuColores.fondo : Colors.white,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, c) {
-            final ancho = c.maxWidth >= 900;
-            final contenido = Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    SvgPicture.asset(
-                      'assets/logo/kipu-logo-horizontal.svg',
-                      height: ancho ? 40 : 34,
-                      semanticsLabel: 'Kipu Docente',
-                    ),
-                    const Spacer(),
-                    const _Paso(),
-                  ],
-                ),
-                SizedBox(height: ancho ? 22 : 18),
-                FormularioPerfil(
-                  titulo: 'Completa tu perfil',
-                  subtitulo:
-                      'Así Kipu sabrá cómo saludarte. Puedes cambiarlo '
-                      'después en Mi perfil.',
-                  boton: 'Entrar a Kipu',
-                  dosColumnas: ancho,
-                ),
-                const SizedBox(height: 6),
-                Center(
-                  child: TextButton(
-                    onPressed: db.cerrarSesion,
-                    child: const Text('Salir y entrar con otra cuenta'),
-                  ),
-                ),
-              ],
-            );
-            return Center(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(ancho ? 32 : 20),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: ancho ? 940 : 480),
-                  child: ancho
-                      ? Container(
-                          padding: const EdgeInsets.fromLTRB(36, 30, 36, 20),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: KipuColores.moradoClaro),
-                            boxShadow: [
-                              BoxShadow(
-                                color: KipuColores.morado.withValues(
-                                  alpha: .08,
+      backgroundColor: KipuColores.moradoOscuro,
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Stack(
+          children: [
+            const Positioned.fill(child: FondoKipu()),
+            Positioned.fill(
+              child: LayoutBuilder(
+                builder: (context, c) => c.maxWidth >= 900
+                    ? Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(24),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 940),
+                            child: Column(
+                              children: [
+                                const Row(
+                                  children: [
+                                    LogoBlanco(alto: 44),
+                                    Spacer(),
+                                    _Paso(),
+                                  ],
                                 ),
-                                blurRadius: 30,
-                                offset: const Offset(0, 12),
+                                const SizedBox(height: 20),
+                                TarjetaSobreFondo(
+                                  ancho: 940,
+                                  margen: const EdgeInsets.fromLTRB(
+                                    36,
+                                    30,
+                                    36,
+                                    14,
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      const FormularioPerfil(
+                                        titulo: _titulo,
+                                        subtitulo: _subtitulo,
+                                        boton: 'Entrar a Kipu',
+                                        dosColumnas: true,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      salir,
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    : HojaSobreFondo(
+                        cabecera: const Padding(
+                          padding: EdgeInsets.fromLTRB(24, 18, 24, 22),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  LogoBlanco(alto: 36),
+                                  Spacer(),
+                                  _Paso(),
+                                ],
+                              ),
+                              SizedBox(height: 20),
+                              Text(
+                                _titulo,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                _subtitulo,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                ),
                               ),
                             ],
                           ),
-                          child: contenido,
-                        )
-                      : contenido,
-                ),
+                        ),
+                        child: Column(
+                          children: [
+                            const FormularioPerfil(boton: 'Entrar a Kipu'),
+                            const SizedBox(height: 6),
+                            salir,
+                          ],
+                        ),
+                      ),
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     );
   }
+
+  static const _titulo = 'Completa tu perfil';
+  static const _subtitulo =
+      'Así Kipu sabrá cómo saludarte. Puedes cambiarlo después en Mi perfil.';
 }
 
 /// «Paso 2 de 2»: el primero fue crear la cuenta.
@@ -98,15 +135,15 @@ class _Paso extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
     decoration: BoxDecoration(
-      color: KipuColores.moradoClaro,
+      color: Colors.white.withValues(alpha: .18),
       borderRadius: BorderRadius.circular(99),
     ),
-    child: Text(
+    child: const Text(
       'Paso 2 de 2',
       style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w600,
-        color: KipuColores.moradoOscuro,
+        color: Colors.white,
       ),
     ),
   );
@@ -318,7 +355,8 @@ class _FormularioPerfilState extends State<FormularioPerfil> {
     children: [
       _Grupo([
         _Fila(
-          icono: Icons.person_outline,
+          icono: KipuIcono.estudiantes,
+          color: const Color(0xFF2F7BFF),
           child: TextFormField(
             controller: _nombre,
             textCapitalization: TextCapitalization.words,
@@ -335,7 +373,8 @@ class _FormularioPerfilState extends State<FormularioPerfil> {
       const _Titulo('OPCIONAL'),
       _Grupo([
         _Fila(
-          icono: Icons.cake_outlined,
+          icono: KipuIcono.cumple,
+          color: const Color(0xFFFF3B7F),
           child: TextFormField(
             controller: _cumpleTexto,
             readOnly: true,
@@ -344,7 +383,8 @@ class _FormularioPerfilState extends State<FormularioPerfil> {
           ),
         ),
         _Fila(
-          icono: Icons.phone_outlined,
+          icono: KipuIcono.celular,
+          color: const Color(0xFF12C27E),
           child: TextFormField(
             controller: _celular,
             keyboardType: TextInputType.phone,
@@ -352,7 +392,8 @@ class _FormularioPerfilState extends State<FormularioPerfil> {
           ),
         ),
         _Fila(
-          icono: Icons.location_on_outlined,
+          icono: KipuIcono.ubicacion,
+          color: const Color(0xFFFF9500),
           child: TextFormField(
             controller: _lugar,
             textCapitalization: TextCapitalization.words,
@@ -578,7 +619,7 @@ class _Grupo extends StatelessWidget {
       children: [
         for (var i = 0; i < filas.length; i++) ...[
           if (i > 0)
-            const Divider(height: 1, indent: 56, color: Color(0xFFEDECF4)),
+            const Divider(height: 1, indent: 60, color: Color(0xFFEDECF4)),
           filas[i],
         ],
       ],
@@ -587,17 +628,18 @@ class _Grupo extends StatelessWidget {
 }
 
 class _Fila extends StatelessWidget {
-  final IconData icono;
+  final KipuIcono icono;
+  final Color color;
   final Widget child;
-  const _Fila({required this.icono, required this.child});
+  const _Fila({required this.icono, required this.color, required this.child});
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
+    padding: const EdgeInsets.fromLTRB(14, 2, 16, 2),
     child: Row(
       children: [
-        Icon(icono, color: KipuColores.morado, size: 22),
-        const SizedBox(width: 18),
+        Cuadrito(icono, color, tam: 32),
+        const SizedBox(width: 14),
         Expanded(child: child),
       ],
     ),

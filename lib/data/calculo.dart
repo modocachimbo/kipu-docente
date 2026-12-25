@@ -396,6 +396,32 @@ class _Lector {
   }
 }
 
+final _esNumero = RegExp(r'^[0-9.]+$');
+
+/// Agrega una tecla a la fórmula. Los dígitos seguidos forman un solo número
+/// (1, 2 → 12) y la coma sola empieza en «0,».
+List<String> ponerEnFormula(List<String> tokens, String t) {
+  final l = [...tokens];
+  final enNumero = l.isNotEmpty && _esNumero.hasMatch(l.last);
+  if (t == '.') {
+    if (!enNumero) return l..add('0.');
+    return l.last.contains('.') ? l : (l..last = '${l.last}.');
+  }
+  if (!_esNumero.hasMatch(t) || !enNumero) return l..add(t);
+  return l..last = l.last == '0' ? t : l.last + t;
+}
+
+/// Borra lo último: una cifra del número, o la columna u operación entera.
+List<String> borrarDeFormula(List<String> tokens) {
+  final l = [...tokens];
+  if (l.isEmpty) return l;
+  final x = l.removeLast();
+  if (_esNumero.hasMatch(x) && x.length > 1) {
+    l.add(x.substring(0, x.length - 1));
+  }
+  return l;
+}
+
 /// Revisa que la fórmula se pueda calcular (con todas las columnas en 10).
 String? validarFormula(List<String> tokens) {
   if (tokens.isEmpty) return 'La fórmula está vacía';

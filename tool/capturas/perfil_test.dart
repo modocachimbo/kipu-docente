@@ -69,9 +69,9 @@ void main() {
     app.db = KipuDb(NativeDatabase.memory());
   });
 
-  testWidgets('pc', (t) => _foto(t, const Size(1366, 768), 1, 'perfil-pc.png'));
+  testWidgets('pc', (t) => _foto(t, const Size(1366, 768), 2, 'perfil-pc.png'));
   testWidgets('pc lleno', (t) =>
-      _foto(t, const Size(1366, 768), 1, 'perfil-pc-lleno.png', lleno: true));
+      _foto(t, const Size(1366, 768), 2, 'perfil-pc-lleno.png', lleno: true));
   testWidgets('celular', (t) => _foto(t, const Size(390, 844), 2, 'perfil-celular.png'));
   testWidgets('celular lleno', (t) =>
       _foto(t, const Size(390, 844), 2, 'perfil-celular-lleno.png', lleno: true));

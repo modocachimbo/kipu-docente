@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:file_picker/file_picker.dart';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -18,22 +17,87 @@ import '../data/diario_db.dart' show colorTipoEvento, nombreTipoEvento;
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
+import '../widgets/descarga.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/para_hoy.dart';
 import '../widgets/ventana.dart';
 import 'apoyo_exportar.dart';
-import 'asistencia.dart' show estadosAsistencia, fechaClave;
+import 'asistencia.dart' show abrirAsistencia, estadosAsistencia, fechaClave;
 import 'cuenta.dart' show abrirMenuCuenta;
-import 'cursos.dart' show colorColegio;
+import 'cursos.dart' show colorColegio, confirmar;
+import 'diario.dart' show editarEvento;
 import 'ficha_estudiante.dart' show abrirFicha;
 import 'estudiantes.dart' show AvatarEstudiante;
+import 'registro.dart' show RegistroCurso;
 import 'shell.dart' show irASeccion;
+
+/// Sube cuando se vuelve de una pantalla abierta desde Inicio, para que
+/// los niveles y «Necesitan apoyo» se calculen con las notas nuevas.
+final _alVolver = ValueNotifier(0);
+
+/// Los datos de ejemplo reemplazan todo lo registrado: siempre se pregunta.
+Future<void> _verEjemplo(BuildContext context) async {
+  if (await confirmar(
+    context,
+    '¿Cargar datos de ejemplo?',
+    'Se borra todo lo que hayas registrado y se reemplaza por un colegio '
+        'de prueba.',
+    accion: 'Cargar ejemplo',
+  )) {
+    await cargarDatosDeEjemplo(db);
+  }
+}
 
 String _mayuscula(String s) =>
     s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-class Inicio extends StatelessWidget {
+class Inicio extends StatefulWidget {
   const Inicio({super.key});
+
+  @override
+  State<Inicio> createState() => _InicioState();
+}
+
+/// Lo que comparten «Niveles de logro» y «Necesitan apoyo».
+typedef _DatosInicio = ({
+  List<DatosCurso> datos,
+  List<Riesgo> riesgo,
+  List<CursoConColegio> cursos,
+  int anio,
+});
+
+class _InicioState extends State<Inicio> {
+  late Future<_DatosInicio> _carga = _cargar();
+
+  @override
+  void initState() {
+    super.initState();
+    _alVolver.addListener(_recargar);
+  }
+
+  @override
+  void dispose() {
+    _alVolver.removeListener(_recargar);
+    super.dispose();
+  }
+
+  void _recargar() {
+    final nueva = _cargar();
+    setState(() {
+      _carga = nueva;
+    });
+  }
+
+  Future<_DatosInicio> _cargar() async {
+    final anio = await db.verAnioActivo().first;
+    final cfg = await db.verConfigAcademica(anio).first;
+    final cursos = await db.verCursos().first;
+    // De a uno: cada curso recalcula sus promedios antes de leerlos.
+    final datos = [for (final c in cursos) await db.datosCurso(c, cfg)];
+    final riesgo = [for (final d in datos) ...enRiesgo(d, null, anio)]
+      ..sort((a, b) => b.peso.compareTo(a.peso));
+    return (datos: datos, riesgo: riesgo, cursos: cursos, anio: anio);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,9 +120,9 @@ class Inicio extends StatelessWidget {
               ],
               const _Contadores(),
               const SizedBox(height: 18),
-              _Estadisticas(enFila: ancho >= 760),
+              _Estadisticas(enFila: ancho >= 760, carga: _carga),
               const SizedBox(height: 18),
-              const _NecesitanApoyo(),
+              _NecesitanApoyo(carga: _carga),
             ];
             final lateral = <Widget>[
               if (conColumna) ...[
@@ -266,6 +330,7 @@ Future<void> _abrirFichaDe(
     periodos: config.periodos,
     color: colorColegio(colegios, c.colegio.id),
   );
+  _alVolver.value++;
 }
 
 class _CajaBuscar extends StatefulWidget {
@@ -1006,7 +1071,7 @@ class _PrimerosPasos extends StatelessWidget {
                       actual: i == siguiente,
                       onTap: () => irASeccion(pasos[i].$5),
                     ),
-                  if (r.estudiantes == 0) ...[
+                  if (r.cursos == 0 && r.estudiantes == 0) ...[
                     const Divider(height: 20),
                     Row(
                       children: [
@@ -1020,7 +1085,7 @@ class _PrimerosPasos extends StatelessWidget {
                           ),
                         ),
                         TextButton(
-                          onPressed: () => cargarDatosDeEjemplo(db),
+                          onPressed: () => _verEjemplo(context),
                           child: const Text('Ver ejemplo'),
                         ),
                       ],
@@ -1396,54 +1461,125 @@ class _Filtro<T> extends StatelessWidget {
 
 class _Estadisticas extends StatelessWidget {
   final bool enFila;
-  const _Estadisticas({required this.enFila});
+  final Future<_DatosInicio> carga;
+  const _Estadisticas({required this.enFila, required this.carga});
 
   @override
   Widget build(BuildContext context) {
     if (enFila) {
-      return const IntrinsicHeight(
+      return IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: _EstadisticaDona()),
-            SizedBox(width: 18),
-            Expanded(child: _AsistenciaSemana()),
+            Expanded(child: _EstadisticaDona(carga: carga)),
+            const SizedBox(width: 18),
+            const Expanded(child: _AsistenciaSemana()),
           ],
         ),
       );
     }
-    return const Column(
-      children: [_EstadisticaDona(), SizedBox(height: 18), _AsistenciaSemana()],
+    return Column(
+      children: [
+        _EstadisticaDona(carga: carga),
+        const SizedBox(height: 18),
+        const _AsistenciaSemana(),
+      ],
     );
   }
 }
 
-class _SinNotas extends StatelessWidget {
-  const _SinNotas();
+/// Tarjeta sin datos todavía: qué falta y un botón que lleva a hacerlo.
+class _SinDatos extends StatelessWidget {
+  final String texto;
+  final KipuIcono icono;
+  final String accion;
+  final String seccion;
+  final Color color;
+  const _SinDatos({
+    required this.texto,
+    required this.icono,
+    required this.accion,
+    required this.seccion,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 18),
+    child: Center(
+      child: Column(
+        children: [
+          Text(
+            texto,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: KipuColores.gris),
+          ),
+          const SizedBox(height: 12),
+          _BotonSuave(
+            texto: accion,
+            icono: icono,
+            color: color,
+            onTap: () => irASeccion(seccion),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Botón con fondo suave del color de su tarjeta.
+class _BotonSuave extends StatelessWidget {
+  final String texto;
+  final KipuIcono icono;
+  final Color color;
+  final VoidCallback onTap;
+
+  /// El ícono va después del texto (para «ir a»).
+  final bool alFinal;
+  const _BotonSuave({
+    required this.texto,
+    required this.icono,
+    required this.color,
+    required this.onTap,
+    this.alFinal = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 18),
-      child: Column(
-        children: [
-          const Text(
-            'Aún no hay notas registradas.',
-            style: TextStyle(color: KipuColores.gris),
+    final dibujo = KipuIcon(icono, size: 16, color: color);
+    return Material(
+      color: color.withValues(alpha: .1),
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!alFinal) ...[dibujo, const SizedBox(width: 6)],
+              Text(
+                texto,
+                style: TextStyle(
+                  color: Color.lerp(color, Colors.black, .15),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (alFinal) ...[const SizedBox(width: 4), dibujo],
+            ],
           ),
-          const SizedBox(height: 10),
-          OutlinedButton(
-            onPressed: () => cargarDatosDeEjemplo(db),
-            child: const Text('Ver con datos de ejemplo'),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
 class _EstadisticaDona extends StatefulWidget {
-  const _EstadisticaDona();
+  final Future<_DatosInicio> carga;
+  const _EstadisticaDona({required this.carga});
 
   @override
   State<_EstadisticaDona> createState() => _EstadisticaDonaState();
@@ -1454,20 +1590,31 @@ class _EstadisticaDonaState extends State<_EstadisticaDona> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<CursoConColegio>>(
-      stream: db.verCursos(),
-      builder: (context, snapCursos) {
+    return FutureBuilder<_DatosInicio>(
+      future: widget.carga,
+      builder: (context, snap) {
+        final datos = snap.data?.datos ?? const <DatosCurso>[];
         final opciones = <int, String>{
           0: 'Total',
-          for (final c in snapCursos.data ?? <CursoConColegio>[])
-            c.curso.id: '${c.curso.nombre} ${c.curso.grado} ${c.curso.seccion}',
+          for (final d in datos)
+            d.curso.curso.id:
+                '${d.curso.curso.nombre} ${d.curso.curso.grado} '
+                '${d.curso.curso.seccion}',
         };
-        if (!opciones.containsKey(_curso)) _curso = 0;
+        final curso = opciones.containsKey(_curso) ? _curso : 0;
+        // La nota del año de cada estudiante, igual que en Reportes.
+        final cuenta = distribucion([
+          for (final d in datos)
+            if (curso == 0 || d.curso.curso.id == curso)
+              ...d.notas(null).values,
+        ], _tramosNiveles());
+        // Los tramos van de C a AD.
+        final n = {
+          for (final (i, k) in _niveles.reversed.indexed) k: cuenta[i],
+        };
         return _Tarjeta(
-          child: StreamBuilder<Map<String, int>>(
-            stream: db.verNiveles(cursoId: _curso == 0 ? null : _curso),
-            builder: (context, snap) {
-              final n = snap.data ?? {};
+          child: Builder(
+            builder: (context) {
               final total = n.values.fold(0, (a, b) => a + b);
               // Con la escala AD/A/B/C no hay "aprobados": se muestra la parte
               // que alcanzó el logro esperado o destacado.
@@ -1481,15 +1628,23 @@ class _EstadisticaDonaState extends State<_EstadisticaDona> {
                     icono: KipuIcono.diana,
                     color: colorSeccion('Evaluación'),
                     accion: _Filtro<int>(
-                      valor: _curso,
+                      valor: curso,
                       opciones: opciones,
                       color: colorSeccion('Evaluación'),
                       onCambio: (v) => setState(() => _curso = v),
                     ),
                   ),
                   const SizedBox(height: 18),
-                  if (total == 0)
-                    const _SinNotas()
+                  if (!snap.hasData)
+                    const SizedBox(height: 124)
+                  else if (total == 0)
+                    _SinDatos(
+                      texto: 'Aún no hay notas registradas.',
+                      icono: KipuIcono.notas,
+                      accion: 'Poner notas',
+                      seccion: 'Mis cursos',
+                      color: colorSeccion('Evaluación'),
+                    )
                   else
                     Row(
                       children: [
@@ -1579,12 +1734,13 @@ const _nombresCortos = {
 };
 
 /// Los mismos colores que el registro de notas (Configuración › Colores).
-Color _colorNivel(String k) {
+Color _colorNivel(String k) =>
+    Color(_tramosNiveles()[3 - _niveles.indexOf(k)].color);
+
+/// Los cuatro tramos, de C a AD.
+List<TramoColor> _tramosNiveles() {
   final t = coloresNotas.value.tramos;
-  const def = ColoresNotas.tramosPorDefecto;
-  final l = t.length == 4 ? t : def;
-  final i = 3 - _niveles.indexOf(k); // los tramos van de C a AD
-  return Color(l[i].color);
+  return t.length == 4 ? t : ColoresNotas.tramosPorDefecto;
 }
 
 class _FilaNivel extends StatelessWidget {
@@ -1756,14 +1912,12 @@ class _AsistenciaSemana extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               if (total == 0)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(
-                    child: Text(
-                      'Aún no hay asistencia registrada.',
-                      style: TextStyle(color: KipuColores.gris),
-                    ),
-                  ),
+                _SinDatos(
+                  texto: 'Aún no hay asistencia esta semana.',
+                  icono: KipuIcono.asistencia,
+                  accion: 'Pasar lista',
+                  seccion: 'Asistencia',
+                  color: colorSeccion('Asistencia'),
                 )
               else ...[
                 SizedBox(
@@ -1928,38 +2082,19 @@ class _BarraDia extends StatelessWidget {
 /// Estudiantes que necesitan apoyo en el año, con los mismos criterios de
 /// Reportes. Muestra los más urgentes y descarga el PDF por colegio, grado
 /// y sección.
-class _NecesitanApoyo extends StatefulWidget {
-  const _NecesitanApoyo();
-
-  @override
-  State<_NecesitanApoyo> createState() => _NecesitanApoyoState();
-}
-
-class _NecesitanApoyoState extends State<_NecesitanApoyo> {
-  late final Future<(List<Riesgo>, List<CursoConColegio>, int)> _carga =
-      _cargar();
-
-  Future<(List<Riesgo>, List<CursoConColegio>, int)> _cargar() async {
-    final anio = await db.verAnioActivo().first;
-    final cfg = await db.verConfigAcademica(anio).first;
-    final cursos = await db.verCursos().first;
-    final r = <Riesgo>[];
-    // De a uno: cada curso recalcula sus promedios antes de leerlos.
-    for (final c in cursos) {
-      r.addAll(enRiesgo(await db.datosCurso(c, cfg), null, anio));
-    }
-    r.sort((a, b) => b.peso.compareTo(a.peso));
-    return (r, cursos, anio);
-  }
+class _NecesitanApoyo extends StatelessWidget {
+  final Future<_DatosInicio> carga;
+  const _NecesitanApoyo({required this.carga});
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder(
-      future: _carga,
+    return FutureBuilder<_DatosInicio>(
+      future: carga,
       builder: (context, snap) {
         final d = snap.data;
         if (d == null) return const SizedBox.shrink();
-        final (lista, cursos, anio) = d;
+        final (:riesgo, :cursos, :anio, datos: _) = d;
+        final lista = riesgo;
         if (cursos.every((c) => c.totalEstudiantes == 0)) {
           return const SizedBox.shrink();
         }
@@ -1972,7 +2107,9 @@ class _NecesitanApoyoState extends State<_NecesitanApoyo> {
                 titulo: 'Necesitan apoyo',
                 icono: KipuIcono.aviso,
                 color: color,
-                accion: _BotonPdf(
+                accion: _BotonSuave(
+                  texto: 'PDF',
+                  icono: KipuIcono.descargar,
                   color: color,
                   onTap: () => _descargarApoyo(context, lista, cursos, anio),
                 ),
@@ -2074,41 +2211,6 @@ class _NecesitanApoyoState extends State<_NecesitanApoyo> {
       },
     );
   }
-}
-
-class _BotonPdf extends StatelessWidget {
-  final Color color;
-  final VoidCallback onTap;
-  const _BotonPdf({required this.color, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: color.withValues(alpha: .1),
-    borderRadius: BorderRadius.circular(20),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 36),
-        padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            KipuIcon(KipuIcono.descargar, size: 17, color: color),
-            const SizedBox(width: 6),
-            Text(
-              'PDF',
-              style: TextStyle(
-                color: color,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _FilaApoyo extends StatelessWidget {
@@ -2218,23 +2320,24 @@ Future<void> _descargarApoyo(
   );
   if (r == null) return;
   final (elegidos, filtro) = r;
-  final docente = await db.leerAjuste('nombre') ?? '';
-  final bytes = await pdfApoyo(
-    lista: elegidos,
-    filtro: filtro,
-    docente: docente,
-    anio: anio,
-    firma: await db.leerFirmaDocente(),
-  );
   final nombre = filtro
       .replaceAll('·', '')
       .replaceAll(RegExp(r'[^A-Za-zÁÉÍÓÚáéíóúÑñ0-9 ]'), '')
       .trim()
       .replaceAll(RegExp(r'\s+'), '-');
-  await FilePicker.saveFile(
-    fileName: 'Necesitan-apoyo-$nombre.pdf',
-    bytes: bytes,
-    mimeType: 'application/pdf',
+  if (!context.mounted) return;
+  await descargarArchivo(
+    context,
+    nombre: 'Necesitan-apoyo-$nombre',
+    tipo: TipoArchivo.pdf,
+    que: 'Necesitan apoyo',
+    crear: () async => pdfApoyo(
+      lista: elegidos,
+      filtro: filtro,
+      docente: await db.leerAjuste('nombre') ?? '',
+      anio: anio,
+      firma: await db.leerFirmaDocente(),
+    ),
   );
 }
 
@@ -2289,26 +2392,11 @@ class _FiltroApoyoState extends State<_FiltroApoyo> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Cuadrito(KipuIcono.descargar, color, tam: 34),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text(
-                  'Descargar PDF',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: KipuColores.tinta,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Elige de quiénes. Deja «Todos» para incluir a todos.',
-            style: TextStyle(fontSize: 13, color: KipuColores.gris),
+          CabeceraVentana(
+            KipuIcono.descargar,
+            color,
+            'Descargar «Necesitan apoyo»',
+            'Elige de quiénes. «Todos» incluye a todos.',
           ),
           const SizedBox(height: 14),
           _CampoFiltro<int>(
@@ -2641,19 +2729,50 @@ class _FotoPerfilState extends State<FotoPerfil> {
 /// Hora usada por «Mis clases de hoy» (en las capturas se fija).
 DateTime Function() relojClases = DateTime.now;
 
-class _ClasesDeHoy extends StatelessWidget {
+class _ClasesDeHoy extends StatefulWidget {
   const _ClasesDeHoy();
 
   @override
+  State<_ClasesDeHoy> createState() => _ClasesDeHoyState();
+}
+
+class _ClasesDeHoyState extends State<_ClasesDeHoy> {
+  late final Timer _reloj;
+  late DateTime _ahora = relojClases();
+  late var _clases = db.verClasesDelDia(_ahora.weekday);
+  late final _colegios = db.verColegios();
+
+  @override
+  void initState() {
+    super.initState();
+    // «Ahora», la barra de avance y «En 5 min» se mueven con la hora.
+    _reloj = Timer.periodic(const Duration(seconds: 30), (_) {
+      final dia = _ahora.weekday;
+      setState(() {
+        _ahora = relojClases();
+        if (_ahora.weekday != dia) {
+          _clases = db.verClasesDelDia(_ahora.weekday);
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _reloj.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final ahora = relojClases();
+    final ahora = _ahora;
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
       ),
       child: StreamBuilder<List<(Horario, CursoConColegio)>>(
-        stream: db.verClasesDelDia(ahora.weekday),
+        stream: _clases,
         builder: (context, snap) {
           final clases = snap.data ?? [];
           final dia = _mayuscula(DateFormat('EEEE', 'es_PE').format(ahora));
@@ -2664,26 +2783,32 @@ class _ClasesDeHoy extends StatelessWidget {
                 titulo: 'Mis clases de hoy',
                 icono: KipuIcono.horario,
                 color: colorSeccion('Horario'),
-                accion: Text(
-                  clases.isEmpty
-                      ? dia
-                      : '$dia · ${clases.length} '
-                            '${clases.length == 1 ? 'clase' : 'clases'}',
-                  style: const TextStyle(color: KipuColores.gris, fontSize: 13),
-                ),
+                accion: clases.isEmpty
+                    ? Text(
+                        dia,
+                        style: const TextStyle(
+                          color: KipuColores.gris,
+                          fontSize: 13,
+                        ),
+                      )
+                    : _BotonSuave(
+                        texto: 'Horario',
+                        icono: KipuIcono.derecha,
+                        alFinal: true,
+                        color: colorSeccion('Horario'),
+                        onTap: () => irASeccion('Horario'),
+                      ),
               ),
               if (clases.isEmpty)
                 _SinClases(ahora: ahora)
               else
                 StreamBuilder<List<Colegio>>(
-                  stream: db.verColegios(),
+                  stream: _colegios,
                   builder: (context, cols) => Padding(
                     padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF6F6FA),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
+                    child: Material(
+                      color: const Color(0xFFF6F6FA),
+                      borderRadius: BorderRadius.circular(16),
                       clipBehavior: Clip.antiAlias,
                       child: Column(
                         children: [
@@ -2794,7 +2919,16 @@ class _FilaClase extends StatelessWidget {
     final falta = ini.difference(ahora).inMinutes;
     String hora(String t) =>
         DateFormat('h:mm', 'en_US').format(DateFormat('HH:mm').parse(t));
-    return Container(
+    // Tocar la clase abre su registro de notas.
+    return InkWell(
+      onTap: () async {
+        await Navigator.push<void>(
+          context,
+          MaterialPageRoute(builder: (_) => RegistroCurso(datos: datos)),
+        );
+        _alVolver.value++;
+      },
+      child: Ink(
       color: enCurso ? color.withValues(alpha: .08) : null,
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       child: Column(
@@ -2865,7 +2999,7 @@ class _FilaClase extends StatelessWidget {
               const SizedBox(width: 8),
               if (enCurso || terminada)
                 _EstadoAsistenciaClase(
-                  cursoId: datos.curso.id,
+                  datos: datos,
                   fecha: fechaClave(ahora),
                   enCurso: enCurso,
                 )
@@ -2911,6 +3045,7 @@ class _FilaClase extends StatelessWidget {
           ],
         ],
       ),
+      ),
     );
   }
 }
@@ -2941,34 +3076,47 @@ class _PastillaClase extends StatelessWidget {
 
 /// ¿Ya se tomó asistencia hoy en esta clase? Si falta, lleva a tomarla.
 class _EstadoAsistenciaClase extends StatelessWidget {
-  final int cursoId;
+  final CursoConColegio datos;
   final String fecha;
   final bool enCurso;
   const _EstadoAsistenciaClase({
-    required this.cursoId,
+    required this.datos,
     required this.fecha,
     required this.enCurso,
   });
 
+  VoidCallback _abrir(BuildContext context) => () async {
+    await abrirAsistencia(context, datos);
+    _alVolver.value++;
+  };
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<Map<int, String>>(
-      stream: db.verAsistencia(cursoId, fecha),
+      stream: db.verAsistencia(datos.curso.id, fecha),
       builder: (context, snap) {
         if (!snap.hasData) return const SizedBox(width: 30);
         final verde = estadosAsistencia[0].color;
         if (snap.data!.isNotEmpty) {
           return Tooltip(
-            message: 'Asistencia tomada',
-            child: Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                gradient: degradadoSeccion(verde),
-                shape: BoxShape.circle,
-              ),
-              child: const Center(
-                child: KipuIcon(KipuIcono.check, size: 16, color: Colors.white),
+            message: 'Asistencia tomada · tócala para corregirla',
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _abrir(context),
+              child: Ink(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  gradient: degradadoSeccion(verde),
+                  shape: BoxShape.circle,
+                ),
+                child: const Center(
+                  child: KipuIcon(
+                    KipuIcono.check,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                ),
               ),
             ),
           );
@@ -2982,7 +3130,7 @@ class _EstadoAsistenciaClase extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
-              onTap: () => irASeccion('Asistencia'),
+              onTap: _abrir(context),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -3172,14 +3320,12 @@ class _MiCalendarioState extends State<MiCalendario> {
                     ),
                     const SizedBox(height: 10),
                     if (eventos.isEmpty)
-                      _SinEventos(color: color)
+                      _SinEventos(color: color, dia: _dia)
                     else
-                      Container(
+                      Material(
                         clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF6F6FA),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
+                        color: const Color(0xFFF6F6FA),
+                        borderRadius: BorderRadius.circular(16),
                         child: Column(
                           children: [
                             for (var i = 0; i < eventos.length; i++) ...[
@@ -3205,23 +3351,30 @@ class _MiCalendarioState extends State<MiCalendario> {
                         ),
                       ),
                     const SizedBox(height: 6),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () => irASeccion('Mi diario'),
-                        style: TextButton.styleFrom(foregroundColor: color),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Ver mi calendario',
-                              style: TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                            SizedBox(width: 4),
-                            KipuIcon(KipuIcono.derecha, size: 16),
-                          ],
+                    const SizedBox(height: 4),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        // Con el día vacío ya hay un botón grande.
+                        if (eventos.isEmpty)
+                          const SizedBox.shrink()
+                        else
+                          _BotonSuave(
+                            texto: 'Agregar',
+                            icono: KipuIcono.agregar,
+                            color: color,
+                            onTap: () => editarEvento(context, fecha: _dia),
+                          ),
+                        _BotonSuave(
+                          texto: 'Ver calendario',
+                          icono: KipuIcono.derecha,
+                          alFinal: true,
+                          color: color,
+                          onTap: () => irASeccion('Mi diario'),
                         ),
-                      ),
+                      ],
                     ),
                   ],
                 );
@@ -3413,7 +3566,8 @@ class _AccionChica extends StatelessWidget {
 
 class _SinEventos extends StatelessWidget {
   final Color color;
-  const _SinEventos({required this.color});
+  final DateTime dia;
+  const _SinEventos({required this.color, required this.dia});
 
   @override
   Widget build(BuildContext context) => Container(
@@ -3451,7 +3605,7 @@ class _SinEventos extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         FilledButton.icon(
-          onPressed: () => irASeccion('Mi diario'),
+          onPressed: () => editarEvento(context, fecha: dia),
           style: FilledButton.styleFrom(
             backgroundColor: color,
             foregroundColor: Colors.white,
@@ -3663,7 +3817,10 @@ class _FilaEvento extends StatelessWidget {
           ).format(DateFormat('HH:mm').parse(evento.hora!)).toLowerCase();
     return Opacity(
       opacity: pasado ? .5 : 1,
-      child: Padding(
+      // Los cumpleaños salen de la ficha: aquí no se editan.
+      child: InkWell(
+        onTap: cumple ? null : () => editarEvento(context, evento: evento),
+        child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         child: Row(
           children: [
@@ -3707,6 +3864,7 @@ class _FilaEvento extends StatelessWidget {
               ),
           ],
         ),
+      ),
       ),
     );
   }

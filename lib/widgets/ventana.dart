@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'cuadrito.dart';
 import 'kipu_icono.dart';
 
 /// Ventana centrada con cabecera en el color general de la app.
@@ -130,3 +131,50 @@ Future<T?> ventanaCentrada<T>({
     ),
   ),
 );
+
+/// Cabecera blanca de una ventana: ícono de color, título y cerrar.
+class CabeceraVentana extends StatelessWidget {
+  final KipuIcono icono;
+  final Color color;
+  final String titulo;
+  final String subtitulo;
+  const CabeceraVentana(
+    this.icono,
+    this.color,
+    this.titulo,
+    this.subtitulo, {
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Cuadrito(icono, color, tam: 42),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              titulo,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+            ),
+            Text(
+              subtitulo,
+              style: const TextStyle(fontSize: 13, color: KipuColores.gris),
+            ),
+          ],
+        ),
+      ),
+      IconButton(
+        tooltip: 'Cerrar',
+        onPressed: () => Navigator.pop(context),
+        icon: const KipuIcon(
+          KipuIcono.cerrar,
+          size: 20,
+          color: KipuColores.gris,
+        ),
+      ),
+    ],
+  );
+}

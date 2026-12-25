@@ -504,6 +504,47 @@ const etiquetasCotejo = [
   ]),
 ];
 
+/// Reparte [total] en proporción a [pesos], en múltiplos de [paso], para que
+/// la suma sea exacta. Cada uno recibe al menos un [paso]; si no alcanza,
+/// se usa un paso más chico.
+List<double> repartir(List<double> pesos, double total, double paso) {
+  if (pesos.isEmpty) return const [];
+  while (pesos.length * paso > total) {
+    paso /= 10;
+  }
+  final suma = pesos.fold<double>(0, (s, p) => s + math.max(0, p));
+  final unidades = (total / paso).round() - pesos.length;
+  final ideal = [
+    for (final p in pesos)
+      suma <= 0
+          ? unidades / pesos.length
+          : math.max(0, math.max(0, p) / suma * (unidades + pesos.length) - 1)
+                .toDouble(),
+  ];
+  final r = [for (final x in ideal) x.floor()];
+  // Lo que falta va a los que más perdieron al redondear.
+  final orden = [for (var i = 0; i < pesos.length; i++) i]
+    ..sort((a, b) {
+      final c = (ideal[b] - r[b]).compareTo(ideal[a] - r[a]);
+      return c != 0 ? c : a.compareTo(b);
+    });
+  var falta = unidades - r.fold<int>(0, (s, x) => s + x);
+  for (var i = 0; falta > 0; i++, falta--) {
+    r[orden[i % orden.length]]++;
+  }
+  // Los mínimos pudieron pasarse: se quita a los que más tienen.
+  for (; falta < 0; falta++) {
+    var m = 0;
+    for (var i = 1; i < r.length; i++) {
+      if (r[i] > r[m]) m = i;
+    }
+    r[m]--;
+  }
+  return [
+    for (final x in r) double.parse(((x + 1) * paso).toStringAsFixed(4)),
+  ];
+}
+
 // ───────────────────────────── Evaluar ─────────────────────────────
 
 /// Marca de «No observado» en un ítem.
@@ -834,7 +875,8 @@ const carpetasIniciales = [
   (Carpeta('actitudes', 'Actitudes', 0xFFE5508E), ['actitud', 'participacion', 'convivencia', 'coevaluacion', 'autoevaluacion', 'metacognicion', 'caritas', 'seguridad']),
 ];
 
-String _sinTildes(String s) {
+/// En minúsculas y sin tildes, para buscar.
+String sinTildes(String s) {
   const de = 'áéíóúüñÁÉÍÓÚÜÑ', a = 'aeiouunAEIOUUN';
   var r = s;
   for (var i = 0; i < de.length; i++) {
@@ -850,14 +892,14 @@ String carpetaSugerida(Instrumento i, List<Carpeta> carpetas) {
   if (i.tipo == TipoInstrumento.prueba && ids.contains('examenes')) {
     return 'examenes';
   }
-  final texto = _sinTildes('${i.nombre} ${i.descripcion}');
+  final texto = sinTildes('${i.nombre} ${i.descripcion}');
   for (final (c, palabras) in carpetasIniciales) {
     if (!ids.contains(c.id)) continue;
     if (palabras.any(texto.contains)) return c.id;
   }
   // También por el nombre de una carpeta creada por el docente.
   for (final c in carpetas) {
-    final n = _sinTildes(c.nombre);
+    final n = sinTildes(c.nombre);
     if (n.length >= 4 && texto.contains(n)) return c.id;
   }
   return '';

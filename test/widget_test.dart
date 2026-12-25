@@ -1,3 +1,4 @@
+import 'package:excel/excel.dart' show Excel, TextCellValue;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kipu/data/registro.dart';
 import 'package:kipu/data/paises.dart';
@@ -17,12 +18,38 @@ void main() {
     expect(apellidoCorto('QUISPE'), 'Quispe');
   });
 
-  test('la plantilla de Excel se vuelve a leer', () {
-    final filas = leerExcel(plantillaExcel());
+  test('la plantilla de Excel se vuelve a leer, sin su fila de ejemplo', () {
+    expect(leerExcel(plantillaExcel()), isEmpty);
+    final x = Excel.decodeBytes(plantillaExcel());
+    x.tables.values.first.appendRow([
+      for (final t in ['RIVERA DÍAZ', 'Luna', '70000001', 'Ana', '987654321'])
+        TextCellValue(t),
+    ]);
+    final filas = leerExcel(x.encode()!);
     expect(filas, hasLength(1));
-    expect(filas.first.apellidos, 'QUISPE MAMANI');
-    expect(filas.first.nombres, 'Luz Angélica');
+    expect(filas.first.apellidos, 'RIVERA DÍAZ');
+    expect(filas.first.nombres, 'Luna');
     expect(filas.first.telefono, '987654321');
+  });
+
+  test('lista pegada: numeración, columnas de SIAGIE y títulos', () {
+    final r = leerLista(
+      'APELLIDOS Y NOMBRES\n'
+      '1. QUISPE MAMANI, Luz\n'
+      '2\tRIVERA DÍAZ\tLuna\t70000001\n'
+      '3\tROJAS\tPAZ\tAna María\n'
+      '\n'
+      'TORRES VEGA',
+    );
+    expect(
+      [for (final f in r) (f.apellidos, f.nombres, f.dni)],
+      [
+        ('QUISPE MAMANI', 'Luz', null),
+        ('RIVERA DÍAZ', 'Luna', '70000001'),
+        ('ROJAS PAZ', 'Ana María', null),
+        ('TORRES VEGA', '', null),
+      ],
+    );
   });
 
   test('media de la columna según la escala', () {

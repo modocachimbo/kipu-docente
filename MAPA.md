@@ -39,31 +39,32 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `demo.dart`, `demo_elite.dart`, `demo_planificacion.dart`: datos de ejemplo (cuenta de prueba).
 
 ## Pantallas (lib/screens)
-- `entrada.dart`: crear cuenta, iniciar sesión, cuenta de prueba, ElegirPlan.
-- `bienvenida.dart`: completar perfil (paso 2 de 2; PC en tarjeta con vista previa a la izquierda) y editar perfil. Capturas: `tool/capturas/perfil_test.dart`.
-- `inicio.dart`: Inicio (encabezado con buscador de estudiantes que abre su ficha, `BotonCampana` y `FotoPerfil` con insignia de verificado si hay plan pagado; «Empieza en 3 pasos», clases de hoy, contadores, estadísticas, banner con frase del día de `data/frases.dart`, `MiCalendario` con semana, selector de mes y agenda del día). Capturas: `tool/capturas/inicio_test.dart` y `calendario_test.dart`.
+- `entrada.dart`: crear cuenta, iniciar sesión, cuenta de prueba, ElegirPlan. Capturas: `tool/capturas/login_test.dart`.
+- `bienvenida.dart`: completar perfil (paso 2 de 2; PC en tarjeta sobre el fondo de color, con vista previa a la izquierda) y editar perfil. Capturas: `tool/capturas/perfil_test.dart`.
+- `inicio.dart`: Inicio (`_InicioState` carga una vez los datos de Reportes para Niveles de logro y Necesitan apoyo; encabezado con buscador de estudiantes que abre su ficha, `BotonCampana` y `FotoPerfil` con insignia de verificado si hay plan pagado; «Empieza en 3 pasos», clases de hoy, contadores, estadísticas, banner con frase del día de `data/frases.dart`, `MiCalendario` con semana, selector de mes y agenda del día). Capturas: `tool/capturas/inicio_test.dart` y `calendario_test.dart`.
 - `cuenta.dart`: menú de cuenta (íconos de color), Mi perfil (cabecera, números, mis datos, datos profesionales, firma, cuenta), borrar cuenta, planes, PantallaLegal. Capturas: `tool/capturas/mi_perfil_test.dart`.
 - `configuracion.dart`: Configuración › General.
-- `mas_ajustes.dart`: tamaño de letra, PIN, «Muy pronto».
+- `mas_ajustes.dart`: tamaño de letra y PIN. `pin.dart`: pantalla de bloqueo, elegir y pedir el PIN (`TecladoPin`). Capturas: `tool/capturas/importar_ajustes_test.dart` (también importar estudiantes).
 - `config_academica.dart`: año (semanas y días de clase), periodos («Repartir el año» si faltan fechas), escalas (vista previa al crear), promedio y redondeo. Capturas: `tool/capturas/academica_test.dart`.
 - `competencias.dart`: competencias y criterios por nivel (empieza en el nivel de Mi perfil), con los instrumentos listos de cada una (ver y agregar a Mi biblioteca).
 - `cursos.dart`: colegios y cursos (crear y editar).
-- `estudiantes.dart`: avatar del estudiante.
-- `ficha_estudiante.dart`: ficha del estudiante (datos, notas, asistencia).
-- `registro.dart` (6.7k líneas): registro auxiliar: hojas, columnas, notas, conducta. Usa grep siempre.
+- `estudiantes.dart`: avatar e importar estudiantes (pegar lista con `leerLista`, Excel; se revisa antes de guardar; `agregarEstudiantes` no repite).
+- `ficha_estudiante.dart`: ficha del estudiante (datos, notas, asistencia). El acceso a la app de estudio está oculto con `appEstudioActiva`. Capturas: `tool/capturas/ficha_test.dart`.
+- `registro.dart` (6.7k líneas): registro auxiliar: hojas, columnas, notas, conducta. Barra en `_Cabecera`; opciones en `_opciones` (botón + abajo). Usa grep siempre. Capturas: `tool/capturas/registro_test.dart`, `registro_ventanas_test.dart` (poner nota, columna, equipos, colores) y `registro_calculo_test.dart` (columna calculada, descarga).
 - `registro_exportar.dart`: registro a PDF/Excel.
 - `calculo_form.dart`: editor de columnas calculadas.
-- `evaluacion.dart`, `instrumento_editor.dart`, `instrumento_pdf.dart`: evaluación con instrumentos; editor; PDF.
+- `evaluacion.dart`, `instrumento_editor.dart`, `instrumento_pdf.dart`: evaluación con instrumentos; editor (rúbrica en tabla en PC y en tarjetas en el celular) y pantalla para evaluar; PDF. Capturas: `tool/capturas/instrumentos_test.dart`.
 - `asistencia.dart`, `asistencia_exportar.dart`: pasar lista; reporte de asistencia.
 - `horario.dart`, `horario_datos.dart`, `horario_exportar.dart`: horario semanal; filas; PDF.
-- `planificacion.dart`, `planificacion_unidad.dart`, `planificacion_exportar.dart`: vistas Año y Semana; ficha de la unidad; descargar.
+- `planificacion.dart`, `planificacion_unidad.dart`, `planificacion_exportar.dart`: vistas Año y Semana; ficha de la unidad; descargar. Capturas de descargas: `tool/capturas/descargas_test.dart`.
 - `diario.dart`, `diario_estudiantes.dart`: Mi diario (agenda, pendientes, anecdotario); evidencias por estudiante.
 - `reportes.dart`, `reportes_exportar.dart`: reportes con gráficos; PDF/Excel.
 - `apoyo_exportar.dart`: PDF «Necesitan apoyo» por colegio, grado y sección (`pdfApoyo`, `criteriosApoyo`); la tarjeta está en Inicio y usa `enRiesgo` de Reportes.
-- `copias.dart`: pantalla de copias de seguridad y Google Drive.
+- `copias.dart`: Sincronizar: copias de seguridad y Google Drive (en la web sin Drive solo ofrece descargar). Capturas: `tool/capturas/copias_test.dart`.
+- `ayuda.dart`: `mostrarAyuda`: temas que abren su sección y correo de soporte.
 
 ## Widgets (lib/widgets)
-- `kipu_icono.dart`: íconos propios. `graficos.dart`: dona y barras. `calendario_rango.dart`: elegir rango de fechas. `selector_color.dart`: colores y segmentos. `ventana.dart`: diálogo con cabecera.
+- `kipu_icono.dart`: íconos propios. `graficos.dart`: dona y barras. `calendario_rango.dart`: elegir rango de fechas. `selector_color.dart`: colores y segmentos. `ventana.dart`: diálogo con cabecera (`CabeceraVentana`). `fondo_kipu.dart`: fondo de color, logo blanco, tarjeta (PC) y hoja (celular) de entrada, bienvenida y bloqueo. `descarga.dart`: `descargarArchivo`, toda descarga PDF/Excel pasa por aquí (avisos y errores).
 
 ## Marca
 - `assets/logo/`: logo SVG (horizontal, horizontal blanco, vertical, ícono). Lo usa `entrada.dart` con flutter_svg.

@@ -178,6 +178,18 @@ ThemeData kipuTema() {
         const TextStyle(fontFamily: 'Outfit', fontSize: 12),
       ),
     ),
+    // Todas las ventanas de aviso: blancas, sin tinte morado.
+    dialogTheme: DialogThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      titleTextStyle: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        color: KipuColores.tinta,
+      ),
+    ),
     // Todos los menús ⋮ de la app: blancos, redondeados y debajo del botón.
     popupMenuTheme: PopupMenuThemeData(
       color: Colors.white,

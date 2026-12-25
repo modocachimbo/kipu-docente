@@ -205,9 +205,18 @@ class ServicioCopias {
     );
   }
 
+  /// En la web, descargar el archivo cuenta como la última copia.
+  Future<void> anotarDescarga() async {
+    estado.value = estado.value.con(ultima: DateTime.now());
+    await _guardarEstado();
+  }
+
   Future<void> cambiarAjustes(AjustesCopias a) async {
     ajustes.value = a;
     await _db?.guardarAjuste(_claveAjustes, a.aTexto());
+    // Al apagarla, tampoco sale la que ya estaba en camino.
+    if (!a.automatica) _espera?.cancel();
+    _programar();
   }
 
   void _programar() {
