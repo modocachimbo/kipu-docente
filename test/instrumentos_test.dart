@@ -6,6 +6,23 @@ import 'package:kipu/data/instrumentos_ejemplos.dart';
 import 'package:kipu/data/instrumentos_excel.dart';
 import 'package:kipu/data/paises.dart';
 
+/// CSV de un instrumento (punto y coma, para Excel en español).
+String csvDeInstrumento(Instrumento ins) {
+  String esc(Object? v) {
+    var t = v is double
+        ? (v == v.roundToDouble() ? '${v.round()}' : '$v')
+        : '${v ?? ''}';
+    if (t.contains(';') || t.contains('"') || t.contains('\n')) {
+      t = '"${t.replaceAll('"', '""')}"';
+    }
+    return t;
+  }
+
+  return [
+    for (final f in filasDeInstrumento(ins)) f.map(esc).join(';'),
+  ].join('\r\n');
+}
+
 void main() {
   final cneb = peru.escalas.firstWhere((e) => e.id == 'cneb');
   final vigesimal = peru.escalas.firstWhere((e) => e.id == 'vigesimal');
@@ -205,8 +222,6 @@ void main() {
 
   test('tramos por defecto y validación', () {
     expect(tramosPorDefecto(cneb), [90, 70, 55]);
-    expect(describirTramos(cneb, [90, 70, 55]),
-        'AD ≥ 90 % · A ≥ 70 % · B ≥ 55 % · C < 55 %');
     expect(validarTramos([90, 70, 55]), isNull);
     expect(validarTramos([70, 90, 55]), isNotNull);
     expect(validarTramos([120, 70, 55]), isNotNull);

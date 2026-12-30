@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../data/academico.dart';
-import '../data/cuenta.dart' show CuentaDb, FirmaDocente;
+import '../data/cuenta.dart' show CuentaDb;
 import '../data/database.dart';
 import '../data/registro.dart';
 import '../main.dart';
