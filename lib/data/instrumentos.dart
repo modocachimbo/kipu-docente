@@ -794,18 +794,6 @@ String describirResultado(Instrumento ins, Resultado r) {
   return 'Nivel medio $txt de $niveles$pts · $pct$extra';
 }
 
-/// Texto de los tramos para mostrar: «AD ≥ 90 % · A ≥ 70 % · …».
-String describirTramos(Escala e, List<double> t) {
-  final p = <String>[];
-  for (var i = 0; i < e.valores.length; i++) {
-    final c = e.valores[i].codigo;
-    p.add(
-      i < t.length ? '$c ≥ ${t[i].round()} %' : '$c < ${t.isEmpty ? 100 : t.last.round()} %',
-    );
-  }
-  return p.join(' · ');
-}
-
 /// Revisa que los tramos bajen de mayor a menor y estén entre 1 y 100.
 String? validarTramos(List<double> t) {
   for (var i = 0; i < t.length; i++) {

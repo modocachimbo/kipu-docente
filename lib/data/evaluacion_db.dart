@@ -273,10 +273,6 @@ extension EvaluacionDb on KipuDb {
 
   // Conversión a la escala
 
-  Stream<List<double>> verTramos(Escala e) => verAjuste(
-    'tramos_${e.id}',
-  ).map((v) => _tramos(v, e));
-
   Future<List<double>> leerTramos(Escala e) async =>
       _tramos(await leerAjuste('tramos_${e.id}'), e);
 

@@ -316,8 +316,6 @@ String aSalida(
 
 // ───────────────────────────── Fórmula ─────────────────────────────
 
-const operadores = {'+', '-', '*', '/', '(', ')'};
-
 bool esColumna(String t) => t.startsWith('c:');
 int? idDeToken(String t) => esColumna(t) ? int.tryParse(t.substring(2)) : null;
 

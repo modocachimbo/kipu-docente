@@ -822,64 +822,6 @@ class KipuDb extends _$KipuDb {
 
   // Notas y estadística
 
-  /// Estudiante con más AD (para "Destacado del periodo").
-  Stream<(Estudiante, CursoConColegio?)?> verDestacado() {
-    final ads = notas.id.count();
-    final q =
-        select(estudiantes).join([
-            innerJoin(notas, notas.estudianteId.equalsExp(estudiantes.id)),
-          ])
-          ..where(notas.nota.equals('AD'))
-          ..addColumns([ads])
-          ..groupBy([estudiantes.id])
-          ..orderBy([OrderingTerm.desc(ads)])
-          ..limit(1);
-    return q.watchSingleOrNull().asyncMap((f) async {
-      if (f == null) return null;
-      final e = f.readTable(estudiantes);
-      final cursos = await verCursos().first;
-      final c = cursos.where((c) => c.curso.id == e.cursoId).firstOrNull;
-      return (e, c);
-    });
-  }
-
-  /// Estudiantes con más calificaciones en C y más faltas.
-  Stream<
-    List<({Estudiante estudiante, CursoConColegio? curso, int c, int faltas})>
-  >
-  verNecesitanApoyo({int limite = 4}) {
-    final q = customSelect(
-      'SELECT e.id, '
-      '(SELECT COUNT(*) FROM notas n WHERE n.estudiante_id = e.id AND n.nota = \'C\') AS c, '
-      '(SELECT COUNT(*) FROM asistencias a WHERE a.estudiante_id = e.id AND a.estado = \'F\') AS f '
-      'FROM estudiantes e '
-      'ORDER BY (c * 2 + f) DESC, e.apellidos LIMIT ?',
-      variables: [Variable.withInt(limite)],
-      readsFrom: {estudiantes, notas, asistencias},
-    );
-    return q.watch().asyncMap((filas) async {
-      final cursos = await verCursos().first;
-      final lista =
-          <
-            ({Estudiante estudiante, CursoConColegio? curso, int c, int faltas})
-          >[];
-      for (final f in filas) {
-        final c = f.read<int>('c'), faltas = f.read<int>('f');
-        if (c + faltas == 0) continue;
-        final e = await (select(
-          estudiantes,
-        )..where((x) => x.id.equals(f.read<int>('id')))).getSingle();
-        lista.add((
-          estudiante: e,
-          curso: cursos.where((x) => x.curso.id == e.cursoId).firstOrNull,
-          c: c,
-          faltas: faltas,
-        ));
-      }
-      return lista;
-    });
-  }
-
   /// Conteo de estados de asistencia por fecha entre dos días.
   Stream<Map<String, Map<String, int>>> verAsistenciaRango(
     String desde,
@@ -1289,11 +1231,6 @@ class KipuDb extends _$KipuDb {
 
   Future<void> borrarConducta(int id) =>
       (delete(conductas)..where((c) => c.id.equals(id))).go();
-
-  Future<void> guardarFoto(int estudianteId, Uint8List? foto) =>
-      (update(estudiantes)..where((e) => e.id.equals(estudianteId))).write(
-        EstudiantesCompanion(foto: Value(foto)),
-      );
 
   /// Borra todo (colegios, cursos, estudiantes, asistencia, notas, eventos).
   Future<void> borrarTodo() => transaction(() async {

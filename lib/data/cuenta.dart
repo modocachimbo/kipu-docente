@@ -71,13 +71,6 @@ class Cuenta {
     respuesta: respuesta ?? this.respuesta,
   );
 
-  String get nombreProveedor => switch (proveedor) {
-    'google' => 'Google',
-    'facebook' => 'Facebook',
-    'demo' => 'la cuenta de prueba',
-    _ => 'tu correo',
-  };
-
   Map<String, dynamic> aJson() => {
     'proveedor': proveedor,
     'nombre': nombre,

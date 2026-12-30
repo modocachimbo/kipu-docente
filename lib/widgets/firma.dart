@@ -223,27 +223,3 @@ class _PintorFirma extends CustomPainter {
   @override
   bool shouldRepaint(_PintorFirma old) => true;
 }
-
-/// Vista pequeña de la firma guardada (o «Agregar» si no hay).
-class VistaFirma extends StatelessWidget {
-  const VistaFirma({super.key});
-
-  @override
-  Widget build(BuildContext context) => StreamBuilder<Uint8List?>(
-    stream: db.verFirma(),
-    builder: (context, s) => s.data == null
-        ? Text(
-            'Agregar',
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w500,
-              color: KipuColores.morado,
-            ),
-          )
-        : SizedBox(
-            height: 30,
-            width: 90,
-            child: Image.memory(s.data!, fit: BoxFit.contain),
-          ),
-  );
-}

@@ -119,9 +119,6 @@ extension DiarioDb on KipuDb {
   Future<void> borrarEvento(int id) =>
       (delete(eventos)..where((e) => e.id.equals(id))).go();
 
-  Future<Evento?> leerEvento(int id) =>
-      (select(eventos)..where((e) => e.id.equals(id))).getSingleOrNull();
-
   /// Todos los eventos (para calcular los avisos).
   Stream<List<Evento>> verTodosEventos() => select(eventos).watch();
 

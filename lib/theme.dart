@@ -94,12 +94,6 @@ class KipuColores {
     [Color(0xFF3FB8E8), Color(0xFF8AD8F5)],
     [Color(0xFF2FCB9C), Color(0xFF6FE3BE)],
   ];
-
-  // Escala MINEDU
-  static const ad = Color(0xFF7C6CF2);
-  static const a = Color(0xFF4F7CF5);
-  static const b = Color(0xFF3FB8E8);
-  static const c = Color(0xFF2FCB9C);
 }
 
 ThemeData kipuTema() {

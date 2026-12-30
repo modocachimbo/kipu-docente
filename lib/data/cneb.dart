@@ -779,11 +779,6 @@ final List<Instrumento> coleccionCneb = () {
   return r;
 }();
 
-/// Para pruebas: qué competencias tienen contenido en cada nivel.
-Set<(String, String)> get competenciasConInstrumentos => {
-  for (final d in _defs) (d.comp, d.nivel),
-};
-
 /// Un criterio (capacidad) de una competencia en un nivel: qué se evalúa,
 /// qué hace el estudiante cuando lo logra y qué suma en el logro destacado.
 class CriterioCneb {

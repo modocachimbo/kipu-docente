@@ -10,7 +10,6 @@ import '../theme.dart';
 import '../widgets/cuadrito.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/ventana.dart';
-import 'bienvenida.dart' show EditarPerfil;
 import 'cuenta.dart';
 import 'cursos.dart' show confirmar;
 import 'diario.dart' show ajustesAvisos;
@@ -299,7 +298,6 @@ class _Tarjeta extends StatelessWidget {
   final String texto;
   final String? etiqueta;
   final bool rojo;
-  final bool gris;
   final VoidCallback? onTap;
 
   final Color color;
@@ -311,7 +309,6 @@ class _Tarjeta extends StatelessWidget {
     required this.texto,
     this.etiqueta,
     this.rojo = false,
-    this.gris = false,
     this.onTap,
   });
 
@@ -323,83 +320,71 @@ class _Tarjeta extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
-        child: Opacity(
-          opacity: gris ? .6 : 1,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Cuadrito(icono, color, tam: 44),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        titulo,
-                        style: TextStyle(
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w600,
-                          color: rojo ? color : KipuColores.tinta,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Cuadrito(icono, color, tam: 44),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      titulo,
+                      style: TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w600,
+                        color: rojo ? color : KipuColores.tinta,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      texto,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        color: KipuColores.gris,
+                        height: 1.35,
+                      ),
+                    ),
+                    if (etiqueta != null) ...[
+                      const SizedBox(height: 7),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD9F4EC),
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          etiqueta!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF16A37F),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        texto,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          color: KipuColores.gris,
-                          height: 1.35,
-                        ),
-                      ),
-                      if (etiqueta != null) ...[
-                        const SizedBox(height: 7),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: gris
-                                ? const Color(0xFFEEEDF3)
-                                : const Color(0xFFD9F4EC),
-                            borderRadius: BorderRadius.circular(7),
-                          ),
-                          child: Text(
-                            etiqueta!,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: gris
-                                  ? KipuColores.gris
-                                  : const Color(0xFF16A37F),
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
-                  ),
+                  ],
                 ),
-                if (onTap != null)
-                  const KipuIcon(
-                    KipuIcono.flecha,
-                    size: 18,
-                    color: KipuColores.gris,
-                  ),
-              ],
-            ),
+              ),
+              if (onTap != null)
+                const KipuIcon(
+                  KipuIcono.flecha,
+                  size: 18,
+                  color: KipuColores.gris,
+                ),
+            ],
           ),
         ),
       ),
     );
   }
 }
-
-Future<void> editarPerfil(BuildContext context) => Navigator.push(
-  context,
-  MaterialPageRoute(builder: (_) => const EditarPerfil()),
-);
 
 Future<void> elegirEstilo(BuildContext context) async {
   final elegido = await showDialog<KipuEstilo>(

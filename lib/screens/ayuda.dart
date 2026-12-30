@@ -163,8 +163,20 @@ class _SoporteState extends State<_Soporte> {
   bool _copiado = false;
 
   Future<void> _copiar() async {
-    await Clipboard.setData(const ClipboardData(text: correoContacto));
-    if (mounted) setState(() => _copiado = true);
+    try {
+      await Clipboard.setData(const ClipboardData(text: correoContacto));
+      if (mounted) setState(() => _copiado = true);
+    } catch (_) {
+      // El navegador puede negar el permiso para copiar.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('No se pudo copiar. Escríbenos a $correoContacto'),
+          ),
+        );
+    }
   }
 
   /// Abre el correo; si el equipo no tiene ninguno, copia la dirección.

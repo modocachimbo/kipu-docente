@@ -407,23 +407,6 @@ List<List<String>> leerCsv(String texto) {
   return filas;
 }
 
-/// CSV de un instrumento (punto y coma, para Excel en español).
-String csvDeInstrumento(Instrumento ins) {
-  String esc(Object? v) {
-    var t = v is double
-        ? (v == v.roundToDouble() ? '${v.round()}' : '$v')
-        : '${v ?? ''}';
-    if (t.contains(';') || t.contains('"') || t.contains('\n')) {
-      t = '"${t.replaceAll('"', '""')}"';
-    }
-    return t;
-  }
-
-  return [
-    for (final f in filasDeInstrumento(ins)) f.map(esc).join(';'),
-  ].join('\r\n');
-}
-
 double? _numero(String s) => double.tryParse(s.replaceAll(',', '.').replaceAll('%', '').trim());
 
 /// Arma el instrumento a partir de las filas. Explica cada problema con el
