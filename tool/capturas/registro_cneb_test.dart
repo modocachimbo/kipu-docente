@@ -139,14 +139,16 @@ void main() {
 
     testWidgets('nivel de logro $n', (t) async {
       await abrir(t, tam, dpr);
+      await t.tap(find.textContaining('C2').first);
+      await esperar(t, 4);
       if (n == 'celular') {
-        await t.tap(find.text('C2'));
-        await esperar(t, 4);
-        await t.drag(find.text('F2'), const Offset(-300, 0));
+        await t.drag(find.text('F2'), const Offset(-400, 0));
         await esperar(t, 4);
       }
+      await foto(t, 'conclusiones-$n');
+      debugDisableShadows = false;
       // Un estudiante en inicio, que ya tiene su conclusión.
-      await t.tap(find.text('C').first);
+      await t.tap(find.textContaining('Reconoce las ideas').first);
       await esperar(t, 4);
       expect(find.text('Evidencias del periodo'), findsOneWidget);
       await foto(t, 'logro-$n');

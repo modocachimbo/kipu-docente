@@ -429,12 +429,22 @@ class _TablaCnebState extends State<_TablaCneb> {
         masW,
         (ancho ? 236 : 130) - logroW - colsDe(x).length * notaW,
       );
-      if (comps.length != 1) return minimo;
-      return max(minimo, total - nombreW - logroW - colsDe(x).length * notaW);
+      return minimo;
+    }
+
+    // La conclusión va al final de cada competencia. En el celular solo al
+    // ver una, para no alargar «Todas». Una sola llena la pantalla.
+    double anchoConcl(Competencia x) {
+      if (resumen || (!ancho && comps.length != 1)) return 0;
+      if (comps.length != 1) return 176;
+      return max(
+        ancho ? 280.0 : 200.0,
+        total - nombreW - logroW - anchoMas(x) - colsDe(x).length * notaW,
+      );
     }
 
     double anchoGrupo(Competencia x) =>
-        colsDe(x).length * notaW + anchoMas(x) + logroW;
+        colsDe(x).length * notaW + anchoMas(x) + logroW + anchoConcl(x);
     final otrasW = max(w.otras.length * notaW, ancho ? 208.0 : 124.0);
 
     Widget banda(String texto, Color color, double an, {String? ayuda}) =>
@@ -780,7 +790,7 @@ class _TablaCnebState extends State<_TablaCneb> {
                           l.length * notaW,
                         ),
                       Container(
-                        width: anchoMas(x) + logroW,
+                        width: anchoMas(x) + logroW + anchoConcl(x),
                         height: capH,
                         color: Color.lerp(d.tonos[x.id], Colors.white, .8),
                       ),
@@ -850,8 +860,29 @@ class _TablaCnebState extends State<_TablaCneb> {
                         cabeceraAnio(x)
                       else if (resumen)
                         cabeceraNiveles(x)
-                      else
+                      else ...[
                         cabeceraLogro(x),
+                        if (anchoConcl(x) > 0)
+                          Container(
+                            width: anchoConcl(x),
+                            color: tonosDe(d.tonos[x.id]!).cabecera,
+                            alignment: Alignment.bottomLeft,
+                            padding: const EdgeInsets.fromLTRB(12, 0, 8, 12),
+                            child: Text(
+                              'Conclusión descriptiva',
+                              maxLines: 2,
+                              style: TextStyle(
+                                fontSize: ancho ? 13.5 : 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color.lerp(
+                                  d.tonos[x.id],
+                                  Colors.black,
+                                  .35,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ],
                     if (verOtras) ...[
                       for (final col in w.otras)
@@ -875,17 +906,28 @@ class _TablaCnebState extends State<_TablaCneb> {
                           Container(width: anchoMas(x), decoration: raya),
                         if (anio)
                           celdasAnio(x, e)
-                        else
+                        else ...[
                           _CeldaLogro(
                             valor: d.logro(x.id, e),
                             sugerido: d.sugerir(x.id, e).valor,
-                            conclusion: d.conclusion(x.id, e),
-                            falta: d.falta(x.id, e),
+                            // Con la columna de al lado, el aviso sobra.
+                            conclusion: anchoConcl(x) > 0
+                                ? ''
+                                : d.conclusion(x.id, e),
+                            falta: anchoConcl(x) == 0 && d.falta(x.id, e),
                             escala: d.escala,
                             tono: d.tonos[x.id]!,
                             ancho: logroW,
                             onTap: () => w.onLogro(e, x),
                           ),
+                          if (anchoConcl(x) > 0)
+                            _CeldaConclusion(
+                              texto: d.conclusion(x.id, e),
+                              falta: d.falta(x.id, e),
+                              ancho: anchoConcl(x),
+                              onTap: () => w.onLogro(e, x),
+                            ),
+                        ],
                       ],
                       if (verOtras) ...[
                         for (final col in w.otras) celda(col, e),
@@ -915,6 +957,7 @@ class _TablaCnebState extends State<_TablaCneb> {
                               ),
                             ),
                           ),
+                          SizedBox(width: anchoConcl(x)),
                         ],
                         if (verOtras)
                           for (final col in w.otras) pieNota(col),
@@ -1145,6 +1188,73 @@ class _CeldaLogro extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Conclusión descriptiva del estudiante, al final de sus notas.
+class _CeldaConclusion extends StatelessWidget {
+  final String texto;
+  final bool falta;
+  final double ancho;
+  final VoidCallback onTap;
+  const _CeldaConclusion({
+    required this.texto,
+    required this.falta,
+    required this.ancho,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = falta ? _rojo : KipuColores.gris;
+    return Tooltip(
+      message: texto.isEmpty
+          ? (falta
+                ? 'Falta la conclusión descriptiva'
+                : 'Escribir una conclusión')
+          : texto,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          width: ancho,
+          height: double.infinity,
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: _linea)),
+          ),
+          child: texto.isNotEmpty
+              ? Text(
+                  texto,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5, height: 1.25),
+                )
+              : Row(
+                  children: [
+                    KipuIcon(
+                      falta ? KipuIcono.aviso : KipuIcono.agregar,
+                      size: 15,
+                      color: falta ? c : c.withValues(alpha: .6),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        falta ? 'Falta escribirla' : 'Agregar',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: falta ? FontWeight.w600 : FontWeight.w400,
+                          color: falta ? c : c.withValues(alpha: .8),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
         ),
       ),
     );
@@ -2272,7 +2382,6 @@ class _MiniModelo extends StatelessWidget {
   }
 }
 
-/// De qué competencia es evidencia una columna.
 /// Capacidades de la competencia; «Varias a la vez» si las combina.
 class _ElegirCapacidad extends StatelessWidget {
   final List<String> capacidades;
@@ -2317,10 +2426,76 @@ class _ElegirCapacidad extends StatelessWidget {
             ),
           ),
         ),
+      Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: Color.lerp(tono, Colors.white, .5)!),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () async {
+            final v = await _escribirCapacidad(context, tono);
+            if (v != null && v.isNotEmpty) onTap(v);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                KipuIcon(KipuIcono.agregar, size: 15, color: tono),
+                const SizedBox(width: 5),
+                Text(
+                  'Escribir otra',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: tono,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     ],
   );
 }
 
+/// Una capacidad que no está en la lista (otro currículo o un cambio nuevo).
+Future<String?> _escribirCapacidad(BuildContext context, Color tono) {
+  var texto = '';
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => DialogoKipu(
+      icono: KipuIcono.editar,
+      color: tono,
+      titulo: 'Otra capacidad',
+      subtitulo: 'Se guarda para tus próximas notas',
+      contenido: TextField(
+        autofocus: true,
+        maxLength: 160,
+        minLines: 1,
+        maxLines: 3,
+        textCapitalization: TextCapitalization.sentences,
+        onChanged: (v) => texto = v.trim(),
+        decoration: const InputDecoration(labelText: 'Capacidad'),
+      ),
+      acciones: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, texto),
+          child: const Text('Agregar'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// De qué competencia es evidencia una columna.
 class _ElegirCompetencia extends StatelessWidget {
   final List<Competencia> competencias;
   final String elegida;

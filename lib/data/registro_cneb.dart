@@ -287,20 +287,23 @@ repartirPorCompetencia(
 }
 
 /// Columnas de una competencia agrupadas por capacidad, en el orden del
-/// currículo. Al final ('') las que evalúan varias a la vez.
+/// currículo; luego las que escribió el docente y al final ('') las que evalúan
+/// varias a la vez.
 List<(String, List<RegistroColumna>)> porCapacidad(
   String comp,
   List<RegistroColumna> columnas,
   Map<int, ConfigColumna> configs,
 ) {
   final caps = capacidadesCneb[comp] ?? const <String>[];
-  String de(RegistroColumna c) {
-    final x = configs[c.id]?.capacidad ?? '';
-    return caps.contains(x) ? x : '';
-  }
+  String de(RegistroColumna c) => configs[c.id]?.capacidad ?? '';
 
   return [
-    for (final cap in [...caps, ''])
+    for (final cap in {
+      ...caps,
+      for (final c in columnas)
+        if (de(c).isNotEmpty) de(c),
+      '',
+    })
       if (columnas.where((c) => de(c) == cap).toList() case final l
           when l.isNotEmpty)
         (cap, l),

@@ -4983,6 +4983,10 @@ class _FormColumnaState extends State<_FormColumna> {
   /// Ya se leyó la configuración guardada; antes no se puede guardar.
   bool _listo = false;
 
+  /// Capacidades que escribió el docente en otras columnas: se vuelven a
+  /// ofrecer.
+  Map<String, Set<String>> _capsPropias = const {};
+
   /// Cómo estaba todo al abrir, para saber si hay cambios.
   String _antes = '';
   String _huella() => jsonEncode([
@@ -5017,6 +5021,18 @@ class _FormColumnaState extends State<_FormColumna> {
         mostrarLetra: d.mostrarLetra,
         competencia: widget.competencia,
       );
+    }
+    if (widget.competencias.isNotEmpty) {
+      final propias = <String, Set<String>>{};
+      for (final c in (await db.verConfigsColumnas().first).values) {
+        if (c.capacidad.isEmpty ||
+            (capacidadesCneb[c.competencia]?.contains(c.capacidad) ?? true)) {
+          continue;
+        }
+        (propias[c.competencia] ??= {}).add(c.capacidad);
+      }
+      if (!mounted) return;
+      _capsPropias = propias;
     }
     setState(() {
       _listo = true;
@@ -5370,7 +5386,11 @@ class _FormColumnaState extends State<_FormColumna> {
               when _modo != 'calculada') ...[
             etiqueta('¿Qué capacidad evalúas?'),
             _ElegirCapacidad(
-              capacidades: caps,
+              capacidades: {
+                ...caps,
+                ...?_capsPropias[_cfg.competencia],
+                if (_cfg.capacidad.isNotEmpty) _cfg.capacidad,
+              }.toList(),
               elegida: _cfg.capacidad,
               tono:
                   _coloresComp(widget.competencias)[_cfg.competencia] ??

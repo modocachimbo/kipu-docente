@@ -8,6 +8,7 @@ import 'package:kipu/data/cneb.dart';
 import 'package:kipu/data/columnas.dart';
 import 'package:kipu/data/columnas_db.dart';
 import 'package:kipu/data/database.dart';
+import 'package:kipu/data/instrumentos.dart' show nivelesEducativos;
 import 'package:kipu/data/paises.dart';
 import 'package:kipu/data/planificacion.dart' show capacidadesCneb;
 import 'package:kipu/data/registro.dart';
@@ -154,6 +155,34 @@ void main() {
     expect(sugerirLogro(const [], _letras).valor, isNull);
   });
 
+  test(
+    'todos los niveles y áreas del CNEB tienen competencias y capacidades',
+    () {
+      expect(competenciasCneb.length, 31);
+      for (final c in competenciasCneb) {
+        expect(capacidadesCneb[c.id], isNotEmpty, reason: c.id);
+      }
+      expect(
+        {
+          for (final n in nivelesEducativos)
+            n: competenciasPorArea(n).values.expand((l) => l).length,
+        },
+        {'Inicial': 14, 'Primaria': 30, 'Secundaria': 31},
+      );
+      // Cada área de Kipu arma su registro; Tutoría no tiene competencias.
+      for (final MapEntry(key: n, value: areas) in peru.areas.entries) {
+        for (final a in areas.where((a) => a != 'Tutoría')) {
+          expect(
+            competenciasDelCurso(_curso(nivel: n, area: a)),
+            isNotEmpty,
+            reason: '$n · $a',
+          );
+        }
+        expect(transversales(n).length, 2, reason: n);
+      }
+    },
+  );
+
   test('en inicio: C o menos de 11', () {
     expect(enInicio('C', _letras), isTrue);
     expect(enInicio('B', _letras), isFalse);
@@ -189,7 +218,7 @@ void main() {
       1: const ConfigColumna(competencia: 'indaga'),
       2: ConfigColumna(competencia: 'indaga', capacidad: caps[3]),
       3: ConfigColumna(competencia: 'indaga', capacidad: caps[0]),
-      4: const ConfigColumna(competencia: 'indaga', capacidad: 'Ya no existe'),
+      4: const ConfigColumna(competencia: 'indaga', capacidad: 'Una mía'),
     };
     final cols = [for (var i = 1; i <= 4; i++) _col(i, 'F$i', 'cneb')];
     final r = repartirPorCompetencia(
@@ -201,12 +230,13 @@ void main() {
     expect(r.evidencias['indaga']!.map((c) => c.codigo), [
       'F3',
       'F2',
-      'F1',
       'F4',
+      'F1',
     ]);
     expect(porCapacidad('indaga', cols, cfg).map((g) => g.$1), [
       caps[0],
       caps[3],
+      'Una mía',
       '',
     ]);
   });

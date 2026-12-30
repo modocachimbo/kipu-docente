@@ -43,6 +43,8 @@ const capacidadesCneb = <String, List<String>>{
   ],
   'oral': _oral,
   'oral-l2': _oral,
+  'lee-l2': _lee,
+  'escribe-l2': _escribe,
   'oral-ing': _oral,
   'lee': _lee,
   'lee-ing': _lee,

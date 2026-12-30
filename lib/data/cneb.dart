@@ -101,6 +101,18 @@ const competenciasCneb = [
     {'Inicial': _cs2, 'Primaria': _cs2, 'Secundaria': _cs2},
   ),
   Competencia(
+    'lee-l2',
+    'Lee diversos tipos de textos escritos en castellano como segunda lengua',
+    'Lee textos en castellano (L2)',
+    {'Primaria': _cs2, 'Secundaria': _cs2},
+  ),
+  Competencia(
+    'escribe-l2',
+    'Escribe diversos tipos de textos en castellano como segunda lengua',
+    'Escribe textos en castellano (L2)',
+    {'Primaria': _cs2, 'Secundaria': _cs2},
+  ),
+  Competencia(
     'oral-ing',
     'Se comunica oralmente en inglés como lengua extranjera',
     'Se comunica oralmente en inglés',
@@ -210,14 +222,14 @@ const competenciasCneb = [
     'tic',
     'Se desenvuelve en entornos virtuales generados por las TIC',
     'Entornos virtuales (TIC)',
-    {'Primaria': _tr, 'Secundaria': _tr},
+    {'Inicial': _tr, 'Primaria': _tr, 'Secundaria': _tr},
     transversal: true,
   ),
   Competencia(
     'autonomo',
     'Gestiona su aprendizaje de manera autónoma',
     'Gestiona su aprendizaje',
-    {'Primaria': _tr, 'Secundaria': _tr},
+    {'Inicial': _tr, 'Primaria': _tr, 'Secundaria': _tr},
     transversal: true,
   ),
 ];
@@ -333,6 +345,16 @@ const _defs = <_Def>[
     _Cap('Se expresa', 'Usa palabras y frases cortas en castellano', 'las usa en el juego con sus compañeros'),
     _Cap('Interactúa', 'Participa en canciones y juegos en castellano', 'propone una canción o juego'),
   ], segundo: _Segundo.escala),
+  _Def('tic', _i, 'Exploración de una tableta, cámara o grabadora', [
+    _Cap('Explora', 'Explora aparatos digitales con ayuda del adulto', 'recuerda cómo usarlos'),
+    _Cap('Crea', 'Toma fotos, graba su voz o dibuja con un aparato digital', 'explica lo que hizo'),
+    _Cap('Se cuida', 'Usa los aparatos por turnos y con cuidado', 'recuerda los acuerdos a los demás'),
+  ]),
+  _Def('autonomo', _i, 'Juego libre en los sectores', [
+    _Cap('Se propone algo', 'Dice qué quiere hacer o aprender', 'explica por qué lo eligió'),
+    _Cap('Se organiza', 'Busca los materiales que necesita', 'prevé qué hará primero'),
+    _Cap('Revisa', 'Cuenta cómo lo hizo y qué le resultó difícil', 'dice qué cambiaría'),
+  ], segundo: _Segundo.escala),
   _Def('cantidad', _i, 'Juego con material concreto', [
     _Cap('Agrupa', 'Agrupa objetos según una característica', 'explica el criterio que usó'),
     _Cap('Compara', 'Compara cantidades usando "muchos", "pocos", "más que"', 'ordena tres grupos de menor a mayor'),
@@ -425,6 +447,16 @@ const _defs = <_Def>[
     _Cap('Se expresa', 'Expresa ideas con frases completas en castellano', 'usa vocabulario variado'),
     _Cap('Interactúa', 'Conversa con otros en castellano sobre temas cotidianos', 'mantiene la conversación'),
   ], segundo: _Segundo.escala),
+  _Def('lee-l2', _p, 'Lectura de un texto breve en castellano', [
+    _Cap('Obtiene información', 'Ubica información explícita en textos breves en castellano', 'la ubica en textos más largos'),
+    _Cap('Infiere', 'Deduce el tema y el significado de palabras por el contexto', 'explica cómo lo dedujo'),
+    _Cap('Reflexiona', 'Opina en castellano sobre lo que leyó', 'da razones de su opinión'),
+  ]),
+  _Def('escribe-l2', _p, 'Producción de un texto corto en castellano', [
+    _Cap('Adecúa el texto', 'Escribe textos cortos en castellano según su propósito', 'piensa en quién lo leerá'),
+    _Cap('Organiza las ideas', 'Ordena sus ideas en oraciones relacionadas', 'usa conectores'),
+    _Cap('Usa las convenciones', 'Usa mayúsculas, punto y vocabulario conocido', 'casi no comete errores'),
+  ]),
   _Def('oral-ing', _p, 'Juego de roles o diálogo breve', [
     _Cap('Comprende', 'Comprende instrucciones y frases sencillas en inglés', 'responde sin necesidad de gestos'),
     _Cap('Se expresa', 'Se presenta y responde preguntas en inglés', 'usa frases completas'),
@@ -574,6 +606,16 @@ const _defs = <_Def>[
     _Cap('Se expresa', 'Expresa ideas organizadas en castellano', 'usa vocabulario variado y conectores'),
     _Cap('Interactúa', 'Participa en conversaciones y debates en castellano', 'argumenta su posición'),
   ], segundo: _Segundo.escala),
+  _Def('lee-l2', _s, 'Lectura de un texto en castellano', [
+    _Cap('Obtiene información', 'Identifica información relevante en textos en castellano', 'integra datos de varias partes'),
+    _Cap('Infiere e interpreta', 'Deduce el tema, el propósito y las ideas principales', 'interpreta el sentido de expresiones'),
+    _Cap('Reflexiona', 'Opina sobre el contenido y la forma del texto', 'argumenta con ideas del texto'),
+  ]),
+  _Def('escribe-l2', _s, 'Producción de un texto en castellano', [
+    _Cap('Adecúa el texto', 'Escribe en castellano según el propósito y el destinatario', 'adapta el registro'),
+    _Cap('Organiza las ideas', 'Desarrolla un tema en párrafos con conectores', 'evita repetir ideas'),
+    _Cap('Usa las convenciones', 'Usa la ortografía y la gramática del castellano', 'revisa y corrige su texto'),
+  ]),
   _Def('oral-ing', _s, 'Exposición oral o entrevista', [
     _Cap('Obtiene información', 'Comprende información de textos orales en inglés', 'deduce información implícita'),
     _Cap('Se expresa', 'Expresa ideas con coherencia en inglés', 'usa vocabulario y tiempos verbales variados'),
