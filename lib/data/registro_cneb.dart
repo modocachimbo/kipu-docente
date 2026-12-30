@@ -31,10 +31,19 @@ class ModeloRegistro {
   /// Ids de las competencias que se evalúan en el curso.
   final List<String> competencias;
 
+  /// Área del CNEB de la que salen las competencias. Vacío: la del curso.
+  final String area;
+
+  /// Competencias agregadas a mano en cada periodo: {periodo: ids}. Las que ya
+  /// tienen notas o niveles se ven solas.
+  final Map<int, List<String>> abiertas;
+
   const ModeloRegistro({
     this.cneb = false,
     this.escala = 'cneb',
     this.competencias = const [],
+    this.area = '',
+    this.abiertas = const {},
   });
 
   List<Competencia> get lista => [
@@ -42,20 +51,71 @@ class ModeloRegistro {
       if (competencias.contains(c.id)) c,
   ];
 
+  /// Las del curso más todas las transversales, para que los códigos y los
+  /// colores no cambien al activar una.
+  List<Competencia> conTransversales(String nivel) => [
+    for (final c in competenciasCneb)
+      if (competencias.contains(c.id) ||
+          (c.transversal && c.areas.containsKey(nivel)))
+        c,
+  ];
+
   ModeloRegistro copiar({
     bool? cneb,
     String? escala,
     List<String>? competencias,
+    String? area,
+    Map<int, List<String>>? abiertas,
   }) => ModeloRegistro(
     cneb: cneb ?? this.cneb,
     escala: escala ?? this.escala,
     competencias: competencias ?? this.competencias,
+    area: area ?? this.area,
+    abiertas: abiertas ?? this.abiertas,
   );
+
+  /// Agrega una competencia al registro de un periodo.
+  ModeloRegistro abrir(int periodo, String id) => copiar(
+    competencias: competencias.contains(id)
+        ? competencias
+        : [...competencias, id],
+    abiertas: {
+      ...abiertas,
+      periodo: {...?abiertas[periodo], id}.toList(),
+    },
+  );
+
+  /// La quita de ese periodo (si no tiene notas ni niveles deja de verse).
+  ModeloRegistro cerrar(int periodo, String id) => copiar(
+    abiertas: {
+      ...abiertas,
+      periodo: [
+        for (final x in abiertas[periodo] ?? const <String>[])
+          if (x != id) x,
+      ],
+    },
+  );
+
+  /// Las que se trabajan en un periodo: con notas, con niveles o agregadas.
+  List<Competencia> visibles(
+    int periodo,
+    Map<String, List<RegistroColumna>> evidencias,
+    PorCompetencia logros,
+  ) => [
+    for (final c in lista)
+      if ((evidencias[c.id]?.isNotEmpty ?? false) ||
+          (logros[c.id]?.isNotEmpty ?? false) ||
+          (abiertas[periodo]?.contains(c.id) ?? false))
+        c,
+  ];
 
   String aTexto() => jsonEncode({
     'modelo': cneb ? 'cneb' : 'libre',
     'escala': escala,
     'competencias': competencias,
+    if (area.isNotEmpty) 'area': area,
+    if (abiertas.isNotEmpty)
+      'abiertas': {for (final e in abiertas.entries) '${e.key}': e.value},
   });
 
   static ModeloRegistro deTexto(String? v) {
@@ -68,6 +128,11 @@ class ModeloRegistro {
         competencias: [
           for (final c in (j['competencias'] as List?) ?? const []) '$c',
         ],
+        area: j['area'] as String? ?? '',
+        abiertas: {
+          for (final e in ((j['abiertas'] as Map?) ?? const {}).entries)
+            ?int.tryParse('${e.key}'): [for (final c in e.value as List) '$c'],
+        },
       );
     } catch (_) {
       return const ModeloRegistro();
@@ -96,20 +161,22 @@ Map<String, List<Competencia>> competenciasPorArea(String nivel) {
   return r;
 }
 
-/// Las competencias que le tocan al curso por su área, más las transversales.
-/// Vacío si el área del curso no es del CNEB (el docente las elige).
+/// Las competencias que le tocan al curso por su área. Vacío si el área del
+/// curso no es del CNEB (el docente escoge una). Las transversales no van:
+/// se activan si las evalúa.
 List<String> competenciasDelCurso(Curso c) {
   final area = [
     for (final x in competenciasCneb)
       if (!x.transversal && c.area != null && x.areas[c.nivel] == c.area) x.id,
   ];
-  if (area.isEmpty) return const [];
-  return [
-    ...area,
-    for (final x in competenciasCneb)
-      if (x.transversal && x.areas.containsKey(c.nivel)) x.id,
-  ];
+  return area;
 }
+
+/// Competencias transversales del nivel.
+List<Competencia> transversales(String nivel) => [
+  for (final x in competenciasCneb)
+    if (x.transversal && x.areas.containsKey(nivel)) x,
+];
 
 /// Código corto de cada competencia: C1, C2… y T1, T2 las transversales.
 Map<String, String> codigosCompetencias(List<Competencia> l) {

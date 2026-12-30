@@ -607,15 +607,21 @@ class _RegistroCursoState extends State<RegistroCurso> {
       return (ef, ef != v);
     }
 
+    final delPeriodoLogros = logrosAnio[_periodo] ?? const <String, Map<int, String>>{};
+    final visibles = modelo.visibles(_periodo, evidencias, delPeriodoLogros);
     final sugeridos = <(String, int), Desglose>{};
     final datos = _DatosCneb(
       modelo: modelo,
       escala: salida,
-      comps: comps,
-      codigos: codigosCompetencias(comps),
-      tonos: _coloresComp(comps),
+      comps: visibles,
+      codigos: codigosCompetencias(
+        modelo.conTransversales(widget.datos.curso.nivel),
+      ),
+      tonos: _coloresComp(
+        modelo.conTransversales(widget.datos.curso.nivel),
+      ),
       columnas: evidencias,
-      logros: logrosAnio[_periodo] ?? const {},
+      logros: delPeriodoLogros,
       conclusiones: conclusiones,
       sugerir: (comp, e) => sugeridos[(comp, e.id)] ??= sugerirLogro(
         [
@@ -642,8 +648,17 @@ class _RegistroCursoState extends State<RegistroCurso> {
       datos: datos,
       otras: reparto.otras,
       logrosAnio: logrosAnio,
+      compsAnio: [
+        for (final x in comps)
+          if (visibles.contains(x) ||
+              logrosAnio.values.any((l) => l[x.id]?.isNotEmpty ?? false))
+            x,
+      ],
       periodos: periodos,
       periodo: _periodo,
+      nivel: widget.datos.curso.nivel,
+      onAgregar: (id) =>
+          db.guardarModeloRegistro(_cursoId, modelo.abrir(_periodo, id)),
       onPeriodo: _cambiarPeriodo,
       notas: notas,
       conducta: conducta,
@@ -701,6 +716,15 @@ class _RegistroCursoState extends State<RegistroCurso> {
         periodo: _periodo,
         estudiantes: delPeriodo,
         onEvidencia: () => onNueva(comp.id),
+        // Sin notas ni niveles se puede quitar de la pantalla.
+        onOcultar:
+            (evidencias[comp.id]?.isNotEmpty ?? false) ||
+                (delPeriodoLogros[comp.id]?.isNotEmpty ?? false)
+            ? null
+            : () => db.guardarModeloRegistro(
+                _cursoId,
+                modelo.cerrar(_periodo, comp.id),
+              ),
       ),
       onModelo: () => _elegirModelo(context, widget.datos, colores),
       onLimpiar: _limpiarBusqueda,
@@ -1787,6 +1811,16 @@ Future<void> _descargarRegistro(
   final (formato, elegidos) = elegido;
   final pdf = formato == 'pdf';
   if (modelo.cneb) {
+    // Solo las competencias que se trabajaron en lo que se descarga.
+    final trabajadas = {
+      for (final p in elegidos)
+        for (final x in modelo.visibles(
+          p,
+          hojasCneb[p]!.evidencias,
+          hojasCneb[p]!.logros,
+        ))
+          x.id,
+    };
     final c = ReporteCneb(
       colegio: datos.colegio.nombre,
       curso: cur,
@@ -1796,8 +1830,14 @@ Future<void> _descargarRegistro(
       alcance: elegidos.length > 1
           ? 'Año completo'
           : periodos[elegidos.first - 1].nombre,
-      competencias: comps,
-      tonos: _coloresComp(comps),
+      competencias: trabajadas.isEmpty
+          ? comps
+          : [
+              for (final x in comps)
+                if (trabajadas.contains(x.id)) x,
+            ],
+      codigosPropios: codigosCompetencias(modelo.conTransversales(cur.nivel)),
+      tonos: _coloresComp(modelo.conTransversales(cur.nivel)),
       escala: escalaLogro,
       escalaDe: escalaDe,
       hojas: [for (final p in elegidos) hojasCneb[p]!],

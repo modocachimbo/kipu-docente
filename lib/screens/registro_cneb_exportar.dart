@@ -69,6 +69,11 @@ class ReporteCneb {
   final List<Competencia> competencias;
   final Map<String, Color> tonos;
 
+  /// C1, C2… iguales a los de la pantalla aunque no salgan todas.
+  final Map<String, String>? codigosPropios;
+  Map<String, String> get codigos =>
+      codigosPropios ?? codigosCompetencias(competencias);
+
   /// Escala del nivel de logro.
   final Escala escala;
   final Escala? Function(RegistroColumna) escalaDe;
@@ -81,6 +86,7 @@ class ReporteCneb {
     required this.alcance,
     required this.competencias,
     required this.tonos,
+    this.codigosPropios,
     required this.escala,
     required this.escalaDe,
     required this.hojas,
@@ -167,7 +173,7 @@ Future<Uint8List> pdfRegistroCneb(ReporteCneb r) async {
   final fuerte = await fuente('Bold');
   PdfColor pdf(Color c) => PdfColor(c.r, c.g, c.b);
   PdfColor suave(Color c, double t) => pdf(Color.lerp(c, Colors.white, t)!);
-  final codigos = codigosCompetencias(r.competencias);
+  final codigos = r.codigos;
   final doc = pw.Document(
     title: r.titulo,
     author: r.docente,
@@ -703,7 +709,7 @@ Future<Uint8List> pdfRegistroCneb(ReporteCneb r) async {
 Uint8List excelRegistroCneb(ReporteCneb r) {
   final x = xl.Excel.createExcel();
   final defecto = x.getDefaultSheet()!;
-  final codigos = codigosCompetencias(r.competencias);
+  final codigos = r.codigos;
   xl.ExcelColor col(Color c) => xl.ExcelColor.fromHexString(
     'FF${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}',
   );

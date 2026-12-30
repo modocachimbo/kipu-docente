@@ -69,7 +69,10 @@ class _TablaCneb extends StatefulWidget {
 
   /// Niveles de logro de todos los periodos, para la vista del año.
   final Map<int, PorCompetencia> logrosAnio;
+  final List<Competencia> compsAnio;
   final List<Periodo> periodos;
+  final String nivel;
+  final Future<void> Function(String competencia) onAgregar;
   final int periodo;
   final ValueChanged<int> onPeriodo;
   final Map<int, Map<int, String>> notas;
@@ -99,7 +102,10 @@ class _TablaCneb extends StatefulWidget {
     required this.datos,
     required this.otras,
     required this.logrosAnio,
+    required this.compsAnio,
     required this.periodos,
+    required this.nivel,
+    required this.onAgregar,
     required this.periodo,
     required this.onPeriodo,
     required this.notas,
@@ -159,6 +165,22 @@ class _TablaCnebState extends State<_TablaCneb> {
     super.dispose();
   }
 
+  Future<void> _agregar(String id) async {
+    await widget.onAgregar(id);
+    if (mounted && !widget.ancho) _ver(id);
+  }
+
+  Future<void> _masCompetencias() async {
+    final d = widget.datos;
+    final id = await _agregarCompetencia(
+      context,
+      modelo: d.modelo,
+      visibles: d.comps,
+      nivel: widget.nivel,
+    );
+    if (id != null) await _agregar(id);
+  }
+
   void _ver(String v) {
     if (_h.hasClients) _h.jumpTo(0);
     setState(() => _vista = v);
@@ -176,10 +198,14 @@ class _TablaCnebState extends State<_TablaCneb> {
     }
     final anio = vista == 'anio';
     final resumen = vista == 'resumen' || anio;
-    final comps = [
-      for (final c in d.comps)
-        if (vista == 'todas' || resumen || vista == c.id) c,
-    ];
+    final comps = anio
+        ? w.compsAnio
+        : [
+            for (final c in d.comps)
+              if (vista == 'todas' || resumen || vista == c.id) c,
+          ];
+    // Periodo sin empezar: se eligen las competencias que se van a trabajar.
+    final elegir = comps.isEmpty && !(vista == 'otras' && w.otras.isNotEmpty);
     final verOtras = w.otras.isNotEmpty && {'todas', 'otras'}.contains(vista);
 
     return Column(
@@ -188,10 +214,18 @@ class _TablaCnebState extends State<_TablaCneb> {
         _pestanas(vista),
         const SizedBox(height: 10),
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, caja) =>
-                _tabla(caja.maxWidth, comps, verOtras, resumen, anio),
-          ),
+          child: elegir
+              ? _EmpezarCneb(
+                  periodo: w.periodos[w.periodo - 1].nombre,
+                  competencias: d.modelo.lista,
+                  codigos: d.codigos,
+                  tonos: d.tonos,
+                  onElegir: _agregar,
+                )
+              : LayoutBuilder(
+                  builder: (context, caja) =>
+                      _tabla(caja.maxWidth, comps, verOtras, resumen, anio),
+                ),
         ),
       ],
     );
@@ -307,6 +341,40 @@ class _TablaCnebState extends State<_TablaCneb> {
           _tonoOtras,
           ayuda: 'Columnas sin competencia',
         ),
+      Tooltip(
+        message: 'Agregar una competencia a este periodo',
+        child: Material(
+          color: Color.lerp(KipuColores.morado, Colors.white, .88),
+          borderRadius: BorderRadius.circular(13),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(13),
+            onTap: _masCompetencias,
+            child: Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  KipuIcon(
+                    KipuIcono.agregar,
+                    size: 18,
+                    color: KipuColores.morado,
+                  ),
+                  SizedBox(width: 6),
+                  Text(
+                    'Competencia',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: KipuColores.morado,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     ];
     return Row(
       children: [
@@ -1490,6 +1558,7 @@ Future<void> _menuCompetencia(
   required int periodo,
   required List<Estudiante> estudiantes,
   required VoidCallback onEvidencia,
+  VoidCallback? onOcultar,
 }) async {
   final tono = datos.tonos[comp.id]!;
   final vacios = {
@@ -1543,12 +1612,21 @@ Future<void> _menuCompetencia(
               'Una columna de notas para esta competencia',
               'evidencia',
             ),
+            if (onOcultar != null)
+              opcion(
+                KipuIcono.cerrar,
+                ColorAccion.mover,
+                'Quitar de este periodo',
+                'Aún no tiene notas. Vuelve con «+ Competencia».',
+                'ocultar',
+              ),
           ],
         ),
       );
     },
   );
   if (r == 'evidencia') onEvidencia();
+  if (r == 'ocultar') onOcultar?.call();
   if (r == 'sugerencias') {
     await db.ponerLogros(periodo, comp.id, vacios);
     if (!context.mounted) return;
@@ -1570,6 +1648,215 @@ Future<void> _menuCompetencia(
         ),
       );
   }
+}
+
+// ───────────────────── Competencias del periodo ─────────────────────
+
+/// Tarjeta para agregar una competencia; muestra sus capacidades.
+class _TarjetaComp extends StatelessWidget {
+  final Competencia comp;
+  final String codigo;
+  final Color tono;
+  final VoidCallback onTap;
+  const _TarjetaComp({
+    required this.comp,
+    required this.codigo,
+    required this.tono,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final caps = capacidadesCneb[comp.id] ?? const <String>[];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Color.lerp(tono, Colors.white, .91),
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: tono,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    codigo,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        comp.nombre,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          height: 1.25,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (caps.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          caps.join(' · '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            height: 1.3,
+                            color: KipuColores.gris,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                KipuIcon(KipuIcono.agregar, size: 22, color: tono),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Periodo sin notas: se elige con qué competencia empezar.
+class _EmpezarCneb extends StatelessWidget {
+  final String periodo;
+  final List<Competencia> competencias;
+  final Map<String, String> codigos;
+  final Map<String, Color> tonos;
+  final ValueChanged<String> onElegir;
+  const _EmpezarCneb({
+    required this.periodo,
+    required this.competencias,
+    required this.codigos,
+    required this.tonos,
+    required this.onElegir,
+  });
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(4, 8, 4, 90),
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 620),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Center(
+                child: Cuadrito(KipuIcono.diana, Color(0xFF0FA47F), tam: 54),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                '¿Qué competencia trabajas primero?',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Toca una para abrir su registro del $periodo. Las demás las '
+                'agregas cuando las necesites.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  height: 1.35,
+                  color: KipuColores.gris,
+                ),
+              ),
+              const SizedBox(height: 16),
+              for (final c in competencias)
+                _TarjetaComp(
+                  comp: c,
+                  codigo: codigos[c.id]!,
+                  tono: tonos[c.id]!,
+                  onTap: () => onElegir(c.id),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Las del área que faltan en el periodo y las transversales.
+Future<String?> _agregarCompetencia(
+  BuildContext context, {
+  required ModeloRegistro modelo,
+  required List<Competencia> visibles,
+  required String nivel,
+}) {
+  final todas = modelo.conTransversales(nivel);
+  final codigos = codigosCompetencias(todas), tonos = _coloresComp(todas);
+  final faltan = [
+    for (final c in todas)
+      if (!visibles.any((x) => x.id == c.id)) c,
+  ];
+  return _hoja<String>(
+    context,
+    Builder(
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CabezaHoja(
+            icono: KipuIcono.diana,
+            color: KipuColores.morado,
+            titulo: 'Agregar competencia',
+            subtitulo: faltan.isEmpty
+                ? 'Ya tienes todas en este periodo'
+                : 'Toca la que vas a trabajar en este periodo',
+          ),
+          const SizedBox(height: 14),
+          for (final (i, c) in faltan.indexed) ...[
+            if (c.transversal && (i == 0 || !faltan[i - 1].transversal))
+              const Padding(
+                padding: EdgeInsets.only(top: 4, bottom: 8),
+                child: Text(
+                  'Transversales',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: KipuColores.gris,
+                  ),
+                ),
+              ),
+            _TarjetaComp(
+              comp: c,
+              codigo: codigos[c.id]!,
+              tono: tonos[c.id]!,
+              onTap: () => Navigator.pop(ctx, c.id),
+            ),
+          ],
+        ],
+      ),
+    ),
+    ancho: 560,
+  );
 }
 
 // ───────────────────── Elegir el modelo de registro ─────────────────────
@@ -1614,12 +1901,23 @@ class _FormModeloState extends State<_FormModelo> {
         )
       : widget.actual;
   bool _todos = false;
-  late bool _verTodas = _m.competencias.isEmpty;
+  late final String _areaInicial = widget.actual.area.isNotEmpty
+      ? widget.actual.area
+      : (_m.lista
+                .where((c) => !c.transversal)
+                .firstOrNull
+                ?.areas[widget.datos.curso.nivel] ??
+            '');
+  late String _area = _areaInicial;
   String? _error;
 
   Future<void> _guardar() async {
     if (_m.cneb && _m.competencias.isEmpty) {
-      setState(() => _error = 'Elige al menos una competencia');
+      setState(
+        () => _error = _area.isEmpty
+            ? 'Escoge el área'
+            : 'Elige al menos una competencia',
+      );
       return;
     }
     final cur = widget.datos.curso;
@@ -1637,7 +1935,7 @@ class _FormModeloState extends State<_FormModelo> {
         if (_m.cneb && comps.isEmpty) continue;
         await db.guardarModeloRegistro(
           c.curso.id,
-          ModeloRegistro(
+          suyo.copiar(
             cneb: _m.cneb,
             escala: suyo.competencias.isNotEmpty
                 ? suyo.escala
@@ -1653,11 +1951,9 @@ class _FormModeloState extends State<_FormModelo> {
   @override
   Widget build(BuildContext context) {
     final cur = widget.datos.curso;
-    final areas = competenciasPorArea(cur.nivel);
-    final delCurso = {
-      ...competenciasDelCurso(cur),
-      ...widget.actual.competencias,
-    };
+    final areas = competenciasPorArea(cur.nivel)
+      ..removeWhere((_, l) => l.first.transversal);
+    final trans = transversales(cur.nivel);
 
     Widget modelo(bool cneb, String titulo, String texto, Widget dibujo) {
       final on = _m.cneb == cneb;
@@ -1836,36 +2132,56 @@ class _FormModeloState extends State<_FormModelo> {
               ),
             ),
           ),
-          etiqueta(
-            cur.area == null || cur.area!.isEmpty
-                ? 'Competencias que evalúas'
-                : 'Competencias que evalúas · ${cur.area}',
-          ),
-          for (final a in areas.entries)
-            if (_verTodas || a.value.any((c) => delCurso.contains(c.id))) ...[
-              if (_verTodas)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8, bottom: 2),
-                  child: Text(
-                    a.key,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF0FA47F),
-                    ),
-                  ),
+          etiqueta('Área'),
+          DropdownButtonFormField<String>(
+            initialValue: areas.containsKey(_area) ? _area : null,
+            isExpanded: true,
+            icon: KipuIcon(KipuIcono.abajo, size: 20, color: KipuColores.gris),
+            decoration: const InputDecoration(hintText: 'Escoge el área'),
+            items: [
+              for (final a in areas.keys)
+                DropdownMenuItem(
+                  value: a,
+                  child: Text(a, overflow: TextOverflow.ellipsis),
                 ),
-              for (final c in a.value)
-                if (_verTodas || delCurso.contains(c.id)) fila(c),
             ],
-          if (!_verTodas)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => setState(() => _verTodas = true),
-                child: const Text('Ver las de otras áreas'),
+            onChanged: (a) => setState(() {
+              _error = null;
+              _area = a!;
+              _m = _m.copiar(
+                area: a,
+                competencias: [
+                  for (final c in areas[a]!) c.id,
+                  for (final c in trans)
+                    if (_m.competencias.contains(c.id)) c.id,
+                ],
+              );
+            }),
+          ),
+          if (widget.actual.cneb && !_nuevo && _area != _areaInicial)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Las notas del área anterior no se borran: quedan en «Otras».',
+                style: TextStyle(fontSize: 12.5, color: KipuColores.gris),
               ),
             ),
+          if (areas[_area] case final lista?) ...[
+            etiqueta('Competencias del área'),
+            for (final c in lista) fila(c),
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'En cada periodo ves solo las que trabajas. Las demás y las '
+                'transversales se agregan con «+ Competencia».',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.35,
+                  color: KipuColores.gris,
+                ),
+              ),
+            ),
+          ],
         ],
         const SizedBox(height: 12),
         _Interruptor(

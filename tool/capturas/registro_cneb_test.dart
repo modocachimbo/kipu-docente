@@ -241,6 +241,55 @@ void main() {
     });
   });
 
+  for (final (n, tam, dpr) in [
+    ('pc', const Size(1440, 900), 1.5),
+    ('celular', const Size(390, 844), 2.0),
+  ]) {
+    testWidgets('empezar un bimestre $n', (t) async {
+      debugDisableShadows = false;
+      t.view.physicalSize = tam * dpr;
+      t.view.devicePixelRatio = dpr;
+      addTearDown(t.view.reset);
+      late CursoConColegio curso;
+      await t.runAsync(() async {
+        app.db = KipuDb(NativeDatabase.memory());
+        await cargarDatosDeEjemplo(app.db);
+        curso = (await app.db.verCursos().first).firstWhere(
+          (c) => c.colegio.nombre == 'I.E. Nikola Tesla',
+        );
+        await app.db.guardarPeriodoRegistro(curso.curso.id, 1);
+        for (final c in await app.db.verColumnas(curso.curso.id, 1).first) {
+          await app.db.borrarColumna(c.id);
+        }
+        for (final x in ['indaga', 'explica', 'disena']) {
+          await app.db.ponerLogros(1, x, {
+            for (final e in await app.db.verEstudiantes(curso.curso.id).first)
+              e.id: null,
+          });
+        }
+      });
+      await t.pumpWidget(_app(RegistroCurso(datos: curso)));
+      await esperar(t, 20);
+      await foto(t, 'empezar-$n');
+      await t.tap(find.textContaining('Indaga mediante').last);
+      await esperar(t, 6);
+      expect(find.text('¿Qué competencia trabajas primero?'), findsNothing);
+      await t.ensureVisible(find.text('Competencia'));
+      await t.tap(find.text('Competencia'));
+      await esperar(t, 6);
+      await foto(t, 'agregar-$n');
+      final t2 = find.textContaining('Gestiona su aprendizaje');
+      await t.ensureVisible(t2.last);
+      await t.tap(t2.last);
+      await esperar(t, 6);
+      await t.runAsync(() async {
+        final m = await app.db.leerModeloRegistro(curso.curso.id);
+        expect(m.abiertas[1], ['indaga', 'autonomo']);
+      });
+      await cerrar(t);
+    });
+  }
+
   // Las descargas quedan en /tmp/cneb para mirarlas.
   testWidgets('descargas', (t) async {
     await t.runAsync(() async {

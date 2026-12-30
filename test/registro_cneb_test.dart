@@ -58,21 +58,43 @@ void main() {
   });
 
   test('competencias por área del curso, con las transversales', () {
-    expect(competenciasDelCurso(_curso()), [
-      'indaga',
-      'explica',
-      'disena',
-      'tic',
-      'autonomo',
-    ]);
+    expect(competenciasDelCurso(_curso()), ['indaga', 'explica', 'disena']);
     expect(competenciasDelCurso(_curso(area: null)), isEmpty);
     expect(competenciasDelCurso(_curso(area: 'Robótica')), isEmpty);
     expect(
       codigosCompetencias(
         ModeloRegistro(competencias: competenciasDelCurso(_curso())).lista,
       ).values,
-      ['C1', 'C2', 'C3', 'T1', 'T2'],
+      ['C1', 'C2', 'C3'],
     );
+    expect(transversales('Secundaria').map((c) => c.id), ['tic', 'autonomo']);
+  });
+
+  test('en cada periodo se ven solo las competencias que se trabajan', () {
+    var m = ModeloRegistro(
+      cneb: true,
+      competencias: competenciasDelCurso(_curso()),
+    );
+    List<String> ver(int p) => [
+      for (final c in m.visibles(
+        p,
+        {
+          'indaga': [_col(1, 'F1', 'cneb')],
+        },
+        p == 1
+            ? {
+                'disena': {1: 'A'},
+              }
+            : {},
+      ))
+        c.id,
+    ];
+    expect(ver(1), ['indaga', 'disena']);
+    m = ModeloRegistro.deTexto(m.abrir(2, 'explica').abrir(2, 'tic').aTexto());
+    expect(ver(2), ['indaga', 'explica', 'tic']);
+    expect(ver(1), ['indaga', 'disena']);
+    m = m.cerrar(2, 'tic');
+    expect(ver(2), ['indaga', 'explica']);
   });
 
   test('0 a 20 desde 2027, a partir de 2.° de primaria', () {
