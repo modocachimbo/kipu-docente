@@ -79,6 +79,16 @@ class ReporteCneb {
   final Escala? Function(RegistroColumna) escalaDe;
   final List<HojaCneb> hojas;
 
+  /// El registro lleva conclusiones: se avisa a quién le falta.
+  final bool pideConclusiones;
+
+  /// También salen si hay alguna escrita, aunque la columna esté oculta.
+  bool get conConclusiones =>
+      pideConclusiones ||
+      hojas.any(
+        (h) => h.conclusiones.values.any((m) => m.values.any((t) => t != '')),
+      );
+
   const ReporteCneb({
     required this.colegio,
     required this.curso,
@@ -90,6 +100,7 @@ class ReporteCneb {
     required this.escala,
     required this.escalaDe,
     required this.hojas,
+    this.pideConclusiones = true,
     this.firma = const FirmaDocente(),
     this.oficiales = const DatosOficiales(),
   });
@@ -548,7 +559,7 @@ Future<Uint8List> pdfRegistroCneb(ReporteCneb r) async {
     for (final e in h.estudiantes)
       for (final c in r.competencias)
         if ((h.conclusiones[c.id]?[e.id] ?? '').isNotEmpty ||
-            enInicio(h.logros[c.id]?[e.id], r.escala))
+            (r.pideConclusiones && enInicio(h.logros[c.id]?[e.id], r.escala)))
           (e, c, h.logros[c.id]?[e.id], h.conclusiones[c.id]?[e.id] ?? ''),
   ];
 
@@ -937,16 +948,18 @@ Uint8List excelRegistroCneb(ReporteCneb r) {
 
     // Resumen: nivel y conclusión de cada competencia.
     final z = hoja('Resumen ${h.periodo}');
+    final con = r.conConclusiones;
+    final paso = con ? 2 : 1;
     encabezado(
       z,
-      'Niveles de logro y conclusiones',
+      con ? 'Niveles de logro y conclusiones' : 'Niveles de logro',
       h.periodo,
-      r.competencias.length * 2 + 1,
+      r.competencias.length * paso + 1,
     );
     nomina(z, f0 + 1, h.estudiantes);
     for (final (j, c) in r.competencias.indexed) {
       final tono = r.tonos[c.id]!;
-      final a = 2 + j * 2;
+      final a = 2 + j * paso;
       final banda = estilo(
         fondo: tono,
         texto: Colors.white,
@@ -954,13 +967,17 @@ Uint8List excelRegistroCneb(ReporteCneb r) {
         ajustar: true,
       );
       poner(z, a, f0, '${codigos[c.id]} · ${c.nombre}', banda);
-      poner(z, a + 1, f0, null, banda);
-      unir(z, a, f0, a + 1, f0);
+      if (con) {
+        poner(z, a + 1, f0, null, banda);
+        unir(z, a, f0, a + 1, f0);
+      }
       final sub = estilo(fondo: claro(tono, .8), negrita: true, centro: true);
       poner(z, a, f0 + 1, 'Nivel', sub);
-      poner(z, a + 1, f0 + 1, 'Conclusión descriptiva', sub);
-      z.setColumnWidth(a, 9);
-      z.setColumnWidth(a + 1, 46);
+      z.setColumnWidth(a, con ? 9 : 26);
+      if (con) {
+        poner(z, a + 1, f0 + 1, 'Conclusión descriptiva', sub);
+        z.setColumnWidth(a + 1, 46);
+      }
       for (final (i, e) in h.estudiantes.indexed) {
         final v = h.logros[c.id]?[e.id];
         poner(
@@ -974,13 +991,15 @@ Uint8List excelRegistroCneb(ReporteCneb r) {
             texto: enInicio(v, r.escala) ? _rojo : _tinta,
           ),
         );
-        poner(
-          z,
-          a + 1,
-          f0 + 2 + i,
-          h.conclusiones[c.id]?[e.id],
-          estilo(tam: 9, ajustar: true),
-        );
+        if (con) {
+          poner(
+            z,
+            a + 1,
+            f0 + 2 + i,
+            h.conclusiones[c.id]?[e.id],
+            estilo(tam: 9, ajustar: true),
+          );
+        }
       }
     }
     z.setRowHeight(f0, 34);
@@ -991,7 +1010,7 @@ Uint8List excelRegistroCneb(ReporteCneb r) {
       for (final (j, c) in r.competencias.indexed) {
         poner(
           z,
-          2 + j * 2,
+          2 + j * paso,
           pie + i,
           '${h.conteo(c, r.escala)[i]}',
           estilo(centro: true, negrita: true),

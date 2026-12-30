@@ -152,6 +152,42 @@ void main() {
       await esperar(t, 4);
       expect(find.text('Evidencias del periodo'), findsOneWidget);
       await foto(t, 'logro-$n');
+      debugDisableShadows = false;
+      await t.ensureVisible(find.text('Usar un modelo'));
+      await t.tap(find.text('Usar un modelo'));
+      await esperar(t, 6);
+      expect(find.textContaining('Modelos para'), findsOneWidget);
+      await foto(t, 'modelos-conclusion-$n');
+      // El modelo queda en el cuadro, listo para cambiarlo.
+      final uno = find.textContaining('está empezando a desarrollar');
+      final texto = t.widget<Text>(uno).data!;
+      await t.tap(uno);
+      await esperar(t, 6);
+      final campo = t.widget<TextField>(find.byKey(const Key('conclusion')));
+      expect(campo.controller!.text, texto);
+      await cerrar(t);
+    });
+
+    testWidgets('insertar y quitar la conclusión $n', (t) async {
+      await abrir(t, tam, dpr);
+      await t.tap(find.textContaining('C2').first);
+      await esperar(t, 4);
+      final quitar = find.byTooltip('Quitar la columna de conclusión');
+      await t.ensureVisible(quitar);
+      await esperar(t, 4);
+      await t.tap(quitar);
+      await esperar(t, 8);
+      expect(find.text('Conclusión descriptiva'), findsNothing);
+      ScaffoldMessenger.of(t.element(find.text('Resumen'))).clearSnackBars();
+      final mas = find.byTooltip(
+        'Insertar la columna de conclusión descriptiva',
+      );
+      await t.ensureVisible(mas);
+      await esperar(t, 8);
+      await foto(t, 'sin-conclusion-$n');
+      await t.tap(mas);
+      await esperar(t, 8);
+      expect(find.text('Conclusión descriptiva'), findsOneWidget);
       await cerrar(t);
     });
 

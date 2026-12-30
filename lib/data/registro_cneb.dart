@@ -38,12 +38,17 @@ class ModeloRegistro {
   /// tienen notas o niveles se ven solas.
   final Map<int, List<String>> abiertas;
 
+  /// Si la tabla lleva la columna de conclusión descriptiva. La inserta el
+  /// docente cuando la quiere; ocultarla no borra lo escrito.
+  final bool conclusiones;
+
   const ModeloRegistro({
     this.cneb = false,
     this.escala = 'cneb',
     this.competencias = const [],
     this.area = '',
     this.abiertas = const {},
+    this.conclusiones = false,
   });
 
   List<Competencia> get lista => [
@@ -66,12 +71,14 @@ class ModeloRegistro {
     List<String>? competencias,
     String? area,
     Map<int, List<String>>? abiertas,
+    bool? conclusiones,
   }) => ModeloRegistro(
     cneb: cneb ?? this.cneb,
     escala: escala ?? this.escala,
     competencias: competencias ?? this.competencias,
     area: area ?? this.area,
     abiertas: abiertas ?? this.abiertas,
+    conclusiones: conclusiones ?? this.conclusiones,
   );
 
   /// Agrega una competencia al registro de un periodo.
@@ -114,6 +121,7 @@ class ModeloRegistro {
     'escala': escala,
     'competencias': competencias,
     if (area.isNotEmpty) 'area': area,
+    if (conclusiones) 'conclusiones': true,
     if (abiertas.isNotEmpty)
       'abiertas': {for (final e in abiertas.entries) '${e.key}': e.value},
   });
@@ -129,6 +137,7 @@ class ModeloRegistro {
           for (final c in (j['competencias'] as List?) ?? const []) '$c',
         ],
         area: j['area'] as String? ?? '',
+        conclusiones: j['conclusiones'] == true,
         abiertas: {
           for (final e in ((j['abiertas'] as Map?) ?? const {}).entries)
             ?int.tryParse('${e.key}'): [for (final c in e.value as List) '$c'],

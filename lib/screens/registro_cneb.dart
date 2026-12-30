@@ -55,7 +55,9 @@ class _DatosCneb {
 
   /// En inicio y todavía sin conclusión descriptiva.
   bool falta(String comp, Estudiante e) =>
-      enInicio(logro(comp, e), escala) && conclusion(comp, e).isEmpty;
+      modelo.conclusiones &&
+      enInicio(logro(comp, e), escala) &&
+      conclusion(comp, e).isEmpty;
 }
 
 class _TablaCneb extends StatefulWidget {
@@ -73,6 +75,7 @@ class _TablaCneb extends StatefulWidget {
   final List<Periodo> periodos;
   final String nivel;
   final Future<void> Function(String competencia) onAgregar;
+  final Future<void> Function(bool ver) onConclusiones;
   final int periodo;
   final ValueChanged<int> onPeriodo;
   final Map<int, Map<int, String>> notas;
@@ -106,6 +109,7 @@ class _TablaCneb extends StatefulWidget {
     required this.periodos,
     required this.nivel,
     required this.onAgregar,
+    required this.onConclusiones,
     required this.periodo,
     required this.onPeriodo,
     required this.notas,
@@ -179,6 +183,32 @@ class _TablaCnebState extends State<_TablaCneb> {
       nivel: widget.nivel,
     );
     if (id != null) await _agregar(id);
+  }
+
+  Future<void> _insertarConclusion() async {
+    await widget.onConclusiones(true);
+    if (!mounted) return;
+    // En el celular la columna se ve al entrar a una competencia.
+    if (!widget.datos.comps.any((c) => c.id == _vista)) {
+      _ver(widget.ancho ? 'todas' : widget.datos.comps.first.id);
+    }
+  }
+
+  Future<void> _quitarConclusion() async {
+    final poner = widget.onConclusiones;
+    await poner(false);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Columna oculta. Lo que escribiste no se borra.'),
+          action: SnackBarAction(
+            label: 'Deshacer',
+            onPressed: () => poner(true),
+          ),
+        ),
+      );
   }
 
   void _ver(String v) {
@@ -341,40 +371,21 @@ class _TablaCnebState extends State<_TablaCneb> {
           _tonoOtras,
           ayuda: 'Columnas sin competencia',
         ),
-      Tooltip(
-        message: 'Agregar una competencia a este periodo',
-        child: Material(
-          color: Color.lerp(KipuColores.morado, Colors.white, .88),
-          borderRadius: BorderRadius.circular(13),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(13),
-            onTap: _masCompetencias,
-            child: Container(
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  KipuIcon(
-                    KipuIcono.agregar,
-                    size: 18,
-                    color: KipuColores.morado,
-                  ),
-                  SizedBox(width: 6),
-                  Text(
-                    'Competencia',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: KipuColores.morado,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      _BotonSumar(
+        'Competencia',
+        KipuColores.morado,
+        'Agregar una competencia a este periodo',
+        _masCompetencias,
       ),
+      if (!d.modelo.conclusiones && d.comps.isNotEmpty) ...[
+        const SizedBox(width: 8),
+        _BotonSumar(
+          'Conclusión',
+          const Color(0xFFD6336C),
+          'Insertar la columna de conclusión descriptiva',
+          _insertarConclusion,
+        ),
+      ],
     ];
     return Row(
       children: [
@@ -435,7 +446,9 @@ class _TablaCnebState extends State<_TablaCneb> {
     // La conclusión va al final de cada competencia. En el celular solo al
     // ver una, para no alargar «Todas». Una sola llena la pantalla.
     double anchoConcl(Competencia x) {
-      if (resumen || (!ancho && comps.length != 1)) return 0;
+      if (!d.modelo.conclusiones || resumen || (!ancho && comps.length != 1)) {
+        return 0;
+      }
       if (comps.length != 1) return 176;
       return max(
         ancho ? 280.0 : 200.0,
@@ -867,19 +880,39 @@ class _TablaCnebState extends State<_TablaCneb> {
                             width: anchoConcl(x),
                             color: tonosDe(d.tonos[x.id]!).cabecera,
                             alignment: Alignment.bottomLeft,
-                            padding: const EdgeInsets.fromLTRB(12, 0, 8, 12),
-                            child: Text(
-                              'Conclusión descriptiva',
-                              maxLines: 2,
-                              style: TextStyle(
-                                fontSize: ancho ? 13.5 : 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color.lerp(
-                                  d.tonos[x.id],
-                                  Colors.black,
-                                  .35,
+                            padding: const EdgeInsets.fromLTRB(12, 0, 4, 4),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Conclusión descriptiva',
+                                    maxLines: 2,
+                                    style: TextStyle(
+                                      fontSize: ancho ? 13.5 : 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color.lerp(
+                                        d.tonos[x.id],
+                                        Colors.black,
+                                        .35,
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                IconButton(
+                                  tooltip: 'Quitar la columna de conclusión',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: _quitarConclusion,
+                                  icon: KipuIcon(
+                                    KipuIcono.cerrar,
+                                    size: 16,
+                                    color: Color.lerp(
+                                      d.tonos[x.id],
+                                      Colors.black,
+                                      .35,
+                                    )!,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                       ],
@@ -1261,10 +1294,118 @@ class _CeldaConclusion extends StatelessWidget {
   }
 }
 
+/// Botón «+ …» al final de las pestañas.
+class _BotonSumar extends StatelessWidget {
+  final String texto;
+  final Color color;
+  final String ayuda;
+  final VoidCallback onTap;
+  const _BotonSumar(this.texto, this.color, this.ayuda, this.onTap);
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: ayuda,
+    child: Material(
+      color: Color.lerp(color, Colors.white, .88),
+      borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(13),
+        onTap: onTap,
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              KipuIcon(KipuIcono.agregar, size: 18, color: color),
+              const SizedBox(width: 6),
+              Text(
+                texto,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Cuatro modelos de conclusión para el nivel del estudiante. Devuelve el que
+/// se toca, para que el docente lo cambie antes de guardar.
+Future<String?> _modelosDeConclusion(
+  BuildContext context, {
+  required Competencia comp,
+  required String codigo,
+  required Escala escala,
+  required String logro,
+  required String nivelEducativo,
+  required Estudiante estudiante,
+  required bool reemplaza,
+}) {
+  final nivel = escala.valores[max(0, indiceNivel(logro, escala))];
+  final color = Color(nivel.color);
+  final modelos = modelosConclusion(
+    comp: comp,
+    nivelEducativo: nivelEducativo,
+    escala: escala,
+    logro: logro,
+    estudiante: estudiante,
+  );
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => DialogoKipu(
+      icono: KipuIcono.diario,
+      color: color,
+      ancho: 520,
+      titulo: 'Modelos para ${mostrarNumero(logro)}',
+      subtitulo: '$codigo · ${comp.corto}',
+      contenido: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              reemplaza
+                  ? 'Toca uno para usarlo. Reemplaza lo que ya escribiste.'
+                  : 'Toca uno para usarlo. Después lo cambias como quieras.',
+              style: const TextStyle(fontSize: 13, color: KipuColores.gris),
+            ),
+          ),
+          for (final t in modelos)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Material(
+                color: Color.lerp(color, Colors.white, .91),
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => Navigator.pop(ctx, t),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Text(
+                      t,
+                      style: const TextStyle(fontSize: 14, height: 1.4),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
 // ───────────────────── Poner el nivel de logro ─────────────────────
 
 class _PonerLogro extends StatefulWidget {
   final int cursoId;
+  final String nivel;
   final int periodo;
   final String nombrePeriodo;
   final _DatosCneb datos;
@@ -1277,6 +1418,7 @@ class _PonerLogro extends StatefulWidget {
 
   const _PonerLogro({
     required this.cursoId,
+    required this.nivel,
     required this.periodo,
     required this.nombrePeriodo,
     required this.datos,
@@ -1319,6 +1461,33 @@ class _PonerLogroState extends State<_PonerLogro> {
       _e.id,
       t,
     );
+    if (t.isNotEmpty) _mostrarColumna();
+  }
+
+  /// Al escribir la primera conclusión, su columna aparece en la tabla.
+  Future<void> _mostrarColumna() async {
+    final m = await db.leerModeloRegistro(widget.cursoId);
+    if (m.conclusiones) return;
+    await db.guardarModeloRegistro(
+      widget.cursoId,
+      m.copiar(conclusiones: true),
+    );
+  }
+
+  Future<void> _elegirModelo() async {
+    final d = widget.datos;
+    final t = await _modelosDeConclusion(
+      context,
+      comp: widget.comp,
+      codigo: d.codigos[widget.comp.id]!,
+      escala: d.escala,
+      logro: _logros[_e.id]!,
+      nivelEducativo: widget.nivel,
+      estudiante: _e,
+      reemplaza: _campo.text.trim().isNotEmpty,
+    );
+    if (t == null || !mounted) return;
+    setState(() => _campo.text = t);
   }
 
   void _poner(String? v) {
@@ -1352,7 +1521,7 @@ class _PonerLogroState extends State<_PonerLogro> {
     final valor = _logros[_e.id];
     final sug = d.sugerir(w.comp.id, _e);
     final cols = d.columnas[w.comp.id] ?? const <RegistroColumna>[];
-    final pide = enInicio(valor, escala);
+    final pide = d.modelo.conclusiones && enInicio(valor, escala);
 
     Widget etiqueta(String t, [Widget? cola]) => Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 8),
@@ -1564,6 +1733,14 @@ class _PonerLogroState extends State<_PonerLogro> {
           pide
               ? 'Conclusión descriptiva · necesaria en este nivel'
               : 'Conclusión descriptiva (opcional)',
+          valor == null
+              ? null
+              : _BotonSuave(
+                  KipuIcono.diario,
+                  'Usar un modelo',
+                  tono,
+                  _elegirModelo,
+                ),
         ),
         TextField(
           key: const Key('conclusion'),
@@ -1574,9 +1751,10 @@ class _PonerLogroState extends State<_PonerLogro> {
           textCapitalization: TextCapitalization.sentences,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
-            hintText:
-                'Qué logró, qué le falta y cómo puede mejorar en esta '
-                'competencia',
+            hintText: valor == null
+                ? 'Pon primero el nivel de logro y podrás usar un modelo'
+                : 'Qué logró, qué le falta y cómo puede mejorar en esta '
+                      'competencia',
             hintMaxLines: 2,
             enabledBorder: pide && _campo.text.trim().isEmpty
                 ? OutlineInputBorder(
@@ -2051,6 +2229,7 @@ class _FormModeloState extends State<_FormModelo> {
                 ? suyo.escala
                 : escalaCnebSugerida(c.curso, widget.anio),
             competencias: comps,
+            conclusiones: _m.cneb ? _m.conclusiones : null,
           ),
         );
       }
@@ -2292,6 +2471,15 @@ class _FormModeloState extends State<_FormModelo> {
               ),
             ),
           ],
+          const SizedBox(height: 12),
+          _Interruptor(
+            base: const Color(0xFFD6336C),
+            icono: KipuIcono.editar,
+            titulo: 'Columna de conclusión descriptiva',
+            detalle: 'Es opcional. El SIAGIE la pide cuando el nivel es C.',
+            valor: _m.conclusiones,
+            onCambio: (v) => setState(() => _m = _m.copiar(conclusiones: v)),
+          ),
         ],
         const SizedBox(height: 12),
         _Interruptor(

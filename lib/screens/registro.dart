@@ -19,6 +19,7 @@ import '../data/cuenta.dart' show CuentaDb;
 import '../data/database.dart';
 import '../data/evaluacion_db.dart';
 import '../data/instrumentos.dart';
+import '../data/modelos_conclusion.dart';
 import '../data/paises.dart';
 import '../data/registro.dart';
 import '../data/planificacion.dart' show capacidadesCneb;
@@ -659,6 +660,10 @@ class _RegistroCursoState extends State<RegistroCurso> {
       nivel: widget.datos.curso.nivel,
       onAgregar: (id) =>
           db.guardarModeloRegistro(_cursoId, modelo.abrir(_periodo, id)),
+      onConclusiones: (v) => db.guardarModeloRegistro(
+        _cursoId,
+        modelo.copiar(conclusiones: v),
+      ),
       onPeriodo: _cambiarPeriodo,
       notas: notas,
       conducta: conducta,
@@ -697,6 +702,7 @@ class _RegistroCursoState extends State<RegistroCurso> {
         context,
         _PonerLogro(
           cursoId: _cursoId,
+          nivel: widget.datos.curso.nivel,
           periodo: _periodo,
           nombrePeriodo: nombrePeriodo,
           datos: datos,
@@ -1841,6 +1847,7 @@ Future<void> _descargarRegistro(
       escala: escalaLogro,
       escalaDe: escalaDe,
       hojas: [for (final p in elegidos) hojasCneb[p]!],
+      pideConclusiones: modelo.conclusiones,
     );
     if (!context.mounted) return;
     await descargarArchivo(

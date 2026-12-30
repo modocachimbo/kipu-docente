@@ -763,6 +763,7 @@ Future<void> _cnebDeEjemplo(
   final modelo = ModeloRegistro(
     cneb: true,
     competencias: competenciasDelCurso(curso),
+    conclusiones: true,
   );
   await db.guardarModeloRegistro(cursoId, modelo);
   const comp = {

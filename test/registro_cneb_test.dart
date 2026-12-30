@@ -9,6 +9,7 @@ import 'package:kipu/data/columnas.dart';
 import 'package:kipu/data/columnas_db.dart';
 import 'package:kipu/data/database.dart';
 import 'package:kipu/data/instrumentos.dart' show nivelesEducativos;
+import 'package:kipu/data/modelos_conclusion.dart';
 import 'package:kipu/data/paises.dart';
 import 'package:kipu/data/planificacion.dart' show capacidadesCneb;
 import 'package:kipu/data/registro.dart';
@@ -96,6 +97,56 @@ void main() {
     expect(ver(1), ['indaga', 'disena']);
     m = m.cerrar(2, 'tic');
     expect(ver(2), ['indaga', 'explica']);
+  });
+
+  test('la columna de conclusión es opcional y se recuerda', () {
+    expect(ModeloRegistro.deTexto('{"modelo":"cneb"}').conclusiones, isFalse);
+    final m = const ModeloRegistro(cneb: true).copiar(conclusiones: true);
+    expect(ModeloRegistro.deTexto(m.aTexto()).conclusiones, isTrue);
+  });
+
+  test('4 modelos de conclusión por nivel, competencia y nivel educativo', () {
+    final e = Estudiante(
+      id: 1,
+      cursoId: 1,
+      apellidos: 'ROJAS',
+      nombres: 'MAXIMILIANA ROSA',
+      desde: 1,
+      creado: DateTime(2026),
+    );
+    List<String> ver(Competencia c, String n, Escala s, String? v) =>
+        modelosConclusion(
+          comp: c,
+          nivelEducativo: n,
+          escala: s,
+          logro: v,
+          estudiante: e,
+        );
+    var combinaciones = 0;
+    for (final c in competenciasCneb) {
+      for (final n in c.areas.keys) {
+        final vistos = <String>{};
+        for (final (letra, nota) in [
+          ('AD', '19'),
+          ('A', '15'),
+          ('B', '12'),
+          ('C', '7'),
+        ]) {
+          final l = ver(c, n, _letras, letra);
+          expect(l, hasLength(4), reason: '${c.id} $n $letra');
+          expect(ver(c, n, _veinte, nota), l, reason: '${c.id} $n $nota');
+          for (final t in l) {
+            expect(t.length, lessThanOrEqualTo(maxConclusion), reason: t);
+            expect(t, contains('Maximiliana'));
+            expect(t, isNot(contains('  ')));
+            expect(vistos.add(t), isTrue, reason: 'repetido: $t');
+          }
+          combinaciones++;
+        }
+        expect(ver(c, n, _letras, null), isEmpty);
+      }
+    }
+    expect(combinaciones, greaterThan(200));
   });
 
   test('0 a 20 desde 2027, a partir de 2.° de primaria', () {
