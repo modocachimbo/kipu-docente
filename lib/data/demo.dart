@@ -13,6 +13,7 @@ import 'demo_planificacion.dart';
 import 'evaluacion_db.dart';
 import 'paises.dart';
 import 'registro.dart';
+import 'registro_cneb.dart';
 
 /// Datos inventados para probar la app sin tener que llenar nada.
 Future<void> cargarDatosDeEjemplo(KipuDb db) async {
@@ -28,7 +29,9 @@ Future<void> cargarDatosDeEjemplo(KipuDb db) async {
             a.clave.like('nota_coment_%') |
             a.clave.like('calculo_manual_%') |
             a.clave.like('instrumento_col_%') |
-            a.clave.like('instrumento_marcas_%'),
+            a.clave.like('instrumento_marcas_%') |
+            a.clave.like('registro_modelo_%') |
+            a.clave.like('conclusiones_cneb_%'),
       ))
       .go();
 
@@ -106,9 +109,9 @@ Future<void> cargarDatosDeEjemplo(KipuDb db) async {
     'Brenda',
   ];
   const competencias = [
-    'Indaga mediante métodos científicos',
-    'Explica el mundo físico',
-    'Diseña y construye soluciones tecnológicas',
+    'indaga',
+    'explica',
+    'disena',
   ];
   // Reparto aproximado: 20 % AD, 50 % A, 22 % B, 8 % C.
   String nota(double nivel) {
@@ -473,6 +476,10 @@ Future<void> cargarDatosDeEjemplo(KipuDb db) async {
     );
     await db.guardarConfigAcademica(config);
     await db.guardarAjuste('anio_activo', '$anio');
+    // En los colegios estatales, el registro por competencias (CNEB).
+    for (final (i, c) in cursos.indexed) {
+      if (c.$1 != 'Elite School') await _cnebDeEjemplo(db, idCursos[i], config);
+    }
     await planificacionDeEjemplo(
       db,
       idCursos: idCursos,
@@ -736,6 +743,82 @@ Future<void> _registroDeEjemplo(
       await db.anotarConducta(a.id, hoy, true, buenas[azar.nextInt(3)]);
     } else if (r < .3) {
       await db.anotarConducta(a.id, hoy, false, malas[azar.nextInt(3)]);
+    }
+  }
+}
+
+/// Registro CNEB: cada evaluación es evidencia de una competencia. Los
+/// bimestres pasados ya tienen nivel de logro y conclusiones; el último queda
+/// con lo que sugiere Kipu, para confirmarlo.
+Future<void> _cnebDeEjemplo(
+  KipuDb db,
+  int cursoId,
+  ConfigAcademica config,
+) async {
+  final curso = await (db.select(
+    db.cursos,
+  )..where((c) => c.id.equals(cursoId))).getSingle();
+  final modelo = ModeloRegistro(
+    cneb: true,
+    competencias: competenciasDelCurso(curso),
+  );
+  await db.guardarModeloRegistro(cursoId, modelo);
+  const comp = {
+    'F1': 'explica',
+    'T1': 'indaga',
+    'F2': 'explica',
+    'FB': 'indaga',
+    'Exp.': 'disena',
+    'F3': 'explica',
+    'EB': 'explica',
+  };
+  const textos = {
+    'indaga':
+        'Plantea preguntas sencillas, pero necesita apoyo para registrar datos '
+        'y sacar conclusiones. Se le recomienda completar su cuaderno de campo.',
+    'explica':
+        'Reconoce las ideas principales del tema y aún le cuesta explicarlas '
+        'con sus palabras. Reforzar con esquemas y ejemplos de casa.',
+    'disena':
+        'Participa en el diseño con su equipo; le falta justificar los '
+        'materiales que elige. Practicar la presentación de su propuesta.',
+  };
+  final escalas = {for (final e in config.escalas) e.id: e};
+  final salida = escalas[modelo.escala]!;
+  final periodos = <int, List<RegistroColumna>>{};
+  for (var p = 1; p <= config.periodos.length; p++) {
+    final cols = await db.verColumnas(cursoId, p).first;
+    if (cols.isNotEmpty) periodos[p] = cols;
+    for (final c in cols) {
+      final id = comp[c.codigo];
+      if (id == null) continue;
+      final cfg = await db.leerConfigColumna(c.id);
+      await db.guardarConfigColumna(c.id, cfg.copiar(competencia: id));
+    }
+  }
+  final alumnos = await db.verEstudiantes(cursoId).first;
+  for (final MapEntry(key: p, value: cols) in periodos.entries) {
+    final notas = await db.verNotasRegistro(cursoId, p).first;
+    for (final id in textos.keys) {
+      final valores = <int, String?>{
+        for (final e in alumnos)
+          e.id: p == periodos.keys.last
+              ? null
+              : sugerirLogro([
+                  for (final c in cols)
+                    if (comp[c.codigo] == id)
+                      (
+                        columna: c,
+                        escala: escalas[c.escala] ?? salida,
+                        valor: notas[c.id]?[e.id],
+                      ),
+                ], salida).valor,
+      };
+      await db.ponerLogros(p, id, valores);
+      for (final MapEntry(key: e, value: v) in valores.entries) {
+        if (!enInicio(v, salida)) continue;
+        await db.guardarConclusion(cursoId, p, id, e, textos[id]!);
+      }
     }
   }
 }

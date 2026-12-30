@@ -1,0 +1,328 @@
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:excel/excel.dart' as xl;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:kipu/data/cneb.dart';
+import 'package:kipu/data/columnas.dart';
+import 'package:kipu/data/columnas_db.dart';
+import 'package:kipu/data/database.dart';
+import 'package:kipu/data/paises.dart';
+import 'package:kipu/data/registro.dart';
+import 'package:kipu/data/registro_cneb.dart';
+import 'package:kipu/data/respaldo.dart';
+import 'package:kipu/screens/registro_cneb_exportar.dart';
+
+final _escalas = {for (final e in peru.escalas) e.id: e};
+final _letras = _escalas['cneb']!, _veinte = _escalas['vigesimal']!;
+
+Curso _curso({
+  String nivel = 'Secundaria',
+  String grado = '3.° año',
+  String? area = 'Ciencia y Tecnología',
+}) => Curso(
+  id: 1,
+  colegioId: 1,
+  nivel: nivel,
+  grado: grado,
+  seccion: 'A',
+  nombre: 'Química',
+  area: area,
+  creado: DateTime(2026),
+);
+
+RegistroColumna _col(
+  int id,
+  String codigo,
+  String escala, {
+  String tipo = 'nota',
+}) => RegistroColumna(
+  id: id,
+  cursoId: 1,
+  periodo: 1,
+  orden: id,
+  codigo: codigo,
+  tipo: tipo,
+  escala: escala,
+  enEquipo: false,
+  fijada: false,
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    await initializeDateFormatting('es_PE');
+  });
+
+  test('competencias por área del curso, con las transversales', () {
+    expect(competenciasDelCurso(_curso()), [
+      'indaga',
+      'explica',
+      'disena',
+      'tic',
+      'autonomo',
+    ]);
+    expect(competenciasDelCurso(_curso(area: null)), isEmpty);
+    expect(competenciasDelCurso(_curso(area: 'Robótica')), isEmpty);
+    expect(
+      codigosCompetencias(
+        ModeloRegistro(competencias: competenciasDelCurso(_curso())).lista,
+      ).values,
+      ['C1', 'C2', 'C3', 'T1', 'T2'],
+    );
+  });
+
+  test('0 a 20 desde 2027, a partir de 2.° de primaria', () {
+    expect(escalaCnebSugerida(_curso(), 2026), 'cneb');
+    expect(escalaCnebSugerida(_curso(), 2027), 'vigesimal');
+    Curso p(String g) => _curso(nivel: 'Primaria', grado: g);
+    expect(escalaCnebSugerida(p('1.° grado'), 2027), 'cneb');
+    expect(escalaCnebSugerida(p('2.° grado'), 2027), 'vigesimal');
+    expect(
+      escalaCnebSugerida(_curso(nivel: 'Inicial', grado: '5 años'), 2027),
+      'cneb',
+    );
+  });
+
+  test('la sugerencia no promedia letras y no cuenta lo vacío', () {
+    List<Evidencia> ev(List<(String, String?)> l) => [
+      for (final (i, (esc, v)) in l.indexed)
+        (
+          columna: _col(i + 1, 'F${i + 1}', esc),
+          escala: _escalas[esc]!,
+          valor: v,
+        ),
+    ];
+    expect(
+      sugerirLogro(
+        ev([('cneb', 'B'), ('cneb', 'B'), ('cneb', 'AD'), ('cneb', null)]),
+        _letras,
+      ).valor,
+      'B',
+    );
+    // Con empate vale la evidencia más reciente.
+    expect(
+      sugerirLogro(ev([('cneb', 'A'), ('cneb', 'C')]), _letras).valor,
+      'C',
+    );
+    expect(
+      sugerirLogro(ev([('cneb', 'C'), ('cneb', 'A')]), _letras).valor,
+      'A',
+    );
+    // Notas de 0 a 20 pasadas a letras.
+    expect(
+      sugerirLogro(
+        ev([('vigesimal', '19'), ('vigesimal', '20')]),
+        _letras,
+      ).valor,
+      'AD',
+    );
+    // Con nivel en números, el promedio.
+    expect(
+      sugerirLogro(
+        ev([('vigesimal', '12'), ('vigesimal', '16')]),
+        _veinte,
+      ).valor,
+      '14',
+    );
+    expect(sugerirLogro(ev([('cneb', null)]), _letras).valor, isNull);
+    expect(sugerirLogro(const [], _letras).valor, isNull);
+  });
+
+  test('en inicio: C o menos de 11', () {
+    expect(enInicio('C', _letras), isTrue);
+    expect(enInicio('B', _letras), isFalse);
+    expect(enInicio('10', _veinte), isTrue);
+    expect(enInicio('11', _veinte), isFalse);
+    expect(enInicio(null, _letras), isFalse);
+  });
+
+  test('reparte las columnas: las calculadas no son evidencia', () {
+    final comps = [competenciaPorId('indaga')!, competenciaPorId('explica')!];
+    final r = repartirPorCompetencia(
+      comps,
+      [
+        _col(1, 'F1', 'cneb'),
+        _col(2, 'F2', 'cneb'),
+        _col(3, 'Prom', 'vigesimal', tipo: 'calculada'),
+        _col(4, 'F3', 'cneb'),
+      ],
+      const {
+        1: ConfigColumna(competencia: 'indaga'),
+        3: ConfigColumna(competencia: 'indaga'),
+        4: ConfigColumna(competencia: 'cantidad'),
+      },
+      const {},
+    );
+    expect(r.evidencias['indaga']!.map((c) => c.codigo), ['F1']);
+    expect(r.otras.map((c) => c.codigo), ['F2', 'Prom', 'F3']);
+  });
+
+  test('ninguna competencia se parte al armar las hojas del PDF', () {
+    final comps = competenciasCneb.take(6).toList();
+    final b = bloquesCneb(comps, (_) => 6, maximo: 18);
+    expect(b.map((x) => x.length), [2, 2, 2]);
+    expect(bloquesCneb(comps, (_) => 40).length, 6);
+  });
+
+  group('en la base', () {
+    late KipuDb db;
+    late int curso, est;
+    setUp(() async {
+      db = KipuDb(NativeDatabase.memory());
+      final col = await db.crearColegio('I.E. Prueba', null);
+      curso = await db.crearCurso(
+        CursosCompanion.insert(
+          colegioId: col,
+          nivel: 'Secundaria',
+          grado: '3.° año',
+          seccion: 'A',
+          nombre: 'Química',
+          area: const Value('Ciencia y Tecnología'),
+        ),
+      );
+      est = await db
+          .into(db.estudiantes)
+          .insert(
+            EstudiantesCompanion.insert(
+              cursoId: curso,
+              apellidos: 'QUISPE',
+              nombres: 'Lucía',
+            ),
+          );
+    });
+    tearDown(() => db.close());
+
+    test('los cursos que ya existen siguen con el registro libre', () async {
+      expect((await db.leerModeloRegistro(curso)).cneb, isFalse);
+    });
+
+    test('nivel y conclusión: poner, cambiar, quitar, por periodo', () async {
+      await db.ponerLogros(1, 'indaga', {est: 'C'});
+      await db.ponerLogros(1, 'indaga', {est: 'B'});
+      await db.ponerLogros(2, 'indaga', {est: 'A'});
+      expect(await db.verLogros(curso, 1).first, {
+        'indaga': {est: 'B'},
+      });
+      await db.ponerLogros(1, 'indaga', {est: null});
+      expect(await db.verLogros(curso, 1).first, isEmpty);
+      expect((await db.verLogros(curso, 2).first)['indaga'], {est: 'A'});
+
+      await db.guardarConclusion(curso, 1, 'indaga', est, ' Necesita apoyo ');
+      expect((await db.verConclusiones(curso, 1).first)['indaga'], {
+        est: 'Necesita apoyo',
+      });
+      expect(await db.verConclusiones(curso, 2).first, isEmpty);
+      await db.guardarConclusion(curso, 1, 'indaga', est, '');
+      expect(await db.verConclusiones(curso, 1).first, isEmpty);
+    });
+
+    test('cuenta en inicio también con notas de 0 a 20', () async {
+      await db.ponerLogros(1, 'indaga', {est: '10'});
+      expect((await db.verIndicadoresCursos().first)[curso]!.enC, 1);
+      await db.ponerLogros(1, 'indaga', {est: '11'});
+      expect((await db.verIndicadoresCursos().first)[curso]!.enC, 0);
+    });
+
+    test('la copia anónima oculta las conclusiones', () async {
+      await db.guardarConclusion(
+        curso,
+        1,
+        'indaga',
+        est,
+        'Lucía necesita apoyo',
+      );
+      final copia = await db.crearCopia(dispositivo: 'x', anonima: true);
+      final otra = KipuDb(NativeDatabase.memory());
+      addTearDown(otra.close);
+      await otra.restaurarCopia(copia.bytes);
+      expect(await otra.verConclusiones(curso, 1).first, isEmpty);
+    });
+
+    test('al borrar el curso se van su modelo y sus conclusiones', () async {
+      await db.guardarModeloRegistro(curso, const ModeloRegistro(cneb: true));
+      await db.guardarConclusion(curso, 1, 'indaga', est, 'Texto');
+      await db.borrarCurso(curso);
+      expect(await db.leerAjuste('registro_modelo_$curso'), isNull);
+      expect(await db.leerAjuste('conclusiones_cneb_$curso'), isNull);
+    });
+
+    test('importar columnas conserva la competencia', () async {
+      final id = await db.crearColumna(
+        RegistroColumnasCompanion.insert(
+          cursoId: curso,
+          periodo: 1,
+          orden: 0,
+          codigo: 'F1',
+        ),
+      );
+      await db.guardarConfigColumna(
+        id,
+        const ConfigColumna(competencia: 'indaga'),
+      );
+      await db.copiarColumnas(await db.verColumnas(curso, 1).first, curso, 2);
+      final copia = (await db.verColumnas(curso, 2).first).single;
+      expect((await db.leerConfigColumna(copia.id)).competencia, 'indaga');
+    });
+  });
+
+  test('sale en PDF y en Excel, con el resumen para el SIAGIE', () async {
+    final comps = ModeloRegistro(competencias: competenciasDelCurso(_curso()))
+        .lista;
+    final ests = [
+      for (var i = 1; i <= 30; i++)
+        Estudiante(
+          id: i,
+          cursoId: 1,
+          apellidos: 'QUISPE $i',
+          nombres: 'Lucía',
+          desde: 1,
+          creado: DateTime(2026),
+        ),
+    ];
+    HojaCneb hoja(String p) => HojaCneb(
+      periodo: p,
+      estudiantes: ests,
+      evidencias: {
+        'indaga': [_col(1, 'F1', 'vigesimal'), _col(2, 'T1', 'cneb')],
+        'explica': [for (var i = 3; i < 16; i++) _col(i, 'E$i', 'vigesimal')],
+      },
+      notas: {
+        1: {1: '15.5', 2: '8'},
+        2: {1: 'AD'},
+      },
+      logros: {
+        'indaga': {1: 'A', 2: 'C'},
+      },
+      conclusiones: {
+        'indaga': {2: 'x' * maxConclusion},
+      },
+    );
+    final r = ReporteCneb(
+      colegio: 'I.E. Prueba',
+      curso: _curso(),
+      docente: 'Prof. Ramos',
+      alcance: 'Año completo',
+      competencias: comps,
+      tonos: {for (final c in comps) c.id: Colors.teal},
+      escala: _letras,
+      escalaDe: (c) => _escalas[c.escala],
+      hojas: [hoja('1.° bimestre'), hoja('2.° bimestre')],
+    );
+    final pdf = await pdfRegistroCneb(r);
+    expect(String.fromCharCodes(pdf.take(4)), '%PDF');
+    final x = xl.Excel.decodeBytes(excelRegistroCneb(r));
+    expect(x.tables.keys, [
+      '1.° bimestre',
+      'Resumen 1.° bimestre',
+      '2.° bimestre',
+      'Resumen 2.° bimestre',
+    ]);
+    final z = x.tables['Resumen 1.° bimestre']!;
+    expect('${z.rows[7][1]!.value}', 'QUISPE 2, Lucía');
+    expect('${z.rows[7][2]!.value}', 'C');
+    expect('${z.rows[7][3]!.value}', 'x' * maxConclusion);
+  });
+}

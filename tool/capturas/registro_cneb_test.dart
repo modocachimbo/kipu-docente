@@ -1,0 +1,256 @@
+// Capturas del registro CNEB (por competencias).
+// Se generan con: flutter test tool/capturas --update-goldens
+import 'dart:io';
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:kipu/data/academico.dart';
+import 'package:kipu/data/columnas_db.dart';
+import 'package:kipu/data/database.dart';
+import 'package:kipu/data/demo.dart';
+import 'package:kipu/data/instrumentos.dart';
+import 'package:kipu/data/registro.dart';
+import 'package:kipu/data/registro_cneb.dart';
+import 'package:kipu/main.dart' as app;
+import 'package:kipu/screens/registro.dart';
+import 'package:kipu/screens/registro_cneb_exportar.dart';
+import 'package:kipu/theme.dart';
+
+Widget _app(Widget home) => MaterialApp(
+  debugShowCheckedModeBanner: false,
+  theme: kipuTema(),
+  locale: const Locale('es', 'PE'),
+  supportedLocales: const [Locale('es', 'PE')],
+  localizationsDelegates: const [
+    GlobalMaterialLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+  ],
+  home: home,
+);
+
+void main() {
+  setUpAll(() async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    await initializeDateFormatting('es_PE');
+    final f = FontLoader('Outfit');
+    for (final n in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
+      f.addFont(rootBundle.load('assets/fonts/Outfit-$n.ttf'));
+    }
+    await f.load();
+  });
+
+  Future<void> esperar(WidgetTester t, [int veces = 14]) async {
+    for (var i = 0; i < veces; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 40)));
+      await t.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<CursoConColegio> abrir(
+    WidgetTester t,
+    Size tam,
+    double dpr, {
+    String colegio = 'I.E. Nikola Tesla',
+    int periodo = 1,
+    bool numeros = false,
+  }) async {
+    debugDisableShadows = false;
+    t.view.physicalSize = tam * dpr;
+    t.view.devicePixelRatio = dpr;
+    addTearDown(t.view.reset);
+    late CursoConColegio curso;
+    await t.runAsync(() async {
+      app.db = KipuDb(NativeDatabase.memory());
+      await cargarDatosDeEjemplo(app.db);
+      final cursos = await app.db.verCursos().first;
+      curso = cursos.firstWhere((c) => c.colegio.nombre == colegio);
+      await app.db.guardarPeriodoRegistro(curso.curso.id, periodo);
+      if (numeros) {
+        final m = await app.db.leerModeloRegistro(curso.curso.id);
+        await app.db.guardarModeloRegistro(
+          curso.curso.id,
+          m.copiar(escala: 'vigesimal'),
+        );
+        final ests = await app.db.verEstudiantes(curso.curso.id).first;
+        for (final (i, c) in ['indaga', 'explica', 'disena'].indexed) {
+          await app.db.ponerLogros(periodo, c, {
+            for (final (k, e) in ests.indexed) e.id: '${9 + (k * 5 + i) % 12}',
+          });
+        }
+      }
+    });
+    await t.pumpWidget(_app(RegistroCurso(datos: curso)));
+    await esperar(t, 20);
+    return curso;
+  }
+
+  Future<void> foto(WidgetTester t, String nombre) async {
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('cneb-$nombre.png'),
+    );
+    debugDisableShadows = true;
+  }
+
+  Future<void> cerrar(WidgetTester t) async {
+    debugDisableShadows = true;
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
+  }
+
+  for (final (n, tam, dpr) in [
+    ('pc', const Size(1440, 900), 1.5),
+    ('celular', const Size(390, 844), 2.0),
+  ]) {
+    testWidgets('tabla $n', (t) async {
+      await abrir(t, tam, dpr);
+      await foto(t, 'tabla-$n');
+      await cerrar(t);
+    });
+
+    testWidgets('resumen $n', (t) async {
+      await abrir(t, tam, dpr);
+      await t.tap(find.text('Resumen'));
+      await esperar(t, 4);
+      await foto(t, 'resumen-$n');
+      await cerrar(t);
+    });
+
+    testWidgets('sugerencias $n', (t) async {
+      await abrir(t, tam, dpr, periodo: 4);
+      await foto(t, 'sugerencias-$n');
+      await cerrar(t);
+    });
+
+    testWidgets('nivel de logro $n', (t) async {
+      await abrir(t, tam, dpr);
+      if (n == 'celular') {
+        await t.tap(find.text('C2'));
+        await esperar(t, 4);
+        await t.drag(find.text('F2'), const Offset(-300, 0));
+        await esperar(t, 4);
+      }
+      // Un estudiante en inicio, que ya tiene su conclusión.
+      await t.tap(find.text('C').first);
+      await esperar(t, 4);
+      expect(find.text('Evidencias del periodo'), findsOneWidget);
+      await foto(t, 'logro-$n');
+      await cerrar(t);
+    });
+
+    testWidgets('modelo $n', (t) async {
+      await abrir(t, tam, dpr, colegio: 'Elite School');
+      await t.tap(find.byTooltip('Más opciones').last);
+      await esperar(t, 4);
+      await t.tap(find.text('Modelo de registro'));
+      await esperar(t, 6);
+      await t.tap(find.text('Registro CNEB'));
+      await esperar(t, 4);
+      await foto(t, 'modelo-$n');
+      // Guardar cambia el registro al momento, y la descarga abre su ventana.
+      await t.ensureVisible(find.text('Guardar'));
+      await t.tap(find.text('Guardar'));
+      await esperar(t, 10);
+      expect(find.text('Resumen'), findsOneWidget);
+      await t.tap(find.text('Resumen'));
+      await esperar(t, 4);
+      await t.tap(
+        n == 'pc'
+            ? find.text('Descargar')
+            : find.byTooltip('Descargar registro'),
+      );
+      await esperar(t, 110);
+      expect(find.text('Descargar registro'), findsWidgets);
+
+      await foto(t, 'descarga-$n');
+      await cerrar(t);
+    });
+  }
+
+  testWidgets('numeros pc', (t) async {
+    await abrir(t, const Size(1440, 900), 1.5, numeros: true);
+    await foto(t, 'numeros-pc');
+    await cerrar(t);
+  });
+
+  testWidgets('nueva evidencia celular', (t) async {
+    await abrir(t, const Size(390, 844), 2);
+    await t.tap(find.byTooltip('Nueva evidencia de C1'));
+    await esperar(t, 6);
+    await foto(t, 'columna-celular');
+    await cerrar(t);
+  });
+
+  testWidgets('angosto: nada se sale', (t) async {
+    await abrir(t, const Size(320, 640), 1);
+    for (final p in ['Todas', 'Resumen']) {
+      await t.tap(find.text(p));
+      await esperar(t, 3);
+      expect(t.takeException(), isNull);
+    }
+    await cerrar(t);
+  });
+
+  // Las descargas quedan en /tmp/cneb para mirarlas.
+  testWidgets('descargas', (t) async {
+    await t.runAsync(() async {
+      app.db = KipuDb(NativeDatabase.memory());
+      await cargarDatosDeEjemplo(app.db);
+      final db = app.db;
+      final c = (await db.verCursos().first).firstWhere(
+        (c) => c.colegio.nombre == 'I.E. Nikola Tesla',
+      );
+      final config = await db
+          .verAnioActivo()
+          .asyncExpand(db.verConfigAcademica)
+          .first;
+      final esc = {for (final e in config.escalas) e.id: e};
+      final m = await db.leerModeloRegistro(c.curso.id);
+      final cols = await db.verColumnas(c.curso.id, 1).first;
+      final r = ReporteCneb(
+        colegio: c.colegio.nombre,
+        curso: c.curso,
+        docente: 'Lucía Ramos',
+        alcance: '1.° bimestre',
+        competencias: m.lista,
+        tonos: {
+          for (final (i, x) in m.lista.indexed)
+            x.id: const [
+              Color(0xFF2F7BFF),
+              Color(0xFF0FA47F),
+              Color(0xFFF07A1A),
+              Color(0xFF5A6B95),
+              Color(0xFF9A6B2F),
+            ][i % 5],
+        },
+        escala: esc[m.escala]!,
+        escalaDe: (c) => esc[c.escala],
+        hojas: [
+          HojaCneb(
+            periodo: '1.° bimestre',
+            estudiantes: (await db.verEstudiantes(c.curso.id).first)
+              ..sort((a, b) => claveOrden(a).compareTo(claveOrden(b))),
+            evidencias: repartirPorCompetencia(
+              m.lista,
+              cols,
+              await db.verConfigsColumnas().first,
+              const <int, Instrumento>{},
+            ).evidencias,
+            notas: await db.verNotasRegistro(c.curso.id, 1).first,
+            logros: await db.verLogros(c.curso.id, 1).first,
+            conclusiones: await db.verConclusiones(c.curso.id, 1).first,
+          ),
+        ],
+      );
+      final d = Directory('/tmp/cneb')..createSync(recursive: true);
+      File('${d.path}/r.pdf').writeAsBytesSync(await pdfRegistroCneb(r));
+      File('${d.path}/r.xlsx').writeAsBytesSync(excelRegistroCneb(r));
+    });
+  });
+}

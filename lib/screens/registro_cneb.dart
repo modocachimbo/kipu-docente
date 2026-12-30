@@ -1,0 +1,1731 @@
+part of 'registro.dart';
+
+// Registro CNEB: evidencias agrupadas por competencia, nivel de logro del
+// periodo y conclusión descriptiva. Los datos están en data/registro_cneb.dart.
+
+const _tonosComp = [
+  Color(0xFF2F7BFF),
+  Color(0xFF0FA47F),
+  Color(0xFFF07A1A),
+  Color(0xFF8B5CF6),
+  Color(0xFFE0417F),
+  Color(0xFF0E9BB8),
+];
+const _tonosTrans = [Color(0xFF5A6B95), Color(0xFF9A6B2F)];
+const _tonoOtras = Color(0xFF7C7A90);
+
+/// Color de cada competencia en la tabla.
+Map<String, Color> _coloresComp(List<Competencia> l) {
+  var c = 0, t = 0;
+  return {
+    for (final x in l)
+      x.id: x.transversal
+          ? _tonosTrans[t++ % _tonosTrans.length]
+          : _tonosComp[c++ % _tonosComp.length],
+  };
+}
+
+/// Lo que necesitan la tabla y la ventana del nivel de logro.
+class _DatosCneb {
+  final ModeloRegistro modelo;
+  final Escala escala;
+  final List<Competencia> comps;
+  final Map<String, String> codigos;
+  final Map<String, Color> tonos;
+  final Map<String, List<RegistroColumna>> columnas;
+  final PorCompetencia logros;
+  final PorCompetencia conclusiones;
+  final Desglose Function(String comp, Estudiante e) sugerir;
+
+  const _DatosCneb({
+    required this.modelo,
+    required this.escala,
+    required this.comps,
+    required this.codigos,
+    required this.tonos,
+    required this.columnas,
+    required this.logros,
+    required this.conclusiones,
+    required this.sugerir,
+  });
+
+  String? logro(String comp, Estudiante e) => logros[comp]?[e.id];
+  String conclusion(String comp, Estudiante e) =>
+      conclusiones[comp]?[e.id] ?? '';
+
+  /// En inicio y todavía sin conclusión descriptiva.
+  bool falta(String comp, Estudiante e) =>
+      enInicio(logro(comp, e), escala) && conclusion(comp, e).isEmpty;
+}
+
+class _TablaCneb extends StatefulWidget {
+  final bool ancho;
+  final List<Estudiante> estudiantes;
+  final List<Estudiante> todos;
+  final _DatosCneb datos;
+
+  /// Columnas que no son evidencia de ninguna competencia del curso.
+  final List<RegistroColumna> otras;
+  final Map<int, Map<int, String>> notas;
+  final Map<int, (int, int)> conducta;
+  final ColoresRegistro colores;
+  final Escala? Function(RegistroColumna) escalaDe;
+  final Map<int, Instrumento> instrumentos;
+  final Map<int, ConfigColumna> configs;
+  final (String?, bool) Function(RegistroColumna, Estudiante) notaDe;
+  final String? Function(RegistroColumna, String?) letraDe;
+  final Map<int, Map<int, String>> comentarios;
+  final ValueChanged<String> onNueva;
+  final ValueChanged<Estudiante> onEstudiante;
+  final ValueChanged<Estudiante> onConducta;
+  final void Function(RegistroColumna, List<RegistroColumna>) onColumna;
+  final void Function(Estudiante, RegistroColumna) onCelda;
+  final void Function(Estudiante, Competencia) onLogro;
+  final ValueChanged<Competencia> onCompetencia;
+  final VoidCallback onModelo;
+  final VoidCallback onLimpiar;
+
+  const _TablaCneb({
+    super.key,
+    required this.ancho,
+    required this.estudiantes,
+    required this.todos,
+    required this.datos,
+    required this.otras,
+    required this.notas,
+    required this.conducta,
+    required this.colores,
+    required this.escalaDe,
+    required this.instrumentos,
+    required this.configs,
+    required this.notaDe,
+    required this.letraDe,
+    required this.comentarios,
+    required this.onNueva,
+    required this.onEstudiante,
+    required this.onConducta,
+    required this.onColumna,
+    required this.onCelda,
+    required this.onLogro,
+    required this.onCompetencia,
+    required this.onModelo,
+    required this.onLimpiar,
+  });
+
+  @override
+  State<_TablaCneb> createState() => _TablaCnebState();
+}
+
+class _TablaCnebState extends State<_TablaCneb> {
+  /// 'todas', 'resumen', 'otras' o el id de una competencia. En el celular
+  /// empieza en la primera competencia para que todo entre en la pantalla.
+  late String _vista = widget.ancho
+      ? 'todas'
+      : widget.datos.comps.firstOrNull?.id ?? 'todas';
+  final _h = ScrollController();
+  final _v = [ScrollController(), ScrollController()];
+  bool _moviendo = false;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final (i, c) in _v.indexed) {
+      c.addListener(() {
+        final otra = _v[1 - i];
+        if (_moviendo || !otra.hasClients || otra.offset == c.offset) return;
+        _moviendo = true;
+        otra.jumpTo(c.offset);
+        _moviendo = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _h.dispose();
+    for (final c in _v) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _ver(String v) {
+    if (_h.hasClients) _h.jumpTo(0);
+    setState(() => _vista = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget, d = w.datos;
+    // La vista elegida puede desaparecer al quitar una competencia.
+    var vista = _vista;
+    if (!{'todas', 'resumen'}.contains(vista) &&
+        !(vista == 'otras' && w.otras.isNotEmpty) &&
+        !d.comps.any((c) => c.id == vista)) {
+      vista = 'todas';
+    }
+    final resumen = vista == 'resumen';
+    final comps = [
+      for (final c in d.comps)
+        if (vista == 'todas' || resumen || vista == c.id) c,
+    ];
+    final verOtras = w.otras.isNotEmpty && {'todas', 'otras'}.contains(vista);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _pestanas(vista),
+        const SizedBox(height: 10),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, caja) =>
+                _tabla(caja.maxWidth, comps, verOtras, resumen),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pestanas(String vista) {
+    final w = widget, d = w.datos;
+    final faltan = [
+      for (final c in d.comps)
+        for (final e in w.todos)
+          if (d.falta(c.id, e)) 1,
+    ].length;
+
+    Widget pestana(
+      String id,
+      String texto,
+      Color color, {
+      String? ayuda,
+      int aviso = 0,
+    }) {
+      final on = vista == id;
+      return Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: Tooltip(
+          message: ayuda ?? texto,
+          child: Material(
+            color: on ? color : Colors.white,
+            borderRadius: BorderRadius.circular(13),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(13),
+              onTap: () => _ver(id),
+              child: Container(
+                height: 40,
+                constraints: BoxConstraints(maxWidth: w.ancho ? 190 : 150),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        texto,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: on ? Colors.white : color,
+                        ),
+                      ),
+                    ),
+                    if (aviso > 0) ...[
+                      const SizedBox(width: 7),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: on ? Colors.white : _rojo,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '$aviso',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: on ? _rojo : Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final lista = [
+      pestana('todas', 'Todas', KipuColores.morado),
+      pestana(
+        'resumen',
+        'Resumen',
+        const Color(0xFFD6336C),
+        ayuda: faltan == 0
+            ? 'Solo los niveles de logro'
+            : faltan == 1
+            ? 'Falta 1 conclusión descriptiva'
+            : 'Faltan $faltan conclusiones descriptivas',
+        aviso: faltan,
+      ),
+      for (final c in d.comps)
+        pestana(
+          c.id,
+          w.ancho && d.comps.length <= 5
+              ? '${d.codigos[c.id]} · ${c.corto}'
+              : d.codigos[c.id]!,
+          d.tonos[c.id]!,
+          ayuda: c.nombre,
+        ),
+      if (w.otras.isNotEmpty)
+        pestana(
+          'otras',
+          'Otras',
+          _tonoOtras,
+          ayuda: 'Columnas sin competencia',
+        ),
+    ];
+    return Row(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: lista),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _BotonBlanco(
+          icono: KipuIcono.ajustes,
+          color: ColorAccion.subir,
+          tooltip: 'Modelo de registro',
+          onTap: w.onModelo,
+        ),
+      ],
+    );
+  }
+
+  Widget _tabla(
+    double total,
+    List<Competencia> comps,
+    bool verOtras,
+    bool resumen,
+  ) {
+    final w = widget, d = w.datos, c = w.colores;
+    final ancho = w.ancho;
+    final nombreW = ancho ? 330.0 : 150.0;
+    final filaH = ancho ? 58.0 : 54.0;
+    final bandaH = ancho ? 40.0 : 44.0;
+    final cabH = ancho ? 96.0 : 56.0;
+    final notaW = ancho ? 104.0 : 58.0;
+    final logroW = resumen
+        ? max(
+            ancho ? 118.0 : 72.0,
+            comps.isEmpty ? 0.0 : (total - nombreW) / comps.length,
+          )
+        : (ancho ? 112.0 : 66.0);
+    final masW = ancho ? 56.0 : 38.0;
+    final numeroDe = {for (final (i, e) in w.todos.indexed) e.id: i + 1};
+
+    List<RegistroColumna> colsDe(Competencia x) =>
+        resumen ? const [] : d.columnas[x.id] ?? const [];
+    // Una sola competencia se estira para llenar la pantalla.
+    double anchoMas(Competencia x) {
+      if (resumen) return 0;
+      final minimo = max(
+        masW,
+        (ancho ? 236 : 130) - logroW - colsDe(x).length * notaW,
+      );
+      if (comps.length != 1) return minimo;
+      return max(minimo, total - nombreW - logroW - colsDe(x).length * notaW);
+    }
+
+    double anchoGrupo(Competencia x) =>
+        colsDe(x).length * notaW + anchoMas(x) + logroW;
+    final otrasW = max(w.otras.length * notaW, ancho ? 208.0 : 124.0);
+
+    Widget banda(String texto, Color color, double an, {String? ayuda}) =>
+        Tooltip(
+          message: ayuda ?? texto,
+          child: Container(
+            width: an,
+            height: bandaH,
+            color: color,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            alignment: Alignment.centerLeft,
+            child: Text(
+              texto,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: ancho ? 13 : 11.5,
+                height: 1.15,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        );
+
+    ColoresRegistro tonosDe(Color t) => ColoresRegistro.delColegio(t);
+
+    Widget cabeceraNota(
+      RegistroColumna col,
+      Color tono,
+      List<RegistroColumna> grupo,
+    ) => _CabeceraColumna(
+      columna: col,
+      escala: w.escalaDe(col),
+      instrumento: w.instrumentos[col.id],
+      config: w.configs[col.id],
+      colores: tonosDe(tono),
+      ancho: notaW,
+      compacta: !ancho,
+      onTap: () => w.onColumna(col, grupo),
+    );
+
+    Widget cabeceraLogro(Competencia x) => Material(
+      color: Color.lerp(d.tonos[x.id], Colors.white, .74),
+      child: InkWell(
+        onTap: () => w.onCompetencia(x),
+        child: SizedBox(
+          width: logroW,
+          height: cabH,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(6, 6, 6, ancho ? 12 : 8),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                KipuIcon(
+                  KipuIcono.diana,
+                  size: ancho ? 20 : 15,
+                  color: Color.lerp(d.tonos[x.id], Colors.black, .25)!,
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  ancho ? 'Nivel de logro' : 'Logro',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: ancho ? 13.5 : 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color.lerp(d.tonos[x.id], Colors.black, .35),
+                  ),
+                ),
+                if (ancho)
+                  Text(
+                    escalaCorta(d.escala),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: KipuColores.gris,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Widget celda(RegistroColumna col, Estudiante e) {
+      final (valor, recuperada) = w.notaDe(col, e);
+      return _Celda(
+        valor: valor,
+        recuperada: recuperada,
+        comentario: w.comentarios[col.id]?[e.id],
+        letra: w.letraDe(col, valor),
+        escala: w.escalaDe(col),
+        calculada: col.tipo == 'calculada',
+        automatica: esAutomatica(col.tipo),
+        colores: c,
+        ancho: notaW,
+        onTap: () => w.onCelda(e, col),
+      );
+    }
+
+    Widget pieNota(RegistroColumna col) => _CeldaMedia(
+      texto: mediaColumna([
+        for (final e in w.todos) ?w.notaDe(col, e).$1,
+      ], w.escalaDe(col)),
+      escala: w.escalaDe(col),
+      ancho: notaW,
+      alto: filaH,
+      fijada: false,
+    );
+
+    Widget lista(int i, Widget Function(Estudiante) fila, Widget pie) =>
+        ListView.builder(
+          controller: _v[i],
+          padding: const EdgeInsets.only(bottom: 90),
+          itemExtent: filaH,
+          itemCount: w.estudiantes.length + 1,
+          itemBuilder: (_, k) =>
+              k < w.estudiantes.length ? fila(w.estudiantes[k]) : pie,
+        );
+
+    const raya = BoxDecoration(
+      border: Border(bottom: BorderSide(color: _linea)),
+    );
+
+    final nombres = Container(
+      width: nombreW,
+      color: c.nombres,
+      child: Column(
+        children: [
+          Container(
+            height: bandaH + cabH,
+            color: c.cabecera,
+            alignment: Alignment.bottomLeft,
+            padding: EdgeInsets.fromLTRB(ancho ? 18 : 12, 0, 0, 12),
+            child: Text(
+              'Estudiante',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: c.tintaCabecera,
+              ),
+            ),
+          ),
+          Expanded(
+            child: lista(
+              0,
+              (e) => _CeldaNombre(
+                estudiante: e,
+                numero: numeroDe[e.id] ?? 0,
+                ancho: ancho,
+                conducta: w.conducta[e.id] ?? (0, 0),
+                onTap: () => w.onEstudiante(e),
+                onConducta: () => w.onConducta(e),
+              ),
+              Container(
+                alignment: Alignment.centerLeft,
+                padding: EdgeInsets.only(left: ancho ? 18 : 12),
+                color: c.cabecera,
+                child: Text(
+                  ancho ? 'Media · niveles puestos' : 'Puestos',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: c.tintaCabecera,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final anchoNotas =
+        comps.fold(0.0, (s, x) => s + anchoGrupo(x)) + (verOtras ? otrasW : 0);
+
+    final cuerpo = Scrollbar(
+      controller: _h,
+      thumbVisibility: ancho,
+      child: SingleChildScrollView(
+        controller: _h,
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(
+          width: anchoNotas,
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  for (final x in comps)
+                    banda(
+                      ancho || !resumen
+                          ? '${d.codigos[x.id]} · ${x.corto}'
+                          : d.codigos[x.id]!,
+                      d.tonos[x.id]!,
+                      anchoGrupo(x),
+                      ayuda: x.nombre,
+                    ),
+                  if (verOtras)
+                    banda(
+                      'Otras columnas',
+                      _tonoOtras,
+                      otrasW,
+                      ayuda:
+                          'No son evidencia de una competencia. Edita la '
+                          'columna para elegirle una.',
+                    ),
+                ],
+              ),
+              SizedBox(
+                height: cabH,
+                child: Row(
+                  children: [
+                    for (final x in comps) ...[
+                      for (final col in colsDe(x))
+                        cabeceraNota(col, d.tonos[x.id]!, colsDe(x)),
+                      if (!resumen)
+                        Container(
+                          width: anchoMas(x),
+                          color: tonosDe(d.tonos[x.id]!).cabecera,
+                          alignment: Alignment.center,
+                          child: Tooltip(
+                            message: 'Nueva evidencia de ${d.codigos[x.id]}',
+                            child: Material(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => w.onNueva(x.id),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(8),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      KipuIcon(
+                                        KipuIcono.agregar,
+                                        size: 20,
+                                        color: d.tonos[x.id]!,
+                                      ),
+                                      if (anchoMas(x) >= 116) ...[
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          'Evidencia',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: d.tonos[x.id],
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      cabeceraLogro(x),
+                    ],
+                    if (verOtras) ...[
+                      for (final col in w.otras)
+                        cabeceraNota(col, _tonoOtras, w.otras),
+                      Container(
+                        width: otrasW - w.otras.length * notaW,
+                        color: tonosDe(_tonoOtras).cabecera,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Expanded(
+                child: lista(
+                  1,
+                  (e) => Row(
+                    children: [
+                      for (final x in comps) ...[
+                        for (final col in colsDe(x)) celda(col, e),
+                        if (!resumen)
+                          Container(width: anchoMas(x), decoration: raya),
+                        _CeldaLogro(
+                          valor: d.logro(x.id, e),
+                          sugerido: d.sugerir(x.id, e).valor,
+                          conclusion: d.conclusion(x.id, e),
+                          falta: d.falta(x.id, e),
+                          escala: d.escala,
+                          tono: d.tonos[x.id]!,
+                          ancho: logroW,
+                          onTap: () => w.onLogro(e, x),
+                        ),
+                      ],
+                      if (verOtras) ...[
+                        for (final col in w.otras) celda(col, e),
+                        Container(
+                          width: otrasW - w.otras.length * notaW,
+                          decoration: raya,
+                        ),
+                      ],
+                    ],
+                  ),
+                  ColoredBox(
+                    color: c.cabecera,
+                    child: Row(
+                      children: [
+                        for (final x in comps) ...[
+                          for (final col in colsDe(x)) pieNota(col),
+                          if (!resumen) SizedBox(width: anchoMas(x)),
+                          SizedBox(
+                            width: logroW,
+                            child: Text(
+                              '${w.todos.where((e) => d.logro(x.id, e) != null).length}'
+                              ' de ${w.todos.length}',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (verOtras)
+                          for (final col in w.otras) pieNota(col),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(ancho ? 22 : 18),
+      child: ColoredBox(
+        color: Colors.white,
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(
+            dragDevices: PointerDeviceKind.values.toSet(),
+            scrollbars: false,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              nombres,
+              Expanded(
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      height: bandaH + cabH,
+                      child: ColoredBox(color: c.cabecera),
+                    ),
+                    Positioned.fill(child: cuerpo),
+                    if (w.estudiantes.isEmpty)
+                      Positioned.fill(
+                        top: bandaH + cabH + filaH,
+                        child: _AvisoTabla(
+                          icono: KipuIcono.buscar,
+                          texto: 'Ningún estudiante con ese nombre',
+                          accion: 'Limpiar búsqueda',
+                          color: c.calculadas,
+                          onTap: w.onLimpiar,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Nivel de logro: el puesto por el docente o, en punteado, el que Kipu
+/// sugiere. Debajo se ve si tiene conclusión descriptiva o si le falta.
+class _CeldaLogro extends StatelessWidget {
+  final String? valor;
+  final String? sugerido;
+  final String conclusion;
+  final bool falta;
+  final Escala escala;
+  final Color tono;
+  final double ancho;
+  final VoidCallback onTap;
+
+  const _CeldaLogro({
+    required this.valor,
+    required this.sugerido,
+    required this.conclusion,
+    required this.falta,
+    required this.escala,
+    required this.tono,
+    required this.ancho,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final sinPoner = valor == null && sugerido != null;
+    return Material(
+      color: Color.lerp(tono, Colors.white, .93),
+      child: InkWell(
+        onTap: onTap,
+        child: Tooltip(
+          message: sinPoner
+              ? 'Kipu sugiere ${mostrarNumero(sugerido!)}. Toca para confirmar'
+              : falta
+              ? 'Falta la conclusión descriptiva'
+              : conclusion,
+          child: Container(
+            width: ancho,
+            height: double.infinity,
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: _linea)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (sinPoner)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                        color: Color.lerp(tono, Colors.white, .55)!,
+                        width: 1.3,
+                      ),
+                    ),
+                    child: Text(
+                      '¿${mostrarNumero(sugerido!)}?',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Color.lerp(tono, KipuColores.gris, .4),
+                      ),
+                    ),
+                  )
+                else
+                  VistaNota(valor, escala),
+                if (falta || conclusion.isNotEmpty) ...[
+                  const SizedBox(width: 5),
+                  KipuIcon(
+                    falta ? KipuIcono.aviso : KipuIcono.apuntes,
+                    size: 16,
+                    color: falta ? _rojo : KipuColores.gris,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ───────────────────── Poner el nivel de logro ─────────────────────
+
+class _PonerLogro extends StatefulWidget {
+  final int cursoId;
+  final int periodo;
+  final String nombrePeriodo;
+  final _DatosCneb datos;
+  final Competencia comp;
+  final List<Estudiante> estudiantes;
+  final int inicio;
+  final String? Function(RegistroColumna, Estudiante) notaDe;
+  final Escala? Function(RegistroColumna) escalaDe;
+
+  const _PonerLogro({
+    required this.cursoId,
+    required this.periodo,
+    required this.nombrePeriodo,
+    required this.datos,
+    required this.comp,
+    required this.estudiantes,
+    required this.inicio,
+    required this.notaDe,
+    required this.escalaDe,
+  });
+
+  @override
+  State<_PonerLogro> createState() => _PonerLogroState();
+}
+
+class _PonerLogroState extends State<_PonerLogro> {
+  late int _i = max(0, widget.inicio);
+  late final _logros = {...?widget.datos.logros[widget.comp.id]};
+  late final _textos = {...?widget.datos.conclusiones[widget.comp.id]};
+  late final _campo = TextEditingController(text: _textos[_e.id]);
+
+  Estudiante get _e => widget.estudiantes[_i];
+
+  @override
+  void dispose() {
+    // Al cerrar con la ✕ o tocando afuera, lo escrito no se pierde.
+    _guardarTexto();
+    _campo.dispose();
+    super.dispose();
+  }
+
+  void _guardarTexto() {
+    final t = _campo.text.trim();
+    if (t == (_textos[_e.id] ?? '')) return;
+    _textos[_e.id] = t;
+    db.guardarConclusion(
+      widget.cursoId,
+      widget.periodo,
+      widget.comp.id,
+      _e.id,
+      t,
+    );
+  }
+
+  void _poner(String? v) {
+    setState(() {
+      if (v == null) {
+        _logros.remove(_e.id);
+      } else {
+        _logros[_e.id] = v;
+      }
+    });
+    db.ponerLogros(widget.periodo, widget.comp.id, {_e.id: v});
+  }
+
+  void _ir(int i) {
+    _guardarTexto();
+    if (i < 0 || i >= widget.estudiantes.length) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      _i = i;
+      _campo.text = _textos[_e.id] ?? '';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget, d = w.datos;
+    final tono = d.tonos[w.comp.id]!;
+    final escala = d.escala;
+    final valor = _logros[_e.id];
+    final sug = d.sugerir(w.comp.id, _e);
+    final cols = d.columnas[w.comp.id] ?? const <RegistroColumna>[];
+    final pide = enInicio(valor, escala);
+
+    Widget etiqueta(String t, [Widget? cola]) => Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              t,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: KipuColores.gris,
+              ),
+            ),
+          ),
+          ?cola,
+        ],
+      ),
+    );
+
+    final evidencias = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final c in cols)
+          Tooltip(
+            message: c.tema ?? c.codigo,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+              constraints: const BoxConstraints(minHeight: 41),
+              decoration: BoxDecoration(
+                color: KipuColores.fondo,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    c.codigo,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: KipuColores.gris,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  VistaNota(w.notaDe(c, _e), w.escalaDe(c)),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+
+    final Widget niveles;
+    if (escala.numerica) {
+      niveles = Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (
+            var n = (escala.maximo ?? 20).round();
+            n >= (escala.minimo ?? 0).round();
+            n--
+          )
+            _NumeroLogro(
+              n: n,
+              escala: escala,
+              elegido: double.tryParse(valor ?? '') == n,
+              onTap: () => _poner('$n'),
+            ),
+        ],
+      );
+    } else {
+      niveles = LayoutBuilder(
+        builder: (context, caja) {
+          final porFila = caja.maxWidth >= 440 ? escala.valores.length : 2;
+          final an = (caja.maxWidth - 10 * (porFila - 1)) / porFila;
+          return Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final (i, v) in escala.valores.indexed)
+                SizedBox(
+                  width: an,
+                  height: MediaQuery.textScalerOf(context).scale(102),
+                  child: _BotonValor(
+                    valor: v,
+                    primero: i == 0,
+                    elegido: v.codigo == valor,
+                    atajo: i + 1,
+                    onTap: () => _poner(v.codigo),
+                  ),
+                ),
+            ],
+          );
+        },
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _CabezaHoja(
+          avatar: AvatarEstudiante(_e, tam: 44),
+          color: tono,
+          titulo: '${tituloNombre(_e.apellidos)}, ${tituloNombre(_e.nombres)}',
+          subtitulo:
+              '${_i + 1} de ${w.estudiantes.length} · ${w.nombrePeriodo}',
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(
+            color: Color.lerp(tono, Colors.white, .9),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: tono,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  d.codigos[w.comp.id]!,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  w.comp.nombre,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    height: 1.25,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        etiqueta('Evidencias del periodo'),
+        if (cols.isEmpty)
+          const Text(
+            'Aún no hay evidencias de esta competencia.',
+            style: TextStyle(fontSize: 13.5, color: KipuColores.gris),
+          )
+        else
+          evidencias,
+        etiqueta(
+          'Nivel de logro',
+          valor == null
+              ? null
+              : InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _poner(null),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Text(
+                      'Quitar',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: _rojo,
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+        if (sug.valor != null && valor != sug.valor)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Kipu sugiere ${mostrarNumero(sug.valor!)}. ${sug.resumen}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: KipuColores.gris,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _BotonSuave(
+                  KipuIcono.check,
+                  'Usar',
+                  tono,
+                  () => _poner(sug.valor),
+                ),
+              ],
+            ),
+          ),
+        niveles,
+        etiqueta(
+          pide
+              ? 'Conclusión descriptiva · necesaria en este nivel'
+              : 'Conclusión descriptiva (opcional)',
+        ),
+        TextField(
+          key: const Key('conclusion'),
+          controller: _campo,
+          minLines: 3,
+          maxLines: 5,
+          maxLength: maxConclusion,
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText:
+                'Qué logró, qué le falta y cómo puede mejorar en esta '
+                'competencia',
+            hintMaxLines: 2,
+            enabledBorder: pide && _campo.text.trim().isEmpty
+                ? OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: _rojo),
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            if (_i > 0) ...[
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => _ir(_i - 1),
+                  child: const Text('Anterior'),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: tono),
+                onPressed: () => _ir(_i + 1),
+                child: Text(
+                  _i < w.estudiantes.length - 1 ? 'Siguiente' : 'Listo',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _NumeroLogro extends StatelessWidget {
+  final int n;
+  final Escala escala;
+  final bool elegido;
+  final VoidCallback onTap;
+  const _NumeroLogro({
+    required this.n,
+    required this.escala,
+    required this.elegido,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tramo = escala.valores
+        .where((v) => v.desde != null && n >= v.desde!)
+        .firstOrNull;
+    final c = tramo == null ? KipuColores.gris : Color(tramo.color);
+    return Tooltip(
+      message: tramo?.descripcion ?? '$n',
+      child: Material(
+        color: elegido ? c : Color.lerp(c, Colors.white, .88),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 42,
+            child: Center(
+              child: Text(
+                '$n',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: elegido ? Colors.white : c,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opciones de una competencia: usar las sugerencias que faltan.
+Future<void> _menuCompetencia(
+  BuildContext context, {
+  required _DatosCneb datos,
+  required Competencia comp,
+  required int periodo,
+  required List<Estudiante> estudiantes,
+  required VoidCallback onEvidencia,
+}) async {
+  final tono = datos.tonos[comp.id]!;
+  final vacios = {
+    for (final e in estudiantes)
+      if (datos.logro(comp.id, e) == null)
+        if (datos.sugerir(comp.id, e).valor case final v?) e.id: v,
+  };
+  final puestos = estudiantes
+      .where((e) => datos.logro(comp.id, e) != null)
+      .length;
+  final n = vacios.length;
+  final r = await showDialog<String>(
+    context: context,
+    builder: (ctx) {
+      Widget opcion(KipuIcono i, Color c, String t, String detalle, String v) =>
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            leading: Cuadrito(i, c, tam: 38),
+            title: Text(t, style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text(detalle),
+            onTap: () => Navigator.pop(ctx, v),
+          );
+      return DialogoKipu(
+        icono: KipuIcono.diana,
+        color: tono,
+        titulo: '${datos.codigos[comp.id]} · Nivel de logro',
+        subtitulo: '$puestos de ${estudiantes.length} estudiantes con nivel',
+        contenido: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(comp.nombre),
+            ),
+            if (n > 0)
+              opcion(
+                KipuIcono.check,
+                ColorAccion.agregar,
+                n == 1 ? 'Usar 1 sugerencia' : 'Usar las $n sugerencias',
+                'Solo llena los que no tienen nivel. Después puedes cambiar '
+                    'cualquiera.',
+                'sugerencias',
+              ),
+            opcion(
+              KipuIcono.columna,
+              ColorAccion.subir,
+              'Nueva evidencia',
+              'Una columna de notas para esta competencia',
+              'evidencia',
+            ),
+          ],
+        ),
+      );
+    },
+  );
+  if (r == 'evidencia') onEvidencia();
+  if (r == 'sugerencias') {
+    await db.ponerLogros(periodo, comp.id, vacios);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            n == 1
+                ? 'Se puso 1 nivel de logro.'
+                : 'Se pusieron $n niveles de logro.',
+          ),
+          action: SnackBarAction(
+            label: 'Deshacer',
+            onPressed: () => db.ponerLogros(periodo, comp.id, {
+              for (final e in vacios.keys) e: null,
+            }),
+          ),
+        ),
+      );
+  }
+}
+
+// ───────────────────── Elegir el modelo de registro ─────────────────────
+
+Future<void> _elegirModelo(
+  BuildContext context,
+  CursoConColegio datos,
+  ColoresRegistro colores,
+) async {
+  final actual = await db.leerModeloRegistro(datos.curso.id);
+  final anio = await db.verAnioActivo().first;
+  if (!context.mounted) return;
+  await _hoja<void>(
+    context,
+    _FormModelo(datos: datos, actual: actual, anio: anio, colores: colores),
+    ancho: 560,
+  );
+}
+
+class _FormModelo extends StatefulWidget {
+  final CursoConColegio datos;
+  final ModeloRegistro actual;
+  final int anio;
+  final ColoresRegistro colores;
+  const _FormModelo({
+    required this.datos,
+    required this.actual,
+    required this.anio,
+    required this.colores,
+  });
+
+  @override
+  State<_FormModelo> createState() => _FormModeloState();
+}
+
+class _FormModeloState extends State<_FormModelo> {
+  late final _nuevo = widget.actual.competencias.isEmpty;
+  late ModeloRegistro _m = _nuevo
+      ? widget.actual.copiar(
+          escala: escalaCnebSugerida(widget.datos.curso, widget.anio),
+          competencias: competenciasDelCurso(widget.datos.curso),
+        )
+      : widget.actual;
+  bool _todos = false;
+  late bool _verTodas = _m.competencias.isEmpty;
+  String? _error;
+
+  Future<void> _guardar() async {
+    if (_m.cneb && _m.competencias.isEmpty) {
+      setState(() => _error = 'Elige al menos una competencia');
+      return;
+    }
+    final cur = widget.datos.curso;
+    await db.guardarModeloRegistro(cur.id, _m);
+    if (_todos) {
+      // En los demás cursos, cada uno con las competencias de su área.
+      for (final c in await db.verCursos().first) {
+        if (c.colegio.id != widget.datos.colegio.id || c.curso.id == cur.id) {
+          continue;
+        }
+        final suyo = await db.leerModeloRegistro(c.curso.id);
+        final comps = suyo.competencias.isNotEmpty
+            ? suyo.competencias
+            : competenciasDelCurso(c.curso);
+        if (_m.cneb && comps.isEmpty) continue;
+        await db.guardarModeloRegistro(
+          c.curso.id,
+          ModeloRegistro(
+            cneb: _m.cneb,
+            escala: suyo.competencias.isNotEmpty
+                ? suyo.escala
+                : escalaCnebSugerida(c.curso, widget.anio),
+            competencias: comps,
+          ),
+        );
+      }
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cur = widget.datos.curso;
+    final areas = competenciasPorArea(cur.nivel);
+    final delCurso = {
+      ...competenciasDelCurso(cur),
+      ...widget.actual.competencias,
+    };
+
+    Widget modelo(bool cneb, String titulo, String texto, Widget dibujo) {
+      final on = _m.cneb == cneb;
+      final tono = cneb ? const Color(0xFF0FA47F) : const Color(0xFF2F7BFF);
+      return Expanded(
+        child: Material(
+          color: on ? Color.lerp(tono, Colors.white, .92) : Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: on ? tono : const Color(0xFFE6E7F0),
+              width: on ? 2 : 1.5,
+            ),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => setState(() => _m = _m.copiar(cneb: cneb)),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  dibujo,
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          titulo,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      if (on) KipuIcon(KipuIcono.check, size: 18, color: tono),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    texto,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.3,
+                      color: KipuColores.gris,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget etiqueta(String t) => Padding(
+      padding: const EdgeInsets.only(top: 18, bottom: 8),
+      child: Text(
+        t,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: KipuColores.gris,
+        ),
+      ),
+    );
+
+    Widget fila(Competencia c) {
+      final on = _m.competencias.contains(c.id);
+      return InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => setState(() {
+          _error = null;
+          _m = _m.copiar(
+            competencias: on
+                ? [
+                    for (final x in _m.competencias)
+                      if (x != c.id) x,
+                  ]
+                : [..._m.competencias, c.id],
+          );
+        }),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+          child: Row(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: on ? const Color(0xFF0FA47F) : Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: on
+                        ? const Color(0xFF0FA47F)
+                        : const Color(0xFFCFD0DE),
+                    width: 1.5,
+                  ),
+                ),
+                child: on
+                    ? const Center(
+                        child: KipuIcon(
+                          KipuIcono.check,
+                          size: 15,
+                          color: Colors.white,
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  c.nombre,
+                  style: const TextStyle(fontSize: 14, height: 1.25),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _CabezaHoja(
+          icono: KipuIcono.rubrica,
+          color: ColorAccion.subir,
+          titulo: 'Modelo de registro',
+          subtitulo:
+              '${cur.nombre} · ${_gradoCorto(cur)}. Tus notas no se borran al '
+              'cambiar.',
+        ),
+        const SizedBox(height: 16),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              modelo(
+                false,
+                'Registro libre',
+                'Creas las columnas que quieras y Kipu saca el promedio.',
+                const _MiniModelo(cneb: false),
+              ),
+              const SizedBox(width: 12),
+              modelo(
+                true,
+                'Registro CNEB',
+                'Por competencias, con nivel de logro y conclusión. Para '
+                    'colegio estatal.',
+                const _MiniModelo(cneb: true),
+              ),
+            ],
+          ),
+        ),
+        if (_m.cneb) ...[
+          etiqueta('Nivel de logro en'),
+          KipuSegmentos(
+            const ['Letras: AD, A, B, C', 'Números: 0 a 20'],
+            _m.escala == 'vigesimal' ? 1 : 0,
+            (i) => setState(
+              () => _m = _m.copiar(escala: i == 1 ? 'vigesimal' : 'cneb'),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              'El Minedu anunció notas de 0 a 20 desde 2027, a partir de 2.° '
+              'de primaria. Si cambias la escala, vuelve a poner los niveles '
+              'que ya tenías.',
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.35,
+                color: KipuColores.gris,
+              ),
+            ),
+          ),
+          etiqueta(
+            cur.area == null || cur.area!.isEmpty
+                ? 'Competencias que evalúas'
+                : 'Competencias que evalúas · ${cur.area}',
+          ),
+          for (final a in areas.entries)
+            if (_verTodas || a.value.any((c) => delCurso.contains(c.id))) ...[
+              if (_verTodas)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 2),
+                  child: Text(
+                    a.key,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0FA47F),
+                    ),
+                  ),
+                ),
+              for (final c in a.value)
+                if (_verTodas || delCurso.contains(c.id)) fila(c),
+            ],
+          if (!_verTodas)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => setState(() => _verTodas = true),
+                child: const Text('Ver las de otras áreas'),
+              ),
+            ),
+        ],
+        const SizedBox(height: 12),
+        _Interruptor(
+          base: const Color(0xFF0FA47F),
+          icono: KipuIcono.colegio,
+          titulo: 'Usar en todos mis cursos de este colegio',
+          detalle: widget.datos.colegio.nombre,
+          valor: _todos,
+          onCambio: (v) => setState(() => _todos = v),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 10),
+          AvisoError(_error!),
+        ],
+        const SizedBox(height: 16),
+        FilledButton(onPressed: _guardar, child: const Text('Guardar')),
+      ],
+    );
+  }
+}
+
+/// Dibujo pequeño de cada modelo.
+class _MiniModelo extends StatelessWidget {
+  final bool cneb;
+  const _MiniModelo({required this.cneb});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bloque(Color c, {double alto = 9, int flex = 1}) => Expanded(
+      flex: flex,
+      child: Container(
+        height: alto,
+        margin: const EdgeInsets.all(1.5),
+        decoration: BoxDecoration(
+          color: c,
+          borderRadius: BorderRadius.circular(3),
+        ),
+      ),
+    );
+    const vacio = Color(0xFFE9EAF3);
+    Color claro(Color c, [double t = .75]) => Color.lerp(c, Colors.white, t)!;
+    const azul = Color(0xFF2F7BFF), verde = Color(0xFF0FA47F);
+    const naranja = Color(0xFFF07A1A);
+    return Container(
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE6E7F0)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: cneb
+                ? [
+                    bloque(vacio, flex: 3, alto: 11),
+                    bloque(azul, flex: 3, alto: 11),
+                    bloque(verde, flex: 3, alto: 11),
+                    bloque(naranja, flex: 3, alto: 11),
+                  ]
+                : [
+                    bloque(vacio, flex: 3, alto: 11),
+                    for (var i = 0; i < 4; i++)
+                      bloque(claro(azul, .6), flex: 2, alto: 11),
+                    bloque(azul, flex: 2, alto: 11),
+                  ],
+          ),
+          for (var f = 0; f < 3; f++)
+            Row(
+              children: cneb
+                  ? [
+                      bloque(vacio, flex: 3),
+                      for (final c in [azul, verde, naranja]) ...[
+                        bloque(vacio),
+                        bloque(vacio),
+                        bloque(claro(c, .45)),
+                      ],
+                    ]
+                  : [
+                      bloque(vacio, flex: 3),
+                      for (var i = 0; i < 4; i++) bloque(vacio, flex: 2),
+                      bloque(claro(azul, .45), flex: 2),
+                    ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// De qué competencia es evidencia una columna.
+class _ElegirCompetencia extends StatelessWidget {
+  final List<Competencia> competencias;
+  final String elegida;
+  final ValueChanged<String> onTap;
+  const _ElegirCompetencia({
+    required this.competencias,
+    required this.elegida,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final codigos = codigosCompetencias(competencias);
+    final tonos = _coloresComp(competencias);
+    Widget opcion(String id, String texto, Color c) {
+      final on = elegida == id;
+      return Material(
+        color: on ? c : Color.lerp(c, Colors.white, .9),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => onTap(id),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: Text(
+              texto,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: on ? Colors.white : c,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final c in competencias)
+          opcion(c.id, '${codigos[c.id]} · ${c.corto}', tonos[c.id]!),
+        opcion(
+          competencias.any((c) => c.id == elegida) ? '' : elegida,
+          'Ninguna',
+          _tonoOtras,
+        ),
+      ],
+    );
+  }
+}

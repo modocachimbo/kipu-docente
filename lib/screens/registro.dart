@@ -10,7 +10,8 @@ import 'package:intl/intl.dart';
 
 import '../data/colores_notas.dart';
 import '../data/academico.dart';
-import '../data/calculo.dart' show Calculo, Seleccion, TipoCalculo, validarFormula;
+import '../data/calculo.dart'
+    show Calculo, Desglose, Seleccion, TipoCalculo, validarFormula;
 import '../data/cneb.dart';
 import '../data/columnas.dart';
 import '../data/columnas_db.dart';
@@ -20,11 +21,13 @@ import '../data/evaluacion_db.dart';
 import '../data/instrumentos.dart';
 import '../data/paises.dart';
 import '../data/registro.dart';
+import '../data/registro_cneb.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
 import '../widgets/descarga.dart';
 import '../widgets/kipu_icono.dart';
+import '../widgets/selector_color.dart' show KipuSegmentos;
 import '../widgets/ventana.dart';
 import 'asistencia.dart';
 import 'cursos.dart' show colorColegio, confirmar;
@@ -33,8 +36,11 @@ import 'calculo_form.dart' show EditorCalculo, mostrarDesglose;
 import 'evaluacion.dart' show iconoDe, PantallaEvaluacion;
 import 'ficha_estudiante.dart' show abrirFicha;
 import 'instrumento_editor.dart' show evaluarConInstrumento;
+import 'registro_cneb_exportar.dart';
 import 'registro_exportar.dart';
 import 'shell.dart' show MenuCajon;
+
+part 'registro_cneb.dart';
 
 const _rojo = Color(0xFFC2334A);
 const _verde = Color(0xFF0E7A5F);
@@ -68,6 +74,27 @@ class _RegistroCursoState extends State<RegistroCurso> {
   late final _gestion = db.verGestion(widget.datos.colegio.id);
   late final _configsCol = db.verConfigsColumnas();
   late final _comentarios = db.verComentariosNotas();
+  late final _modelo = db.verModeloRegistro(_cursoId);
+  late Stream<PorCompetencia> _logros;
+  late Stream<PorCompetencia> _conclusiones;
+
+  /// Equivalencias y tramos del docente, para sugerir el nivel de logro.
+  Map<String, List<double>> _equivalencias = const {};
+  Map<String, List<double>> _tramos = const {};
+  String _escalasLeidas = '';
+
+  Future<void> _leerConversion(Iterable<Escala> escalas) async {
+    final eq = <String, List<double>>{}, tr = <String, List<double>>{};
+    for (final e in escalas) {
+      eq[e.id] = await db.leerEquivalencias(e);
+      if (!e.numerica) tr[e.id] = await db.leerTramos(e);
+    }
+    if (!mounted) return;
+    setState(() {
+      _equivalencias = eq;
+      _tramos = tr;
+    });
+  }
 
   /// Lo último que se usó para recalcular asistencia y participación; si
   /// cambia (otro periodo, nuevas marcas de hoy…), se vuelve a calcular.
@@ -99,6 +126,8 @@ class _RegistroCursoState extends State<RegistroCurso> {
     _periodo = p;
     _columnas = db.verColumnas(_cursoId, p);
     _notas = db.verNotasRegistro(_cursoId, p);
+    _logros = db.verLogros(_cursoId, p);
+    _conclusiones = db.verConclusiones(_cursoId, p);
   }
 
   void _cambiarPeriodo(int p) {
@@ -140,8 +169,17 @@ class _RegistroCursoState extends State<RegistroCurso> {
                         _configsCol,
                         (configs) => _Escucha<Map<int, Map<int, String>>>(
                         _comentarios,
-                        (comentarios) => _pantalla(
+                        (comentarios) => _Escucha<ModeloRegistro>(
+                        _modelo,
+                        (modelo) => _Escucha<PorCompetencia>(
+                        _logros,
+                        (logros) => _Escucha<PorCompetencia>(
+                        _conclusiones,
+                        (conclusiones) => _pantalla(
                         context,
+                        modelo: modelo ?? const ModeloRegistro(),
+                        logros: logros ?? const {},
+                        conclusiones: conclusiones ?? const {},
                         comentarios: comentarios ?? const {},
                         configs: configs ?? const {},
                         gestion: gestion ?? gestionPublica,
@@ -155,6 +193,9 @@ class _RegistroCursoState extends State<RegistroCurso> {
                         conducta: conducta ?? const {},
                         grupos: grupos ?? const [],
                         asistencia: asistencia ?? const {},
+                      ),
+                      ),
+                      ),
                       ),
                       ),
                       ),
@@ -186,6 +227,9 @@ class _RegistroCursoState extends State<RegistroCurso> {
     required String gestion,
     required Map<int, ConfigColumna> configs,
     required Map<int, Map<int, String>> comentarios,
+    required ModeloRegistro modelo,
+    required PorCompetencia logros,
+    required PorCompetencia conclusiones,
   }) {
     final cur = widget.datos.curso;
     final periodos = config?.periodos ?? periodosDe('bimestre');
@@ -252,8 +296,10 @@ class _RegistroCursoState extends State<RegistroCurso> {
       }
     }
 
-    void nuevaColumna() => _formColumna(
+    void nuevaColumna([String competencia = '']) => _formColumna(
       context,
+      competencias: modelo.cneb ? modelo.lista : const [],
+      competencia: competencia,
       cursoId: _cursoId,
       periodo: _periodo,
       escalas: escalas.values.toList(),
@@ -301,8 +347,110 @@ class _RegistroCursoState extends State<RegistroCurso> {
         estudiantes: estudiantes ?? const [],
         colores: colores,
         escalaDe: escalaDe,
+        modelo: modelo,
+        escalaLogro: escalas[modelo.escala] ?? escalas.values.first,
       ),
     );
+
+    void verEstudiante(Estudiante e) => abrirFicha(
+      context,
+      datos: widget.datos,
+      estudiante: e,
+      periodo: _periodo,
+      periodos: periodos,
+      color: colores.base,
+      escalaDe: escalaDe,
+      onAnotar: (e) => anotarConducta(context, e, colores),
+    );
+
+    void tocarCelda(Estudiante e, RegistroColumna c) {
+      final cfg = configs[c.id] ?? const ConfigColumna();
+      void aviso(String t, [SnackBarAction? a]) =>
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(t), action: a));
+      if (c.tipo == 'calculada') {
+        mostrarDesglose(
+          context,
+          columna: c,
+          estudiante: e,
+          escala: escalaDe(c) ?? escalas.values.first,
+          cfg: cfg,
+          actual: notas[c.id]?[e.id],
+          base: colores.calculadas,
+        );
+        return;
+      }
+      if (esAutomatica(c.tipo)) {
+        aviso(
+          c.tipo == 'asistencia'
+              ? 'Esta nota se calcula sola con la asistencia del periodo: '
+                    'presente y tarde cuentan, la falta baja el % y la '
+                    'justificada no cuenta.'
+              : 'Esta nota se calcula sola con las participaciones (+) y '
+                    '(−) del periodo. Con ${cfg.meta} (+) llega a la nota '
+                    'máxima.',
+        );
+        return;
+      }
+      if (cfg.bloqueada) {
+        aviso(
+          'La columna ${c.codigo} está bloqueada.',
+          SnackBarAction(
+            label: 'Desbloquear',
+            onPressed: () => db.guardarConfigColumna(
+              c.id,
+              cfg.copiar(bloqueada: false),
+            ),
+          ),
+        );
+        return;
+      }
+      final ins = instrumentos[c.id];
+      if (ins != null) {
+        evaluarConInstrumento(
+          context,
+          columna: c,
+          instrumento: ins,
+          escala: escalaDe(c) ?? escalas.values.first,
+          estudiantes: lista,
+          inicio: lista.indexOf(e),
+          equipos: grupoDe(grupos, c)?.equipos ?? const {},
+          color: colores.calculadas,
+          decimales: cfg.decimales,
+          redondeo: cfg.redondeo,
+        );
+        return;
+      }
+      // Columnas donde se puede escribir, en el orden de la pantalla:
+      // con ◄ ► se pasa de una a otra sin cerrar la hoja.
+      final editables = [
+        for (final x in [
+          ...columnas.where((x) => !x.fijada),
+          ...columnas.where((x) => x.fijada),
+        ])
+          if (x.id == c.id ||
+              (x.tipo != 'calculada' &&
+                  !esAutomatica(x.tipo) &&
+                  instrumentos[x.id] == null &&
+                  !(configs[x.id]?.bloqueada ?? false)))
+            _ColNota(
+              columna: x,
+              escala: escalaDe(x) ?? escalas.values.first,
+              config: configs[x.id] ?? const ConfigColumna(),
+              equipos: grupoDe(grupos, x)?.equipos ?? const {},
+              notas: notas[x.id] ?? const {},
+            ),
+      ];
+      _ponerNota(
+        context,
+        columnas: editables,
+        columna: editables.indexWhere((x) => x.columna.id == c.id),
+        estudiantes: lista,
+        inicio: lista.indexOf(e),
+        colores: colores,
+      );
+    }
 
     Widget cuerpo;
     if (estudiantes == null) {
@@ -312,6 +460,32 @@ class _RegistroCursoState extends State<RegistroCurso> {
         colores: colores,
         periodo: nombrePeriodo(_periodo),
         onAccion: accion,
+      );
+    } else if (modelo.cneb) {
+      cuerpo = _cuerpoCneb(
+        context,
+        ancho: ancho,
+        lista: lista,
+        delPeriodo: delPeriodo,
+        columnas: columnas,
+        notas: notas,
+        conducta: conducta,
+        colores: colores,
+        escalas: escalas,
+        escalaDefecto: escalaDefecto,
+        escalaDe: escalaDe,
+        letras: letras,
+        instrumentos: instrumentos,
+        configs: configs,
+        comentarios: comentarios,
+        grupos: grupos,
+        modelo: modelo,
+        logros: logros,
+        conclusiones: conclusiones,
+        nombrePeriodo: nombrePeriodo(_periodo),
+        onNueva: nuevaColumna,
+        onEstudiante: verEstudiante,
+        onCelda: tocarCelda,
       );
     } else {
       cuerpo = _Tabla(
@@ -329,17 +503,8 @@ class _RegistroCursoState extends State<RegistroCurso> {
         configs: configs,
         letras: letras,
         comentarios: comentarios,
-        onNueva: nuevaColumna,
-        onEstudiante: (e) => abrirFicha(
-          context,
-          datos: widget.datos,
-          estudiante: e,
-          periodo: _periodo,
-          periodos: periodos,
-          color: colores.base,
-          escalaDe: escalaDe,
-          onAnotar: (e) => anotarConducta(context, e, colores),
-        ),
+        onNueva: () => nuevaColumna(),
+        onEstudiante: verEstudiante,
         onConducta: (e) => anotarConducta(context, e, colores),
         onColumna: (c) => _menuColumna(
           context,
@@ -352,94 +517,7 @@ class _RegistroCursoState extends State<RegistroCurso> {
           escalas: escalas.values.toList(),
           escalaDefecto: escalaDefecto,
         ),
-        onCelda: (e, c) {
-          final cfg = configs[c.id] ?? const ConfigColumna();
-          void aviso(String t, [SnackBarAction? a]) =>
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(SnackBar(content: Text(t), action: a));
-          if (c.tipo == 'calculada') {
-            mostrarDesglose(
-              context,
-              columna: c,
-              estudiante: e,
-              escala: escalaDe(c) ?? escalas.values.first,
-              cfg: cfg,
-              actual: notas[c.id]?[e.id],
-              base: colores.calculadas,
-            );
-            return;
-          }
-          if (esAutomatica(c.tipo)) {
-            aviso(
-              c.tipo == 'asistencia'
-                  ? 'Esta nota se calcula sola con la asistencia del periodo: '
-                        'presente y tarde cuentan, la falta baja el % y la '
-                        'justificada no cuenta.'
-                  : 'Esta nota se calcula sola con las participaciones (+) y '
-                        '(−) del periodo. Con ${cfg.meta} (+) llega a la nota '
-                        'máxima.',
-            );
-            return;
-          }
-          if (cfg.bloqueada) {
-            aviso(
-              'La columna ${c.codigo} está bloqueada.',
-              SnackBarAction(
-                label: 'Desbloquear',
-                onPressed: () => db.guardarConfigColumna(
-                  c.id,
-                  cfg.copiar(bloqueada: false),
-                ),
-              ),
-            );
-            return;
-          }
-          final ins = instrumentos[c.id];
-          if (ins != null) {
-            evaluarConInstrumento(
-              context,
-              columna: c,
-              instrumento: ins,
-              escala: escalaDe(c) ?? escalas.values.first,
-              estudiantes: lista,
-              inicio: lista.indexOf(e),
-              equipos: grupoDe(grupos, c)?.equipos ?? const {},
-              color: colores.calculadas,
-              decimales: cfg.decimales,
-              redondeo: cfg.redondeo,
-            );
-            return;
-          }
-          // Columnas donde se puede escribir, en el orden de la pantalla:
-          // con ◄ ► se pasa de una a otra sin cerrar la hoja.
-          final editables = [
-            for (final x in [
-              ...columnas.where((x) => !x.fijada),
-              ...columnas.where((x) => x.fijada),
-            ])
-              if (x.id == c.id ||
-                  (x.tipo != 'calculada' &&
-                      !esAutomatica(x.tipo) &&
-                      instrumentos[x.id] == null &&
-                      !(configs[x.id]?.bloqueada ?? false)))
-                _ColNota(
-                  columna: x,
-                  escala: escalaDe(x) ?? escalas.values.first,
-                  config: configs[x.id] ?? const ConfigColumna(),
-                  equipos: grupoDe(grupos, x)?.equipos ?? const {},
-                  notas: notas[x.id] ?? const {},
-                ),
-          ];
-          _ponerNota(
-            context,
-            columnas: editables,
-            columna: editables.indexWhere((x) => x.columna.id == c.id),
-            estudiantes: lista,
-            inicio: lista.indexOf(e),
-            colores: colores,
-          );
-        },
+        onCelda: tocarCelda,
       );
     }
 
@@ -469,6 +547,156 @@ class _RegistroCursoState extends State<RegistroCurso> {
           ],
         ),
       ),
+    );
+  }
+
+  /// La tabla por competencias del registro CNEB.
+  Widget _cuerpoCneb(
+    BuildContext context, {
+    required bool ancho,
+    required List<Estudiante> lista,
+    required List<Estudiante> delPeriodo,
+    required List<RegistroColumna> columnas,
+    required Map<int, Map<int, String>> notas,
+    required Map<int, (int, int)> conducta,
+    required ColoresRegistro colores,
+    required Map<String, Escala> escalas,
+    required String escalaDefecto,
+    required Escala? Function(RegistroColumna) escalaDe,
+    required Escala? letras,
+    required Map<int, Instrumento> instrumentos,
+    required Map<int, ConfigColumna> configs,
+    required Map<int, Map<int, String>> comentarios,
+    required List<GrupoEquipos> grupos,
+    required ModeloRegistro modelo,
+    required PorCompetencia logros,
+    required PorCompetencia conclusiones,
+    required String nombrePeriodo,
+    required ValueChanged<String> onNueva,
+    required ValueChanged<Estudiante> onEstudiante,
+    required void Function(Estudiante, RegistroColumna) onCelda,
+  }) {
+    final huella = escalas.values.map((e) => jsonEncode(e.aJson())).join();
+    if (huella != _escalasLeidas) {
+      _escalasLeidas = huella;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _leerConversion(escalas.values),
+      );
+    }
+    final comps = modelo.lista;
+    final salida = escalas[modelo.escala] ?? escalas.values.first;
+    final reparto = repartirPorCompetencia(comps, columnas, configs, instrumentos);
+    final evidencias = reparto.evidencias;
+
+    final recuperadaPor = <int, RegistroColumna>{
+      for (final x in columnas) ?configs[x.id]?.recupera: x,
+    };
+    (String?, bool) notaDe(RegistroColumna col, Estudiante e) {
+      final v = notas[col.id]?[e.id];
+      final rec = recuperadaPor[col.id];
+      final esc = escalaDe(col);
+      if (rec == null || esc == null) return (v, false);
+      final ef = notaConRecuperacion(
+        v,
+        notas[rec.id]?[e.id],
+        esc,
+        masAlta: configs[rec.id]?.recuperaMasAlta ?? true,
+      );
+      return (ef, ef != v);
+    }
+
+    final sugeridos = <(String, int), Desglose>{};
+    final datos = _DatosCneb(
+      modelo: modelo,
+      escala: salida,
+      comps: comps,
+      codigos: codigosCompetencias(comps),
+      tonos: _coloresComp(comps),
+      columnas: evidencias,
+      logros: logros,
+      conclusiones: conclusiones,
+      sugerir: (comp, e) => sugeridos[(comp, e.id)] ??= sugerirLogro(
+        [
+          for (final c in evidencias[comp] ?? const <RegistroColumna>[])
+            // La nota de recuperación ya cuenta en la columna original.
+            if (configs[c.id]?.recupera == null)
+              (
+                columna: c,
+                escala: escalaDe(c) ?? salida,
+                valor: notaDe(c, e).$1,
+              ),
+        ],
+        salida,
+        equivalencias: _equivalencias,
+        tramos: _tramos[salida.id],
+      ),
+    );
+
+    return _TablaCneb(
+      key: ValueKey(_periodo),
+      ancho: ancho,
+      estudiantes: lista,
+      todos: delPeriodo,
+      datos: datos,
+      otras: reparto.otras,
+      notas: notas,
+      conducta: conducta,
+      colores: colores,
+      escalaDe: escalaDe,
+      instrumentos: instrumentos,
+      configs: configs,
+      notaDe: notaDe,
+      letraDe: (col, v) {
+        final esc = escalaDe(col);
+        if (v == null || esc == null || letras == null || !esc.numerica) {
+          return null;
+        }
+        if (!(configs[col.id]?.mostrarLetra ?? false)) return null;
+        return letraDeNumero(v, esc, letras);
+      },
+      comentarios: comentarios,
+      onNueva: onNueva,
+      onEstudiante: onEstudiante,
+      onConducta: (e) => anotarConducta(context, e, colores),
+      onColumna: (c, grupo) => _menuColumna(
+        context,
+        c,
+        columnas,
+        config: configs[c.id] ?? const ConfigColumna(),
+        grupos: grupos,
+        estudiantes: delPeriodo,
+        colores: colores,
+        escalas: escalas.values.toList(),
+        escalaDefecto: escalaDefecto,
+        competencias: comps,
+        vecinas: grupo,
+      ),
+      onCelda: onCelda,
+      onLogro: (e, comp) => _hoja<void>(
+        context,
+        _PonerLogro(
+          cursoId: _cursoId,
+          periodo: _periodo,
+          nombrePeriodo: nombrePeriodo,
+          datos: datos,
+          comp: comp,
+          estudiantes: lista,
+          inicio: lista.indexWhere((x) => x.id == e.id),
+          notaDe: (c, e) => notaDe(c, e).$1,
+          escalaDe: escalaDe,
+        ),
+        ancho: 520,
+      ),
+      onCompetencia: (comp) => _menuCompetencia(
+        context,
+        datos: datos,
+        comp: comp,
+        periodo: _periodo,
+        estudiantes: delPeriodo,
+        onEvidencia: () => onNueva(comp.id),
+      ),
+      onModelo: () => _elegirModelo(context, widget.datos, colores),
+      onLimpiar: _limpiarBusqueda,
     );
   }
 }
@@ -1433,6 +1661,8 @@ Future<void> _descargarRegistro(
   required List<Estudiante> estudiantes,
   required ColoresRegistro colores,
   required Escala? Function(RegistroColumna) escalaDe,
+  required ModeloRegistro modelo,
+  required Escala escalaLogro,
 }) async {
   if (_abriendoDescarga) return;
   _abriendoDescarga = true;
@@ -1443,9 +1673,12 @@ Future<void> _descargarRegistro(
 
   final conNotas = <int>{};
   final hojas = <int, HojaRegistro>{};
+  final hojasCneb = <int, HojaCneb>{};
+  final comps = modelo.lista;
   try {
   final config = await db.verAnioActivo().asyncExpand(db.verConfigAcademica).first;
   final cfgs = await db.verConfigsColumnas().first;
+  final instrumentos = await db.verInstrumentosDeColumnas().first;
 
   // Lo que hay en cada periodo, para saber cuáles se pueden descargar.
   for (var p = 1; p <= periodos.length; p++) {
@@ -1464,6 +1697,30 @@ Future<void> _descargarRegistro(
           if (tieneEscala(c.tipo) && !(cfgs[c.id]?.ocultaEnDescarga ?? false))
             c,
       ],
+      notas: notas,
+    );
+    if (!modelo.cneb) continue;
+    final evidencias = repartirPorCompetencia(
+      comps,
+      hojas[p]!.columnas,
+      cfgs,
+      instrumentos,
+    ).evidencias;
+    final logros = await db.verLogros(cur.id, p).first;
+    hojasCneb[p] = HojaCneb(
+      periodo: periodos[p - 1].nombre,
+      estudiantes: lista,
+      evidencias: evidencias,
+      notas: notas,
+      logros: logros,
+      conclusiones: await db.verConclusiones(cur.id, p).first,
+    );
+    if (comps.any((c) => logros[c.id]?.isNotEmpty ?? false)) conNotas.add(p);
+    // La vista previa muestra solo las evidencias, en el orden de la descarga.
+    hojas[p] = HojaRegistro(
+      periodo: periodos[p - 1].nombre,
+      estudiantes: lista,
+      columnas: [for (final c in comps) ...?evidencias[c.id]],
       notas: notas,
     );
   }
@@ -1521,6 +1778,31 @@ Future<void> _descargarRegistro(
   if (elegido == null || !context.mounted) return;
   final (formato, elegidos) = elegido;
   final pdf = formato == 'pdf';
+  if (modelo.cneb) {
+    final c = ReporteCneb(
+      colegio: datos.colegio.nombre,
+      curso: cur,
+      docente: await db.leerAjuste('nombre') ?? '',
+      firma: await db.leerFirmaDocente(),
+      alcance: elegidos.length > 1
+          ? 'Año completo'
+          : periodos[elegidos.first - 1].nombre,
+      competencias: comps,
+      tonos: _coloresComp(comps),
+      escala: escalaLogro,
+      escalaDe: escalaDe,
+      hojas: [for (final p in elegidos) hojasCneb[p]!],
+    );
+    if (!context.mounted) return;
+    await descargarArchivo(
+      context,
+      nombre: c.archivo,
+      tipo: pdf ? TipoArchivo.pdf : TipoArchivo.excel,
+      que: 'Registro',
+      crear: () async => pdf ? await pdfRegistroCneb(c) : excelRegistroCneb(c),
+    );
+    return;
+  }
   final r = ReporteRegistro(
     colegio: datos.colegio.nombre,
     curso: cur,
@@ -1552,6 +1834,7 @@ const _opciones = <_Opcion>[
   ('importar', KipuIcono.pegar, 'Importar estudiantes', ColorAccion.copiar),
   ('columnas', KipuIcono.copia, 'Importar columnas', ColorAccion.mover),
   ('equipos', KipuIcono.equipo, 'Equipos', Color(0xFF14AEEF)),
+  ('modelo', KipuIcono.rubrica, 'Modelo de registro', Color(0xFF0FA47F)),
   ('colores', KipuIcono.paleta, 'Colores del registro', Color(0xFFC13BD9)),
 ];
 
@@ -1596,6 +1879,8 @@ Future<void> _accionRegistro(
       await _importarColumnas(context, datos, periodo, periodos, colores);
     case 'equipos':
       await _editarEquipos(context, id, estudiantes, grupos, colores);
+    case 'modelo':
+      await _elegirModelo(context, datos, colores);
     case 'colores':
       await _editarColores(context, id, colores);
   }
@@ -4518,9 +4803,13 @@ Future<void> _formColumna(
   List<RegistroColumna> columnas = const [],
   RegistroColumna? columna,
   required List<GrupoEquipos> grupos,
+  List<Competencia> competencias = const [],
+  String competencia = '',
 }) => _hoja(
   context,
   _FormColumna(
+    competencias: competencias,
+    competencia: competencia,
     grupos: grupos,
     cursoId: cursoId,
     periodo: periodo,
@@ -4544,7 +4833,15 @@ class _FormColumna extends StatefulWidget {
   final RegistroColumna? columna;
   final List<GrupoEquipos> grupos;
 
+  /// Registro CNEB: competencias del curso, para elegir de cuál es evidencia.
+  final List<Competencia> competencias;
+
+  /// La que se propone en una columna nueva.
+  final String competencia;
+
   const _FormColumna({
+    this.competencias = const [],
+    this.competencia = '',
     required this.grupos,
     required this.cursoId,
     required this.periodo,
@@ -4667,6 +4964,7 @@ class _FormColumnaState extends State<_FormColumna> {
         decimales: d.decimales,
         redondeo: d.redondeo,
         mostrarLetra: d.mostrarLetra,
+        competencia: widget.competencia,
       );
     }
     setState(() {
@@ -4819,7 +5117,16 @@ class _FormColumnaState extends State<_FormColumna> {
       final ins = _ins;
       if (ins != null && _tema.text.trim().isEmpty) _tema.text = ins.nombre;
       if (ins != null && ins.competencias.isNotEmpty) {
-        _cfg = _cfg.copiar(competencia: ins.competencias.first);
+        // En el registro CNEB se respeta la competencia ya elegida.
+        final cneb = widget.competencias.isNotEmpty;
+        final suya = cneb
+            ? ins.competencias
+                  .where((c) => widget.competencias.any((x) => x.id == c))
+                  .firstOrNull
+            : ins.competencias.first;
+        if (suya != null && !(cneb && _cfg.competencia.isNotEmpty)) {
+          _cfg = _cfg.copiar(competencia: suya);
+        }
       }
       if (_codigoAuto) _codigo.text = _codigoSugerido();
     });
@@ -4997,6 +5304,14 @@ class _FormColumnaState extends State<_FormColumna> {
               ? 'Elige cómo se llena y ponle un tema'
               : 'Cambia lo que necesites y guarda',
         ),
+        if (widget.competencias.isNotEmpty) ...[
+          etiqueta('¿De qué competencia es?'),
+          _ElegirCompetencia(
+            competencias: widget.competencias,
+            elegida: _cfg.competencia,
+            onTap: (id) => setState(() => _cfg = _cfg.copiar(competencia: id)),
+          ),
+        ],
         etiqueta('¿Cómo vas a evaluar?'),
         LayoutBuilder(
           builder: (context, caja) {
@@ -5139,7 +5454,7 @@ class _FormColumnaState extends State<_FormColumna> {
                 ],
               ),
             ),
-          if (_cfg.competencia.isNotEmpty)
+          if (widget.competencias.isEmpty && _cfg.competencia.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Row(
@@ -5561,14 +5876,22 @@ Future<void> _menuColumna(
   required ColoresRegistro colores,
   required List<Escala> escalas,
   required String escalaDefecto,
+  List<Competencia> competencias = const [],
+
+  /// Registro CNEB: las columnas de su misma competencia, entre las que se
+  /// mueve (ahí no hay columna fija a la derecha).
+  List<RegistroColumna>? vecinas,
 }) async {
   final base = colores.calculadas;
   final grupo = grupoDe(grupos, col);
   // Orden de pantalla: las libres y al final la fijada.
-  final orden = [
-    ...columnas.where((c) => !c.fijada),
-    ...columnas.where((c) => c.fijada),
-  ];
+  final cneb = vecinas != null;
+  final orden =
+      vecinas ??
+      [
+        ...columnas.where((c) => !c.fijada),
+        ...columnas.where((c) => c.fijada),
+      ];
   final i = orden.indexWhere((c) => c.id == col.id);
   Widget opcion(
     KipuIcono icono,
@@ -5627,16 +5950,17 @@ Future<void> _menuColumna(
             'bloquear',
             ColorAccion.mover,
           ),
-        opcion(
+        if (!cneb) opcion(
           KipuIcono.chincheta,
           col.fijada ? 'Desfijar' : 'Fijar a la derecha',
           'fijar',
           ColorAccion.subir,
         ),
-        if (!col.fijada && i > 0)
+        if ((cneb || !col.fijada) && i > 0)
           opcion(KipuIcono.izquierda, 'Mover a la izquierda', 'izq',
               ColorAccion.copiar),
-        if (!col.fijada && i < orden.length - 1 && !orden[i + 1].fijada)
+        if (i < orden.length - 1 &&
+            (cneb || (!col.fijada && !orden[i + 1].fijada)))
           opcion(KipuIcono.derecha, 'Mover a la derecha', 'der',
               ColorAccion.agregar),
         opcion(KipuIcono.borrar, 'Eliminar columna', 'borrar', ColorAccion.borrar,
@@ -5653,6 +5977,7 @@ Future<void> _menuColumna(
         periodo: col.periodo,
         escalas: escalas,
         escalaDefecto: escalaDefecto,
+        competencias: competencias,
         colores: colores,
         columna: col,
         columnas: columnas,
