@@ -9,6 +9,7 @@ import 'package:kipu/data/columnas.dart';
 import 'package:kipu/data/columnas_db.dart';
 import 'package:kipu/data/database.dart';
 import 'package:kipu/data/paises.dart';
+import 'package:kipu/data/planificacion.dart' show capacidadesCneb;
 import 'package:kipu/data/registro.dart';
 import 'package:kipu/data/registro_cneb.dart';
 import 'package:kipu/data/respaldo.dart';
@@ -158,6 +159,56 @@ void main() {
     );
     expect(r.evidencias['indaga']!.map((c) => c.codigo), ['F1']);
     expect(r.otras.map((c) => c.codigo), ['F2', 'Prom', 'F3']);
+  });
+
+  test('dentro de la competencia, por capacidad; al final las combinadas', () {
+    final caps = capacidadesCneb['indaga']!;
+    final cfg = {
+      1: const ConfigColumna(competencia: 'indaga'),
+      2: ConfigColumna(competencia: 'indaga', capacidad: caps[3]),
+      3: ConfigColumna(competencia: 'indaga', capacidad: caps[0]),
+      4: const ConfigColumna(competencia: 'indaga', capacidad: 'Ya no existe'),
+    };
+    final cols = [for (var i = 1; i <= 4; i++) _col(i, 'F$i', 'cneb')];
+    final r = repartirPorCompetencia(
+      [competenciaPorId('indaga')!],
+      cols,
+      cfg,
+      const {},
+    );
+    expect(r.evidencias['indaga']!.map((c) => c.codigo), [
+      'F3',
+      'F2',
+      'F1',
+      'F4',
+    ]);
+    expect(porCapacidad('indaga', cols, cfg).map((g) => g.$1), [
+      caps[0],
+      caps[3],
+      '',
+    ]);
+  });
+
+  test('cuenta estudiantes por nivel, en letras y en números', () {
+    expect(contarNiveles(['AD', 'A', 'A', 'C', null], _letras), [1, 2, 0, 1]);
+    expect(contarNiveles(['20', '17.5', '11', '10', '0'], _veinte), [
+      1,
+      1,
+      1,
+      2,
+    ]);
+  });
+
+  test('ciclo de la EBR y línea oficial del encabezado', () {
+    expect(cicloEbr(_curso(grado: '2.° año')), 'VI');
+    expect(cicloEbr(_curso()), 'VII');
+    expect(cicloEbr(_curso(nivel: 'Primaria', grado: '4.° grado')), 'IV');
+    expect(cicloEbr(_curso(nivel: 'Inicial', grado: '5 años')), 'II');
+    expect(
+      const DatosOficiales(dre: 'Lima', ugel: 'UGEL 09', codigo: '0123').linea,
+      'DRE Lima · UGEL 09 · Código modular 0123',
+    );
+    expect(DatosOficiales.deTexto(null).linea, '');
   });
 
   test('ninguna competencia se parte al armar las hojas del PDF', () {
@@ -319,6 +370,7 @@ void main() {
       'Resumen 1.° bimestre',
       '2.° bimestre',
       'Resumen 2.° bimestre',
+      'Avance del año',
     ]);
     final z = x.tables['Resumen 1.° bimestre']!;
     expect('${z.rows[7][1]!.value}', 'QUISPE 2, Lucía');

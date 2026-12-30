@@ -66,6 +66,12 @@ class _TablaCneb extends StatefulWidget {
 
   /// Columnas que no son evidencia de ninguna competencia del curso.
   final List<RegistroColumna> otras;
+
+  /// Niveles de logro de todos los periodos, para la vista del año.
+  final Map<int, PorCompetencia> logrosAnio;
+  final List<Periodo> periodos;
+  final int periodo;
+  final ValueChanged<int> onPeriodo;
   final Map<int, Map<int, String>> notas;
   final Map<int, (int, int)> conducta;
   final ColoresRegistro colores;
@@ -92,6 +98,10 @@ class _TablaCneb extends StatefulWidget {
     required this.todos,
     required this.datos,
     required this.otras,
+    required this.logrosAnio,
+    required this.periodos,
+    required this.periodo,
+    required this.onPeriodo,
     required this.notas,
     required this.conducta,
     required this.colores,
@@ -117,7 +127,7 @@ class _TablaCneb extends StatefulWidget {
 }
 
 class _TablaCnebState extends State<_TablaCneb> {
-  /// 'todas', 'resumen', 'otras' o el id de una competencia. En el celular
+  /// 'todas', 'resumen', 'anio', 'otras' o el id de una competencia. En el celular
   /// empieza en la primera competencia para que todo entre en la pantalla.
   late String _vista = widget.ancho
       ? 'todas'
@@ -159,12 +169,13 @@ class _TablaCnebState extends State<_TablaCneb> {
     final w = widget, d = w.datos;
     // La vista elegida puede desaparecer al quitar una competencia.
     var vista = _vista;
-    if (!{'todas', 'resumen'}.contains(vista) &&
+    if (!{'todas', 'resumen', 'anio'}.contains(vista) &&
         !(vista == 'otras' && w.otras.isNotEmpty) &&
         !d.comps.any((c) => c.id == vista)) {
       vista = 'todas';
     }
-    final resumen = vista == 'resumen';
+    final anio = vista == 'anio';
+    final resumen = vista == 'resumen' || anio;
     final comps = [
       for (final c in d.comps)
         if (vista == 'todas' || resumen || vista == c.id) c,
@@ -179,7 +190,7 @@ class _TablaCnebState extends State<_TablaCneb> {
         Expanded(
           child: LayoutBuilder(
             builder: (context, caja) =>
-                _tabla(caja.maxWidth, comps, verOtras, resumen),
+                _tabla(caja.maxWidth, comps, verOtras, resumen, anio),
           ),
         ),
       ],
@@ -274,6 +285,12 @@ class _TablaCnebState extends State<_TablaCneb> {
             : 'Faltan $faltan conclusiones descriptivas',
         aviso: faltan,
       ),
+      pestana(
+        'anio',
+        'Año',
+        const Color(0xFF0E7C86),
+        ayuda: 'Cómo avanza cada competencia en el año',
+      ),
       for (final c in d.comps)
         pestana(
           c.id,
@@ -315,6 +332,7 @@ class _TablaCnebState extends State<_TablaCneb> {
     List<Competencia> comps,
     bool verOtras,
     bool resumen,
+    bool anio,
   ) {
     final w = widget, d = w.datos, c = w.colores;
     final ancho = w.ancho;
@@ -325,7 +343,9 @@ class _TablaCnebState extends State<_TablaCneb> {
     final notaW = ancho ? 104.0 : 58.0;
     final logroW = resumen
         ? max(
-            ancho ? 118.0 : 72.0,
+            anio
+                ? w.periodos.length * (ancho ? 46.0 : 40.0)
+                : (ancho ? 118.0 : 72.0),
             comps.isEmpty ? 0.0 : (total - nombreW) / comps.length,
           )
         : (ancho ? 112.0 : 66.0);
@@ -371,6 +391,40 @@ class _TablaCnebState extends State<_TablaCneb> {
             ),
           ),
         );
+
+    // Fila de capacidades: solo si alguna nota tiene una elegida.
+    List<(String, List<RegistroColumna>)> capsDe(Competencia x) =>
+        porCapacidad(x.id, colsDe(x), w.configs);
+    final conCap = comps.any((x) => capsDe(x).any((g) => g.$1.isNotEmpty));
+    final capH = conCap ? (ancho ? 38.0 : 34.0) : 0.0;
+    final altoCab = bandaH + capH + cabH;
+
+    Widget capacidad(String texto, Color tono, double an) => Tooltip(
+      message: texto,
+      child: Container(
+        width: an,
+        height: capH,
+        alignment: Alignment.centerLeft,
+        padding: EdgeInsets.symmetric(horizontal: ancho ? 9 : 5),
+        decoration: BoxDecoration(
+          color: Color.lerp(tono, Colors.white, .8),
+          border: const Border(
+            right: BorderSide(color: Colors.white, width: 1.5),
+          ),
+        ),
+        child: Text(
+          texto,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: ancho ? 11.5 : 9.5,
+            height: 1.15,
+            fontWeight: FontWeight.w500,
+            color: Color.lerp(tono, Colors.black, .45),
+          ),
+        ),
+      ),
+    );
 
     ColoresRegistro tonosDe(Color t) => ColoresRegistro.delColegio(t);
 
@@ -431,6 +485,98 @@ class _TablaCnebState extends State<_TablaCneb> {
       ),
     );
 
+    /// Resumen: cuántos estudiantes hay en cada nivel.
+    Widget cabeceraNiveles(Competencia x) => Material(
+      color: Color.lerp(d.tonos[x.id], Colors.white, .74),
+      child: InkWell(
+        onTap: () => w.onCompetencia(x),
+        child: SizedBox(
+          width: logroW,
+          height: cabH,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: ancho ? 10 : 5),
+            child: _Reparto(
+              conteo: contarNiveles([
+                for (final e in w.todos) d.logro(x.id, e),
+              ], d.escala),
+              total: w.todos.length,
+              escala: d.escala,
+              detalle: ancho,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    /// Año: un encabezado por periodo; el actual va resaltado.
+    Widget cabeceraAnio(Competencia x) => Row(
+      children: [
+        for (final (i, p) in w.periodos.indexed)
+          Tooltip(
+            message: 'Ir al ${p.nombre}',
+            child: Material(
+              color: Color.lerp(
+                d.tonos[x.id],
+                Colors.white,
+                i + 1 == w.periodo ? .6 : .82,
+              ),
+              child: InkWell(
+                onTap: () => w.onPeriodo(i + 1),
+                child: SizedBox(
+                  width: logroW / w.periodos.length,
+                  height: cabH,
+                  child: Center(
+                    child: Text(
+                      _romanos[i % _romanos.length],
+                      style: TextStyle(
+                        fontSize: ancho ? 15 : 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color.lerp(d.tonos[x.id], Colors.black, .35),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+
+    Widget celdasAnio(Competencia x, Estudiante e) => Row(
+      children: [
+        for (final (i, p) in w.periodos.indexed)
+          Tooltip(
+            message: '${d.codigos[x.id]} · ${p.nombre}',
+            child: Material(
+              color: Color.lerp(
+                d.tonos[x.id],
+                Colors.white,
+                i + 1 == w.periodo ? .88 : .96,
+              ),
+              child: InkWell(
+                onTap: () =>
+                    i + 1 == w.periodo ? w.onLogro(e, x) : w.onPeriodo(i + 1),
+                child: Container(
+                  width: logroW / w.periodos.length,
+                  height: double.infinity,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: _linea)),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: VistaNota(
+                      w.logrosAnio[i + 1]?[x.id]?[e.id],
+                      d.escala,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+
     Widget celda(RegistroColumna col, Estudiante e) {
       final (valor, recuperada) = w.notaDe(col, e);
       return _Celda(
@@ -477,7 +623,7 @@ class _TablaCnebState extends State<_TablaCneb> {
       child: Column(
         children: [
           Container(
-            height: bandaH + cabH,
+            height: altoCab,
             color: c.cabecera,
             alignment: Alignment.bottomLeft,
             padding: EdgeInsets.fromLTRB(ancho ? 18 : 12, 0, 0, 12),
@@ -555,13 +701,42 @@ class _TablaCnebState extends State<_TablaCneb> {
                     ),
                 ],
               ),
+              if (conCap)
+                Row(
+                  children: [
+                    for (final x in comps) ...[
+                      for (final (cap, l) in capsDe(x))
+                        capacidad(
+                          cap.isEmpty ? 'Varias capacidades' : cap,
+                          d.tonos[x.id]!,
+                          l.length * notaW,
+                        ),
+                      Container(
+                        width: anchoMas(x) + logroW,
+                        height: capH,
+                        color: Color.lerp(d.tonos[x.id], Colors.white, .8),
+                      ),
+                    ],
+                    if (verOtras)
+                      Container(
+                        width: otrasW,
+                        height: capH,
+                        color: Color.lerp(_tonoOtras, Colors.white, .8),
+                      ),
+                  ],
+                ),
               SizedBox(
                 height: cabH,
                 child: Row(
                   children: [
                     for (final x in comps) ...[
                       for (final col in colsDe(x))
-                        cabeceraNota(col, d.tonos[x.id]!, colsDe(x)),
+                        cabeceraNota(
+                          col,
+                          d.tonos[x.id]!,
+                          // Se mueve entre las de su misma capacidad.
+                          capsDe(x).firstWhere((g) => g.$2.contains(col)).$2,
+                        ),
                       if (!resumen)
                         Container(
                           width: anchoMas(x),
@@ -603,7 +778,12 @@ class _TablaCnebState extends State<_TablaCneb> {
                             ),
                           ),
                         ),
-                      cabeceraLogro(x),
+                      if (anio)
+                        cabeceraAnio(x)
+                      else if (resumen)
+                        cabeceraNiveles(x)
+                      else
+                        cabeceraLogro(x),
                     ],
                     if (verOtras) ...[
                       for (final col in w.otras)
@@ -625,16 +805,19 @@ class _TablaCnebState extends State<_TablaCneb> {
                         for (final col in colsDe(x)) celda(col, e),
                         if (!resumen)
                           Container(width: anchoMas(x), decoration: raya),
-                        _CeldaLogro(
-                          valor: d.logro(x.id, e),
-                          sugerido: d.sugerir(x.id, e).valor,
-                          conclusion: d.conclusion(x.id, e),
-                          falta: d.falta(x.id, e),
-                          escala: d.escala,
-                          tono: d.tonos[x.id]!,
-                          ancho: logroW,
-                          onTap: () => w.onLogro(e, x),
-                        ),
+                        if (anio)
+                          celdasAnio(x, e)
+                        else
+                          _CeldaLogro(
+                            valor: d.logro(x.id, e),
+                            sugerido: d.sugerir(x.id, e).valor,
+                            conclusion: d.conclusion(x.id, e),
+                            falta: d.falta(x.id, e),
+                            escala: d.escala,
+                            tono: d.tonos[x.id]!,
+                            ancho: logroW,
+                            onTap: () => w.onLogro(e, x),
+                          ),
                       ],
                       if (verOtras) ...[
                         for (final col in w.otras) celda(col, e),
@@ -698,13 +881,13 @@ class _TablaCnebState extends State<_TablaCneb> {
                       left: 0,
                       right: 0,
                       top: 0,
-                      height: bandaH + cabH,
+                      height: altoCab,
                       child: ColoredBox(color: c.cabecera),
                     ),
                     Positioned.fill(child: cuerpo),
                     if (w.estudiantes.isEmpty)
                       Positioned.fill(
-                        top: bandaH + cabH + filaH,
+                        top: altoCab + filaH,
                         child: _AvisoTabla(
                           icono: KipuIcono.buscar,
                           texto: 'Ningún estudiante con ese nombre',
@@ -719,6 +902,95 @@ class _TablaCnebState extends State<_TablaCneb> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+const _romanos = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+
+/// Barra con los estudiantes que hay en cada nivel de logro.
+class _Reparto extends StatelessWidget {
+  final List<int> conteo;
+  final int total;
+  final Escala escala;
+  final bool detalle;
+  const _Reparto({
+    required this.conteo,
+    required this.total,
+    required this.escala,
+    required this.detalle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final puestos = conteo.fold(0, (a, b) => a + b);
+    final niveles = escala.valores.indexed;
+    return Tooltip(
+      message: [
+        for (final (i, v) in niveles) '${v.codigo}: ${conteo[i]}',
+        if (total > puestos) 'Sin nivel: ${total - puestos}',
+      ].join('\n'),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            detalle ? '$puestos de $total con nivel' : '$puestos de $total',
+            maxLines: 1,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11.5, color: KipuColores.tinta),
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(5),
+            child: Container(
+              height: 9,
+              color: Colors.white,
+              child: Row(
+                children: [
+                  for (final (i, v) in niveles)
+                    if (conteo[i] > 0)
+                      Expanded(
+                        flex: conteo[i],
+                        child: ColoredBox(
+                          color: Color(v.color),
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                  if (total > puestos) Spacer(flex: total - puestos),
+                ],
+              ),
+            ),
+          ),
+          if (detalle) ...[
+            const SizedBox(height: 7),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                children: [
+                  for (final (i, v) in niveles) ...[
+                    if (i > 0) const SizedBox(width: 9),
+                    Text(
+                      '${v.codigo} ',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: Color.lerp(Color(v.color), Colors.black, .15),
+                      ),
+                    ),
+                    Text(
+                      '${conteo[i]}',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -823,6 +1095,7 @@ class _PonerLogro extends StatefulWidget {
   final int inicio;
   final String? Function(RegistroColumna, Estudiante) notaDe;
   final Escala? Function(RegistroColumna) escalaDe;
+  final Map<int, ConfigColumna> configs;
 
   const _PonerLogro({
     required this.cursoId,
@@ -834,6 +1107,7 @@ class _PonerLogro extends StatefulWidget {
     required this.inicio,
     required this.notaDe,
     required this.escalaDe,
+    required this.configs,
   });
 
   @override
@@ -927,7 +1201,13 @@ class _PonerLogroState extends State<_PonerLogro> {
       children: [
         for (final c in cols)
           Tooltip(
-            message: c.tema ?? c.codigo,
+            message: [
+              c.tema ?? c.codigo,
+              if (w.configs[c.id] case final x?) ...[
+                if (x.capacidad.isNotEmpty) x.capacidad,
+                if (x.criterio.isNotEmpty) 'Criterio: ${x.criterio}',
+              ],
+            ].join('\n'),
             child: Container(
               padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
               constraints: const BoxConstraints(minHeight: 41),
@@ -1677,6 +1957,54 @@ class _MiniModelo extends StatelessWidget {
 }
 
 /// De qué competencia es evidencia una columna.
+/// Capacidades de la competencia; «Varias a la vez» si las combina.
+class _ElegirCapacidad extends StatelessWidget {
+  final List<String> capacidades;
+  final String elegida;
+  final Color tono;
+  final ValueChanged<String> onTap;
+  const _ElegirCapacidad({
+    required this.capacidades,
+    required this.elegida,
+    required this.tono,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final c in ['', ...capacidades])
+        Material(
+          color: Color.lerp(tono, Colors.white, elegida == c ? .8 : .94),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              color: elegida == c ? tono : Colors.transparent,
+              width: 1.6,
+            ),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => onTap(c),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              child: Text(
+                c.isEmpty ? 'Varias a la vez' : c,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: elegida == c ? FontWeight.w600 : FontWeight.w500,
+                  color: Color.lerp(tono, Colors.black, .35),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
 class _ElegirCompetencia extends StatelessWidget {
   final List<Competencia> competencias;
   final String elegida;

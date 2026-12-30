@@ -210,7 +210,11 @@ extension RegistroDb on KipuDb {
       if (cfg.competencia.isNotEmpty) {
         await guardarConfigColumna(
           id,
-          ConfigColumna(competencia: cfg.competencia),
+          ConfigColumna(
+            competencia: cfg.competencia,
+            capacidad: cfg.capacidad,
+            criterio: cfg.criterio,
+          ),
         );
       }
     }

@@ -8,6 +8,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../data/cneb.dart';
+import '../data/columnas.dart';
 import '../data/cuenta.dart' show FirmaDocente;
 import '../data/database.dart';
 import '../data/firma_exportar.dart';
@@ -24,6 +25,7 @@ class HojaCneb {
   final Map<int, Map<int, String>> notas;
   final PorCompetencia logros;
   final PorCompetencia conclusiones;
+  final Map<int, ConfigColumna> configs;
 
   const HojaCneb({
     required this.periodo,
@@ -32,9 +34,29 @@ class HojaCneb {
     required this.notas,
     required this.logros,
     required this.conclusiones,
+    this.configs = const {},
   });
 
   List<RegistroColumna> cols(Competencia c) => evidencias[c.id] ?? const [];
+
+  /// Capacidades con sus columnas, si se eligió alguna.
+  List<(String, List<RegistroColumna>)> caps(Competencia c) => [
+    for (final (n, l) in porCapacidad(c.id, cols(c), configs))
+      (n.isEmpty ? 'Varias capacidades' : n, l),
+  ];
+
+  bool get conCapacidades => evidencias.values.any(
+    (l) => l.any((c) => (configs[c.id]?.capacidad ?? '').isNotEmpty),
+  );
+
+  /// Lo que va bajo el código: el criterio o, si no hay, el tema.
+  String detalle(RegistroColumna c) {
+    final criterio = configs[c.id]?.criterio ?? '';
+    return criterio.isNotEmpty ? criterio : c.tema ?? '';
+  }
+
+  List<int> conteo(Competencia c, Escala e) =>
+      contarNiveles([for (final x in estudiantes) logros[c.id]?[x.id]], e);
 }
 
 class ReporteCneb {
@@ -43,6 +65,7 @@ class ReporteCneb {
   final String docente;
   final FirmaDocente firma;
   final String alcance;
+  final DatosOficiales oficiales;
   final List<Competencia> competencias;
   final Map<String, Color> tonos;
 
@@ -62,10 +85,32 @@ class ReporteCneb {
     required this.escalaDe,
     required this.hojas,
     this.firma = const FirmaDocente(),
+    this.oficiales = const DatosOficiales(),
   });
 
   String get titulo =>
       'Registro auxiliar ${curso.nombre} ${curso.grado} ${curso.seccion}';
+
+  /// Encabezado: área, curso, ciclo, periodo y docente.
+  String linea(String periodo) => [
+    'Área: ${curso.area ?? curso.nombre}',
+    if (curso.area != null && curso.area != curso.nombre) curso.nombre,
+    '${curso.grado} ${curso.seccion} · ${curso.nivel}'
+        '${cicloEbr(curso).isEmpty ? '' : ' · Ciclo ${cicloEbr(curso)}'}',
+    periodo,
+    if (lineaDocente(firma, docente).isNotEmpty) lineaDocente(firma, docente),
+  ].join('   |   ');
+
+  /// Todos los estudiantes que salen en algún periodo.
+  List<Estudiante> get todos {
+    final vistos = <int>{};
+    return [
+      for (final h in hojas)
+        for (final e in h.estudiantes)
+          if (vistos.add(e.id)) e,
+    ]..sort((a, b) => _nombre(a).compareTo(_nombre(b)));
+  }
+
   String get archivo =>
       'registro-cneb-${curso.nombre}-${curso.grado}${curso.seccion}-$alcance'
           .toLowerCase()
@@ -156,13 +201,7 @@ Future<Uint8List> pdfRegistroCneb(ReporteCneb r) async {
 
   pw.Widget nivel(String? v, double size) {
     if (v == null) return texto('·', size: size, color: suave(_gris, .5));
-    final i = r.escala.numerica
-        ? r.escala.valores.indexWhere(
-            (x) =>
-                x.desde != null &&
-                (double.tryParse(v.replaceAll(',', '.')) ?? -1) >= x.desde!,
-          )
-        : r.escala.valores.indexWhere((x) => x.codigo == v);
+    final i = indiceNivel(v, r.escala);
     final c = i < 0 ? _gris : Color(r.escala.valores[i].color);
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 1),
@@ -221,24 +260,36 @@ Future<Uint8List> pdfRegistroCneb(ReporteCneb r) async {
     int desde,
   ) {
     // Con muchos estudiantes las filas se ajustan para entrar en la hoja.
-    final fila = (370 / max(1, lista.length)).clamp(12.0, 16.0);
+    final conCap = comps.any(
+      (c) => h.cols(c).any((x) => (h.configs[x.id]?.capacidad ?? '') != ''),
+    );
+    final capH = conCap ? 24.0 : 0.0;
+    final fila = ((370 - capH) / max(1, lista.length)).clamp(12.0, 16.0);
     // Las competencias sin evidencias dejan una columna en blanco.
     final n = comps.fold(0, (s, c) => s + max(2, h.cols(c).length + 1));
     final w = ((anchoHoja - wN - wNom) / max(1, n)).clamp(0.0, 74.0);
     final size = w < 32 ? 7.2 : 8.4;
+    pw.Widget capacidad(String s, double an, Color tono) => celda(
+      texto(s, size: an < 60 ? 4.6 : 5.6, maxLines: an < 60 ? 4 : 3),
+      an,
+      capH,
+      fondo: suave(tono, .82),
+      al: pw.Alignment.centerLeft,
+      pad: 3,
+    );
     final cabeza = pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.end,
       children: [
         celda(
           texto('N.°', size: 7, font: negrita),
           wN,
-          62,
+          62 + capH,
           fondo: suave(_tinta, .93),
         ),
         celda(
           texto('APELLIDOS Y NOMBRES', size: 7, font: negrita),
           wNom,
-          62,
+          62 + capH,
           fondo: suave(_tinta, .93),
           al: pw.Alignment.centerLeft,
           pad: 5,
@@ -260,6 +311,18 @@ Future<Uint8List> pdfRegistroCneb(ReporteCneb r) async {
                 al: pw.Alignment.centerLeft,
                 pad: 5,
               ),
+              if (conCap)
+                pw.Row(
+                  children: [
+                    for (final (n, l) in h.caps(c))
+                      capacidad(n, w * l.length, r.tonos[c.id]!),
+                    capacidad(
+                      '',
+                      h.cols(c).isEmpty ? w * 2 : w,
+                      r.tonos[c.id]!,
+                    ),
+                  ],
+                ),
               pw.Row(
                 children: [
                   if (h.cols(c).isEmpty)
@@ -275,9 +338,9 @@ Future<Uint8List> pdfRegistroCneb(ReporteCneb r) async {
                             font: fuerte,
                             maxLines: 1,
                           ),
-                          if ((col.tema ?? '').isNotEmpty)
+                          if (h.detalle(col).isNotEmpty)
                             texto(
-                              col.tema!,
+                              h.detalle(col),
                               size: 5.4,
                               color: pdf(_gris),
                               align: pw.TextAlign.center,
@@ -352,6 +415,128 @@ Future<Uint8List> pdfRegistroCneb(ReporteCneb r) async {
     ];
   }
 
+  /// Cuántos estudiantes hay en cada nivel, por competencia.
+  List<pw.Widget> reparto(HojaCneb h) => [
+    texto(
+      'Estudiantes por nivel de logro · ${h.periodo}',
+      size: 13,
+      font: fuerte,
+    ),
+    pw.SizedBox(height: 7),
+    pw.TableHelper.fromTextArray(
+      headers: [
+        'Competencia',
+        for (final v in r.escala.valores) v.codigo,
+        'Sin nivel',
+      ],
+      data: [
+        for (final c in r.competencias)
+          () {
+            final n = h.conteo(c, r.escala);
+            final puestos = n.fold(0, (a, b) => a + b);
+            return [
+              '${codigos[c.id]} · ${c.nombre}',
+              for (final x in n)
+                x == 0 ? '0' : '$x  (${(x * 100 / puestos).round()} %)',
+              '${h.estudiantes.length - puestos}',
+            ];
+          }(),
+      ],
+      columnWidths: {
+        0: const pw.FlexColumnWidth(),
+        for (var i = 1; i <= r.escala.valores.length + 1; i++)
+          i: const pw.FixedColumnWidth(66),
+      },
+      headerStyle: pw.TextStyle(font: negrita, fontSize: 8),
+      headerDecoration: pw.BoxDecoration(color: suave(_tinta, .93)),
+      cellStyle: const pw.TextStyle(fontSize: 8),
+      cellPadding: const pw.EdgeInsets.all(4),
+      cellAlignments: {
+        for (var i = 1; i <= r.escala.valores.length + 1; i++)
+          i: pw.Alignment.center,
+      },
+      border: pw.TableBorder.all(color: linea, width: .4),
+    ),
+  ];
+
+  /// Año completo: el nivel de cada competencia, periodo por periodo.
+  List<pw.Widget> tablaAnio(List<Estudiante> lista, int desde) {
+    final w =
+        (anchoHoja - wN - wNom) /
+        max(1, r.competencias.length * r.hojas.length);
+    final fila = (400 / max(1, lista.length)).clamp(12.0, 16.0);
+    return [
+      pw.Row(
+        children: [
+          celda(
+            texto('N.°', size: 7, font: negrita),
+            wN,
+            38,
+            fondo: suave(_tinta, .93),
+          ),
+          celda(
+            texto('APELLIDOS Y NOMBRES', size: 7, font: negrita),
+            wNom,
+            38,
+            fondo: suave(_tinta, .93),
+            al: pw.Alignment.centerLeft,
+            pad: 5,
+          ),
+          for (final c in r.competencias)
+            pw.Column(
+              children: [
+                celda(
+                  texto(
+                    '${codigos[c.id]} · ${c.corto}',
+                    size: 7,
+                    font: negrita,
+                    color: pdf(Colors.white),
+                    maxLines: 2,
+                  ),
+                  w * r.hojas.length,
+                  22,
+                  fondo: pdf(r.tonos[c.id]!),
+                  al: pw.Alignment.centerLeft,
+                  pad: 5,
+                ),
+                pw.Row(
+                  children: [
+                    for (final h in r.hojas)
+                      celda(
+                        texto(
+                          h.periodo.split(' ').first,
+                          size: 7.5,
+                          font: fuerte,
+                        ),
+                        w,
+                        16,
+                        fondo: suave(r.tonos[c.id]!, .82),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+        ],
+      ),
+      for (final (i, e) in lista.indexed)
+        pw.Row(
+          children: [
+            celda(texto('${desde + i}', size: 7, color: pdf(_gris)), wN, fila),
+            celda(
+              texto(_nombre(e), size: 7.4, maxLines: 1),
+              wNom,
+              fila,
+              al: pw.Alignment.centerLeft,
+              pad: 5,
+            ),
+            for (final c in r.competencias)
+              for (final h in r.hojas)
+                celda(nivel(h.logros[c.id]?[e.id], 7.2), w, fila, pad: 0),
+          ],
+        ),
+    ];
+  }
+
   /// Quién tiene conclusión y a quién le falta (nivel en inicio sin texto).
   List<(Estudiante, Competencia, String?, String)> conclusiones(HojaCneb h) => [
     for (final e in h.estudiantes)
@@ -392,26 +577,17 @@ Future<Uint8List> pdfRegistroCneb(ReporteCneb r) async {
       ),
       build: (ctx) => [
         texto(
-          r.colegio.toUpperCase(),
+          [
+            r.colegio.toUpperCase(),
+            if (r.oficiales.linea.isNotEmpty) r.oficiales.linea,
+          ].join('   |   '),
           size: 9,
           font: negrita,
           color: pdf(_gris),
         ),
         texto('Registro auxiliar de evaluación', size: 20, font: fuerte),
         pw.SizedBox(height: 4),
-        texto(
-          [
-            'Área: ${r.curso.area ?? r.curso.nombre}',
-            if (r.curso.area != null && r.curso.area != r.curso.nombre)
-              r.curso.nombre,
-            '${r.curso.grado} ${r.curso.seccion} · ${r.curso.nivel}',
-            r.alcance,
-            if (lineaDocente(r.firma, r.docente).isNotEmpty)
-              lineaDocente(r.firma, r.docente),
-          ].join('   |   '),
-          size: 9,
-          color: pdf(_gris),
-        ),
+        texto(r.linea(r.alcance), size: 9, color: pdf(_gris)),
         pw.SizedBox(height: 12),
         for (final (k, h) in r.hojas.indexed) ...[
           if (k > 0) pw.NewPage(),
@@ -431,8 +607,9 @@ Future<Uint8List> pdfRegistroCneb(ReporteCneb r) async {
               ),
             ],
           ],
+          if (h.logros.isNotEmpty) ...[pw.NewPage(), ...reparto(h)],
           if (conclusiones(h) case final l when l.isNotEmpty) ...[
-            pw.NewPage(),
+            pw.SizedBox(height: 16),
             texto(
               'Conclusiones descriptivas · ${h.periodo}',
               size: 13,
@@ -473,21 +650,37 @@ Future<Uint8List> pdfRegistroCneb(ReporteCneb r) async {
             ),
           ],
         ],
+        if (r.hojas.length > 1)
+          for (var i = 0; i < r.todos.length; i += 32) ...[
+            pw.NewPage(),
+            texto('Avance en el año', size: 13, font: fuerte),
+            pw.SizedBox(height: 7),
+            ...tablaAnio(r.todos.skip(i).take(32).toList(), i + 1),
+          ],
         pw.SizedBox(height: 10),
-        for (final c in r.competencias)
-          pw.Padding(
-            padding: const pw.EdgeInsets.only(bottom: 2),
-            child: texto(
-              '${codigos[c.id]}: ${c.nombre}',
-              size: 7.2,
-              color: pdf(_gris),
-            ),
+        pw.Inseparable(
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              for (final c in r.competencias)
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 2),
+                  child: texto(
+                    '${codigos[c.id]}: ${c.nombre}',
+                    size: 7.2,
+                    color: pdf(_gris),
+                  ),
+                ),
+              texto(
+                [
+                  for (final v in r.escala.valores)
+                    '${v.codigo}: ${v.descripcion}',
+                ].join('   ·   '),
+                size: 7.2,
+                color: pdf(_gris),
+              ),
+            ],
           ),
-        texto(
-          [for (final v in r.escala.valores) '${v.codigo}: ${v.descripcion}']
-              .join('   ·   '),
-          size: 7.2,
-          color: pdf(_gris),
         ),
         pw.SizedBox(height: 14),
         pw.Align(
@@ -587,21 +780,14 @@ Uint8List excelRegistroCneb(ReporteCneb r) {
     for (final (f, t, s) in [
       (
         0,
-        r.colegio.toUpperCase(),
+        [
+          r.colegio.toUpperCase(),
+          if (r.oficiales.linea.isNotEmpty) r.oficiales.linea,
+        ].join('   |   '),
         estilo(negrita: true, texto: _gris, bordes: false),
       ),
       (1, titulo, estilo(negrita: true, tam: 16, bordes: false)),
-      (
-        2,
-        [
-          'Área: ${r.curso.area ?? r.curso.nombre}',
-          '${r.curso.nombre} · ${r.curso.grado} ${r.curso.seccion} · ${r.curso.nivel}',
-          periodo,
-          if (lineaDocente(r.firma, r.docente).isNotEmpty)
-            lineaDocente(r.firma, r.docente),
-        ].join('   |   '),
-        estilo(texto: _gris, bordes: false),
-      ),
+      (2, r.linea(periodo), estilo(texto: _gris, bordes: false)),
     ]) {
       poner(h, 0, f, t, s);
       unir(h, 0, f, max(6, ultima), f);
@@ -616,17 +802,30 @@ Uint8List excelRegistroCneb(ReporteCneb r) {
   );
   const f0 = 4;
 
+  /// Cabecera de la nómina, en las filas [f0] a [hasta], y los nombres.
+  void nomina(xl.Sheet h, int hasta, List<Estudiante> lista) {
+    for (var f = f0; f <= hasta; f++) {
+      poner(h, 0, f, f == f0 ? 'N.°' : null, gris);
+      poner(h, 1, f, f == f0 ? 'APELLIDOS Y NOMBRES' : null, gris);
+    }
+    unir(h, 0, f0, 0, hasta);
+    unir(h, 1, f0, 1, hasta);
+    for (final (i, e) in lista.indexed) {
+      final f = hasta + 1 + i;
+      poner(h, 0, f, '${i + 1}', estilo(centro: true, texto: _gris));
+      poner(h, 1, f, _nombre(e), estilo());
+    }
+    h.setColumnWidth(0, 6);
+    h.setColumnWidth(1, 38);
+  }
+
   for (final h in r.hojas) {
     // Registro completo.
     final s = hoja(h.periodo);
     final total = r.competencias.fold(0, (t, c) => t + h.cols(c).length + 1);
     encabezado(s, 'Registro auxiliar de evaluación', h.periodo, total + 1);
-    poner(s, 0, f0, 'N.°', gris);
-    poner(s, 1, f0, 'APELLIDOS Y NOMBRES', gris);
-    poner(s, 0, f0 + 1, null, gris);
-    poner(s, 1, f0 + 1, null, gris);
-    unir(s, 0, f0, 0, f0 + 1);
-    unir(s, 1, f0, 1, f0 + 1);
+    final fc = f0 + (h.conCapacidades ? 2 : 1); // fila de los códigos
+    nomina(s, fc, h.estudiantes);
     var k = 2;
     for (final c in r.competencias) {
       final tono = r.tonos[c.id]!;
@@ -647,12 +846,29 @@ Uint8List excelRegistroCneb(ReporteCneb r) {
         );
       }
       unir(s, k, f0, k + cols.length, f0);
+      if (h.conCapacidades) {
+        final sub = estilo(
+          fondo: claro(tono, .78),
+          tam: 9,
+          centro: true,
+          ajustar: true,
+        );
+        var j = k;
+        for (final (n, l) in h.caps(c)) {
+          for (var i = 0; i < l.length; i++) {
+            poner(s, j + i, f0 + 1, i == 0 ? n : null, sub);
+          }
+          unir(s, j, f0 + 1, j + l.length - 1, f0 + 1);
+          j += l.length;
+        }
+        poner(s, j, f0 + 1, null, sub);
+      }
       for (final (i, e) in cols.indexed) {
         poner(
           s,
           k + i,
-          f0 + 1,
-          [e.codigo, if ((e.tema ?? '').isNotEmpty) e.tema!].join('\n'),
+          fc,
+          [e.codigo, if (h.detalle(e).isNotEmpty) h.detalle(e)].join('\n'),
           estilo(fondo: claro(tono, .88), tam: 9, centro: true, ajustar: true),
         );
         s.setColumnWidth(k + i, 13);
@@ -660,7 +876,7 @@ Uint8List excelRegistroCneb(ReporteCneb r) {
       poner(
         s,
         k + cols.length,
-        f0 + 1,
+        fc,
         'Nivel de logro',
         estilo(
           fondo: claro(tono, .7),
@@ -677,7 +893,7 @@ Uint8List excelRegistroCneb(ReporteCneb r) {
           poner(
             s,
             k + j,
-            f0 + 2 + i,
+            fc + 1 + i,
             v,
             estilo(
               centro: true,
@@ -689,7 +905,7 @@ Uint8List excelRegistroCneb(ReporteCneb r) {
         poner(
           s,
           k + cols.length,
-          f0 + 2 + i,
+          fc + 1 + i,
           v,
           estilo(
             centro: true,
@@ -701,17 +917,12 @@ Uint8List excelRegistroCneb(ReporteCneb r) {
       }
       k += cols.length + 1;
     }
-    for (final (i, e) in h.estudiantes.indexed) {
-      poner(s, 0, f0 + 2 + i, '${i + 1}', estilo(centro: true, texto: _gris));
-      poner(s, 1, f0 + 2 + i, _nombre(e), estilo());
-    }
     s.setRowHeight(f0, 48);
-    s.setRowHeight(f0 + 1, 40);
-    s.setColumnWidth(0, 6);
-    s.setColumnWidth(1, 38);
+    s.setRowHeight(fc, 58);
+    if (h.conCapacidades) s.setRowHeight(f0 + 1, 44);
     firmaExcel(
       s,
-      f0 + 3 + h.estudiantes.length,
+      fc + 2 + h.estudiantes.length,
       r.firma,
       r.docente,
       rol: 'Docente de ${r.curso.nombre}',
@@ -726,16 +937,7 @@ Uint8List excelRegistroCneb(ReporteCneb r) {
       h.periodo,
       r.competencias.length * 2 + 1,
     );
-    poner(z, 0, f0, 'N.°', gris);
-    poner(z, 1, f0, 'APELLIDOS Y NOMBRES', gris);
-    poner(z, 0, f0 + 1, null, gris);
-    poner(z, 1, f0 + 1, null, gris);
-    unir(z, 0, f0, 0, f0 + 1);
-    unir(z, 1, f0, 1, f0 + 1);
-    for (final (i, e) in h.estudiantes.indexed) {
-      poner(z, 0, f0 + 2 + i, '${i + 1}', estilo(centro: true, texto: _gris));
-      poner(z, 1, f0 + 2 + i, _nombre(e), estilo());
-    }
+    nomina(z, f0 + 1, h.estudiantes);
     for (final (j, c) in r.competencias.indexed) {
       final tono = r.tonos[c.id]!;
       final a = 2 + j * 2;
@@ -776,8 +978,70 @@ Uint8List excelRegistroCneb(ReporteCneb r) {
       }
     }
     z.setRowHeight(f0, 34);
-    z.setColumnWidth(0, 6);
-    z.setColumnWidth(1, 38);
+    // Cuántos estudiantes hay en cada nivel.
+    final pie = f0 + 3 + h.estudiantes.length;
+    for (final (i, v) in r.escala.valores.indexed) {
+      poner(z, 1, pie + i, '${v.codigo}: ${v.descripcion}', gris);
+      for (final (j, c) in r.competencias.indexed) {
+        poner(
+          z,
+          2 + j * 2,
+          pie + i,
+          '${h.conteo(c, r.escala)[i]}',
+          estilo(centro: true, negrita: true),
+        );
+      }
+    }
+  }
+
+  // Año completo: cómo avanza cada competencia.
+  if (r.hojas.length > 1) {
+    final s = hoja('Avance del año');
+    encabezado(
+      s,
+      'Avance en el año',
+      r.alcance,
+      r.competencias.length * r.hojas.length + 1,
+    );
+    nomina(s, f0 + 1, r.todos);
+    for (final (j, c) in r.competencias.indexed) {
+      final tono = r.tonos[c.id]!;
+      final a = 2 + j * r.hojas.length;
+      for (final (k, h) in r.hojas.indexed) {
+        poner(
+          s,
+          a + k,
+          f0,
+          k == 0 ? '${codigos[c.id]} · ${c.corto}' : null,
+          estilo(
+            fondo: tono,
+            texto: Colors.white,
+            negrita: true,
+            ajustar: true,
+          ),
+        );
+        poner(
+          s,
+          a + k,
+          f0 + 1,
+          h.periodo.split(' ').first,
+          estilo(fondo: claro(tono, .8), negrita: true, centro: true),
+        );
+        s.setColumnWidth(a + k, 8);
+        for (final (i, e) in r.todos.indexed) {
+          final v = h.logros[c.id]?[e.id];
+          poner(
+            s,
+            a + k,
+            f0 + 2 + i,
+            v,
+            estilo(centro: true, texto: enInicio(v, r.escala) ? _rojo : _tinta),
+          );
+        }
+      }
+      unir(s, a, f0, a + r.hojas.length - 1, f0);
+    }
+    s.setRowHeight(f0, 34);
   }
   return Uint8List.fromList(x.encode()!);
 }

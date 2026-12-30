@@ -17,6 +17,7 @@ import 'package:kipu/data/instrumentos.dart';
 import 'package:kipu/data/registro.dart';
 import 'package:kipu/data/registro_cneb.dart';
 import 'package:kipu/main.dart' as app;
+import 'package:kipu/screens/cursos.dart';
 import 'package:kipu/screens/registro.dart';
 import 'package:kipu/screens/registro_cneb_exportar.dart';
 import 'package:kipu/theme.dart';
@@ -122,6 +123,14 @@ void main() {
       await cerrar(t);
     });
 
+    testWidgets('anio $n', (t) async {
+      await abrir(t, tam, dpr);
+      await t.tap(find.text('Año'));
+      await esperar(t, 4);
+      await foto(t, 'anio-$n');
+      await cerrar(t);
+    });
+
     testWidgets('sugerencias $n', (t) async {
       await abrir(t, tam, dpr, periodo: 4);
       await foto(t, 'sugerencias-$n');
@@ -189,12 +198,47 @@ void main() {
 
   testWidgets('angosto: nada se sale', (t) async {
     await abrir(t, const Size(320, 640), 1);
-    for (final p in ['Todas', 'Resumen']) {
+    for (final p in ['Todas', 'Resumen', 'Año']) {
       await t.tap(find.text(p));
       await esperar(t, 3);
       expect(t.takeException(), isNull);
     }
     await cerrar(t);
+  });
+
+  testWidgets('datos del colegio para el encabezado', (t) async {
+    debugDisableShadows = false;
+    t.view.physicalSize = const Size(390, 1000) * 2;
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.runAsync(() async => app.db = KipuDb(NativeDatabase.memory()));
+    await t.pumpWidget(
+      _app(
+        Scaffold(
+          body: Builder(
+            builder: (c) => TextButton(
+              onPressed: () => crearColegio(c),
+              child: const Text('abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('abrir'));
+    await esperar(t);
+    await t.enterText(find.byType(TextFormField).first, 'I.E. Prueba');
+    await t.ensureVisible(find.text('Código modular'));
+    await t.enterText(find.widgetWithText(TextFormField, 'UGEL'), '09 Huaura');
+    await esperar(t, 4);
+    await foto(t, 'colegio-celular');
+    await t.ensureVisible(find.text('Crear colegio'));
+    await t.tap(find.text('Crear colegio'));
+    await esperar(t, 20);
+    await cerrar(t);
+    await t.runAsync(() async {
+      final c = (await app.db.verColegios().first).single;
+      expect((await app.db.leerOficiales(c.id)).ugel, '09 Huaura');
+    });
   });
 
   // Las descargas quedan en /tmp/cneb para mirarlas.
@@ -212,12 +256,11 @@ void main() {
           .first;
       final esc = {for (final e in config.escalas) e.id: e};
       final m = await db.leerModeloRegistro(c.curso.id);
-      final cols = await db.verColumnas(c.curso.id, 1).first;
       final r = ReporteCneb(
         colegio: c.colegio.nombre,
         curso: c.curso,
         docente: 'Lucía Ramos',
-        alcance: '1.° bimestre',
+        alcance: 'Año completo',
         competencias: m.lista,
         tonos: {
           for (final (i, x) in m.lista.indexed)
@@ -231,21 +274,28 @@ void main() {
         },
         escala: esc[m.escala]!,
         escalaDe: (c) => esc[c.escala],
+        oficiales: const DatosOficiales(
+          dre: 'Lima Provincias',
+          ugel: '09 Huaura',
+          codigo: '0123456',
+        ),
         hojas: [
-          HojaCneb(
-            periodo: '1.° bimestre',
-            estudiantes: (await db.verEstudiantes(c.curso.id).first)
-              ..sort((a, b) => claveOrden(a).compareTo(claveOrden(b))),
-            evidencias: repartirPorCompetencia(
-              m.lista,
-              cols,
-              await db.verConfigsColumnas().first,
-              const <int, Instrumento>{},
-            ).evidencias,
-            notas: await db.verNotasRegistro(c.curso.id, 1).first,
-            logros: await db.verLogros(c.curso.id, 1).first,
-            conclusiones: await db.verConclusiones(c.curso.id, 1).first,
-          ),
+          for (var p = 1; p <= 4; p++)
+            HojaCneb(
+              periodo: '$p.° bimestre',
+              estudiantes: (await db.verEstudiantes(c.curso.id).first)
+                ..sort((a, b) => claveOrden(a).compareTo(claveOrden(b))),
+              evidencias: repartirPorCompetencia(
+                m.lista,
+                await db.verColumnas(c.curso.id, p).first,
+                await db.verConfigsColumnas().first,
+                const <int, Instrumento>{},
+              ).evidencias,
+              notas: await db.verNotasRegistro(c.curso.id, p).first,
+              logros: await db.verLogros(c.curso.id, p).first,
+              conclusiones: await db.verConclusiones(c.curso.id, p).first,
+              configs: await db.verConfigsColumnas().first,
+            ),
         ],
       );
       final d = Directory('/tmp/cneb')..createSync(recursive: true);

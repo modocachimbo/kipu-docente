@@ -13,6 +13,7 @@ import 'demo_planificacion.dart';
 import 'evaluacion_db.dart';
 import 'paises.dart';
 import 'registro.dart';
+import 'planificacion.dart' show capacidadesCneb;
 import 'registro_cneb.dart';
 
 /// Datos inventados para probar la app sin tener que llenar nada.
@@ -30,6 +31,7 @@ Future<void> cargarDatosDeEjemplo(KipuDb db) async {
             a.clave.like('calculo_manual_%') |
             a.clave.like('instrumento_col_%') |
             a.clave.like('instrumento_marcas_%') |
+            a.clave.like('oficial_colegio_%') |
             a.clave.like('registro_modelo_%') |
             a.clave.like('conclusiones_cneb_%'),
       ))
@@ -783,6 +785,15 @@ Future<void> _cnebDeEjemplo(
         'Participa en el diseño con su equipo; le falta justificar los '
         'materiales que elige. Practicar la presentación de su propuesta.',
   };
+  // Qué capacidad mira cada evaluación (el examen, varias) y su criterio.
+  const caps = {
+    'T1': (4, 'Comunica cómo indagó y a qué conclusión llegó'),
+    'FB': (2, 'Registra sus datos en tablas y los compara'),
+    'F1': (0, 'Explica el tema con ideas de la ciencia'),
+    'F2': (0, 'Relaciona lo aprendido con un caso real'),
+    'F3': (1, 'Opina sobre su uso en la vida diaria'),
+    'Exp.': (1, 'Presenta su propuesta y justifica los materiales'),
+  };
   final escalas = {for (final e in config.escalas) e.id: e};
   final salida = escalas[modelo.escala]!;
   final periodos = <int, List<RegistroColumna>>{};
@@ -793,7 +804,15 @@ Future<void> _cnebDeEjemplo(
       final id = comp[c.codigo];
       if (id == null) continue;
       final cfg = await db.leerConfigColumna(c.id);
-      await db.guardarConfigColumna(c.id, cfg.copiar(competencia: id));
+      final cap = caps[c.codigo];
+      await db.guardarConfigColumna(
+        c.id,
+        cfg.copiar(
+          competencia: id,
+          capacidad: cap == null ? '' : capacidadesCneb[id]![cap.$1],
+          criterio: cap?.$2,
+        ),
+      );
     }
   }
   final alumnos = await db.verEstudiantes(cursoId).first;

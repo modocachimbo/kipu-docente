@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../data/database.dart';
 import '../data/evaluacion_db.dart';
 import '../data/paises.dart';
+import '../data/registro_cneb.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/kipu_icono.dart';
@@ -1527,6 +1528,12 @@ Future<void> _formColegio(BuildContext context, {Colegio? colegio}) async {
   var gestion = colegio == null
       ? gestionPublica
       : await db.leerGestion(colegio.id);
+  final oficiales = colegio == null
+      ? const DatosOficiales()
+      : await db.leerOficiales(colegio.id);
+  final dre = TextEditingController(text: oficiales.dre);
+  final ugel = TextEditingController(text: oficiales.ugel);
+  final codigo = TextEditingController(text: oficiales.codigo);
   final colegios = await db.verColegios().first;
   // Al crear, se propone el primer color que nadie usa todavía.
   final usados = colegios.map((c) => colorColegio(colegios, c.id)).toSet();
@@ -1773,6 +1780,43 @@ Future<void> _formColegio(BuildContext context, {Colegio? colegio}) async {
                   },
                 ),
               ),
+              if (pais.codigo == 'PE') _Campo(
+                'Para el encabezado del registro',
+                opcional: true,
+                Column(
+                  children: [
+                    Row(
+                      children: [
+                        for (final (i, (c, t, a)) in [
+                          (dre, 'DRE', 'Ej. Lima Provincias'),
+                          (ugel, 'UGEL', 'Ej. 09 Huaura'),
+                        ].indexed) ...[
+                          if (i > 0) const SizedBox(width: 12),
+                          Expanded(
+                            child: TextFormField(
+                              controller: c,
+                              textCapitalization: TextCapitalization.words,
+                              decoration: InputDecoration(
+                                labelText: t,
+                                hintText: a,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: codigo,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Código modular',
+                        hintText: '7 dígitos',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 6),
               _Botones(
                 texto: colegio == null ? 'Crear colegio' : 'Guardar cambios',
@@ -1781,6 +1825,11 @@ Future<void> _formColegio(BuildContext context, {Colegio? colegio}) async {
                   final ciudad = lugar.text.trim().isEmpty
                       ? null
                       : lugar.text.trim();
+                  final datos = DatosOficiales(
+                    dre: dre.text.trim(),
+                    ugel: ugel.text.trim(),
+                    codigo: codigo.text.trim(),
+                  );
                   if (colegio == null) {
                     final id = await db.crearColegio(
                       nombre.text.trim(),
@@ -1790,8 +1839,10 @@ Future<void> _formColegio(BuildContext context, {Colegio? colegio}) async {
                     );
                     await db.guardarAjuste('colegio_activo', id.toString());
                     await db.guardarGestion(id, gestion);
+                    await db.guardarOficiales(id, datos);
                   } else {
                     await db.guardarGestion(colegio.id, gestion);
+                    await db.guardarOficiales(colegio.id, datos);
                     await db.editarColegio(
                       colegio.id,
                       nombre.text.trim(),

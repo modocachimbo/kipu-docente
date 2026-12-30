@@ -21,6 +21,7 @@ import '../data/evaluacion_db.dart';
 import '../data/instrumentos.dart';
 import '../data/paises.dart';
 import '../data/registro.dart';
+import '../data/planificacion.dart' show capacidadesCneb;
 import '../data/registro_cneb.dart';
 import '../main.dart';
 import '../theme.dart';
@@ -75,7 +76,7 @@ class _RegistroCursoState extends State<RegistroCurso> {
   late final _configsCol = db.verConfigsColumnas();
   late final _comentarios = db.verComentariosNotas();
   late final _modelo = db.verModeloRegistro(_cursoId);
-  late Stream<PorCompetencia> _logros;
+  late final _logros = db.verLogrosAnio(_cursoId);
   late Stream<PorCompetencia> _conclusiones;
 
   /// Equivalencias y tramos del docente, para sugerir el nivel de logro.
@@ -126,7 +127,6 @@ class _RegistroCursoState extends State<RegistroCurso> {
     _periodo = p;
     _columnas = db.verColumnas(_cursoId, p);
     _notas = db.verNotasRegistro(_cursoId, p);
-    _logros = db.verLogros(_cursoId, p);
     _conclusiones = db.verConclusiones(_cursoId, p);
   }
 
@@ -171,14 +171,14 @@ class _RegistroCursoState extends State<RegistroCurso> {
                         _comentarios,
                         (comentarios) => _Escucha<ModeloRegistro>(
                         _modelo,
-                        (modelo) => _Escucha<PorCompetencia>(
+                        (modelo) => _Escucha<Map<int, PorCompetencia>>(
                         _logros,
                         (logros) => _Escucha<PorCompetencia>(
                         _conclusiones,
                         (conclusiones) => _pantalla(
                         context,
                         modelo: modelo ?? const ModeloRegistro(),
-                        logros: logros ?? const {},
+                        logrosAnio: logros ?? const {},
                         conclusiones: conclusiones ?? const {},
                         comentarios: comentarios ?? const {},
                         configs: configs ?? const {},
@@ -228,7 +228,7 @@ class _RegistroCursoState extends State<RegistroCurso> {
     required Map<int, ConfigColumna> configs,
     required Map<int, Map<int, String>> comentarios,
     required ModeloRegistro modelo,
-    required PorCompetencia logros,
+    required Map<int, PorCompetencia> logrosAnio,
     required PorCompetencia conclusiones,
   }) {
     final cur = widget.datos.curso;
@@ -480,7 +480,8 @@ class _RegistroCursoState extends State<RegistroCurso> {
         comentarios: comentarios,
         grupos: grupos,
         modelo: modelo,
-        logros: logros,
+        logrosAnio: logrosAnio,
+        periodos: periodos,
         conclusiones: conclusiones,
         nombrePeriodo: nombrePeriodo(_periodo),
         onNueva: nuevaColumna,
@@ -569,7 +570,8 @@ class _RegistroCursoState extends State<RegistroCurso> {
     required Map<int, Map<int, String>> comentarios,
     required List<GrupoEquipos> grupos,
     required ModeloRegistro modelo,
-    required PorCompetencia logros,
+    required Map<int, PorCompetencia> logrosAnio,
+    required List<Periodo> periodos,
     required PorCompetencia conclusiones,
     required String nombrePeriodo,
     required ValueChanged<String> onNueva,
@@ -613,7 +615,7 @@ class _RegistroCursoState extends State<RegistroCurso> {
       codigos: codigosCompetencias(comps),
       tonos: _coloresComp(comps),
       columnas: evidencias,
-      logros: logros,
+      logros: logrosAnio[_periodo] ?? const {},
       conclusiones: conclusiones,
       sugerir: (comp, e) => sugeridos[(comp, e.id)] ??= sugerirLogro(
         [
@@ -639,6 +641,10 @@ class _RegistroCursoState extends State<RegistroCurso> {
       todos: delPeriodo,
       datos: datos,
       otras: reparto.otras,
+      logrosAnio: logrosAnio,
+      periodos: periodos,
+      periodo: _periodo,
+      onPeriodo: _cambiarPeriodo,
       notas: notas,
       conducta: conducta,
       colores: colores,
@@ -684,6 +690,7 @@ class _RegistroCursoState extends State<RegistroCurso> {
           inicio: lista.indexWhere((x) => x.id == e.id),
           notaDe: (c, e) => notaDe(c, e).$1,
           escalaDe: escalaDe,
+          configs: configs,
         ),
         ancho: 520,
       ),
@@ -1714,6 +1721,7 @@ Future<void> _descargarRegistro(
       notas: notas,
       logros: logros,
       conclusiones: await db.verConclusiones(cur.id, p).first,
+      configs: cfgs,
     );
     if (comps.any((c) => logros[c.id]?.isNotEmpty ?? false)) conNotas.add(p);
     // La vista previa muestra solo las evidencias, en el orden de la descarga.
@@ -1784,6 +1792,7 @@ Future<void> _descargarRegistro(
       curso: cur,
       docente: await db.leerAjuste('nombre') ?? '',
       firma: await db.leerFirmaDocente(),
+      oficiales: await db.leerOficiales(datos.colegio.id),
       alcance: elegidos.length > 1
           ? 'Año completo'
           : periodos[elegidos.first - 1].nombre,
@@ -4919,6 +4928,7 @@ class _FormColumnaState extends State<_FormColumna> {
     if (_codigoAuto) _codigo.text = _codigoSugerido();
   });
   late final _tema = TextEditingController(text: widget.columna?.tema);
+  final _criterio = TextEditingController();
   late String? _fecha =
       widget.columna?.fecha ??
       (widget.columna == null ? claveFecha(DateTime.now()) : null);
@@ -4954,6 +4964,7 @@ class _FormColumnaState extends State<_FormColumna> {
       final c = await db.leerConfigColumna(col.id);
       if (!mounted) return;
       _cfg = c;
+      _criterio.text = c.criterio;
     } else {
       // Las nuevas traen los decimales y el redondeo de Configuración
       // académica › Promedio y redondeo.
@@ -4977,6 +4988,7 @@ class _FormColumnaState extends State<_FormColumna> {
   void dispose() {
     _codigo.dispose();
     _tema.dispose();
+    _criterio.dispose();
     super.dispose();
   }
 
@@ -5309,8 +5321,36 @@ class _FormColumnaState extends State<_FormColumna> {
           _ElegirCompetencia(
             competencias: widget.competencias,
             elegida: _cfg.competencia,
-            onTap: (id) => setState(() => _cfg = _cfg.copiar(competencia: id)),
+            onTap: (id) => setState(() {
+              if (id == _cfg.competencia) return;
+              _cfg = _cfg.copiar(competencia: id, capacidad: '');
+            }),
           ),
+          if (capacidadesCneb[_cfg.competencia] case final caps?
+              when _modo != 'calculada') ...[
+            etiqueta('¿Qué capacidad evalúas?'),
+            _ElegirCapacidad(
+              capacidades: caps,
+              elegida: _cfg.capacidad,
+              tono:
+                  _coloresComp(widget.competencias)[_cfg.competencia] ??
+                  _tonoOtras,
+              onTap: (c) => setState(() => _cfg = _cfg.copiar(capacidad: c)),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _criterio,
+              minLines: 1,
+              maxLines: 3,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (v) =>
+                  setState(() => _cfg = _cfg.copiar(criterio: v.trim())),
+              decoration: const InputDecoration(
+                labelText: 'Criterio de evaluación (opcional)',
+                hintText: 'Ej. Explica con sus palabras y da un ejemplo',
+              ),
+            ),
+          ],
         ],
         etiqueta('¿Cómo vas a evaluar?'),
         LayoutBuilder(
@@ -5930,6 +5970,8 @@ Future<void> _menuColumna(
           titulo: col.codigo,
           subtitulo: [
             if ((col.tema ?? '').isNotEmpty) col.tema!,
+            if (cneb && config.criterio.isNotEmpty)
+              'Criterio: ${config.criterio}',
             switch (col.tipo) {
               'nota' => 'Columna de notas',
               'asistencia' => 'Asistencia del periodo',

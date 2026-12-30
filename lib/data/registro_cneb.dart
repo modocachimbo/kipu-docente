@@ -8,6 +8,7 @@ import 'columnas.dart';
 import 'database.dart';
 import 'instrumentos.dart';
 import 'paises.dart';
+import 'planificacion.dart' show capacidadesCneb;
 
 /// Registro por competencias (CNEB), el que piden los colegios estatales.
 ///
@@ -164,6 +165,9 @@ Desglose sugerirLogro(
         equivalencias: equivalencias,
         tramos: tramos,
       );
+  // En la pantalla van por capacidad; aquí importa cuál es más reciente.
+  evidencias = [...evidencias]
+    ..sort((a, b) => a.columna.orden.compareTo(b.columna.orden));
   final r = calcular(evidencias, ModoNivel.frecuente);
   if (salida.numerica || r.valor == null) return r;
   // Si dos niveles empatan, vale el de la evidencia más reciente.
@@ -208,7 +212,97 @@ repartirPorCompetencia(
       otras.add(c);
     }
   }
+  // Dentro de cada competencia, por capacidad.
+  for (final MapEntry(key: comp, value: cols) in r.entries) {
+    r[comp] = [for (final (_, l) in porCapacidad(comp, cols, configs)) ...l];
+  }
   return (evidencias: r, otras: otras);
+}
+
+/// Columnas de una competencia agrupadas por capacidad, en el orden del
+/// currículo. Al final ('') las que evalúan varias a la vez.
+List<(String, List<RegistroColumna>)> porCapacidad(
+  String comp,
+  List<RegistroColumna> columnas,
+  Map<int, ConfigColumna> configs,
+) {
+  final caps = capacidadesCneb[comp] ?? const <String>[];
+  String de(RegistroColumna c) {
+    final x = configs[c.id]?.capacidad ?? '';
+    return caps.contains(x) ? x : '';
+  }
+
+  return [
+    for (final cap in [...caps, ''])
+      if (columnas.where((c) => de(c) == cap).toList() case final l
+          when l.isNotEmpty)
+        (cap, l),
+  ];
+}
+
+/// Posición del nivel en la escala: 0 es el más alto; -1 si no tiene.
+int indiceNivel(String? v, Escala e) {
+  if (v == null) return -1;
+  if (!e.numerica) return e.valores.indexWhere((x) => x.codigo == v);
+  final n = double.tryParse(v.replaceAll(',', '.'));
+  if (n == null) return -1;
+  return e.valores.indexWhere((x) => x.desde != null && n >= x.desde!);
+}
+
+/// Cuántos estudiantes hay en cada nivel de la escala.
+List<int> contarNiveles(Iterable<String?> valores, Escala e) {
+  final r = List.filled(e.valores.length, 0);
+  for (final v in valores) {
+    final i = indiceNivel(v, e);
+    if (i >= 0) r[i]++;
+  }
+  return r;
+}
+
+/// Ciclo de la EBR según el nivel y el grado ('' si no se reconoce).
+String cicloEbr(Curso c) {
+  final n = int.tryParse(RegExp(r'\d+').firstMatch(c.grado)?.group(0) ?? '');
+  if (n == null) return '';
+  return switch (c.nivel) {
+    'Inicial' => n < 3 ? 'I' : 'II',
+    'Primaria' => n <= 2 ? 'III' : (n <= 4 ? 'IV' : 'V'),
+    'Secundaria' => n <= 2 ? 'VI' : 'VII',
+    _ => '',
+  };
+}
+
+/// Datos del colegio que van en el encabezado del registro.
+class DatosOficiales {
+  final String dre;
+  final String ugel;
+  final String codigo;
+  const DatosOficiales({this.dre = '', this.ugel = '', this.codigo = ''});
+
+  factory DatosOficiales.deTexto(String? v) {
+    if (v == null || v.isEmpty) return const DatosOficiales();
+    try {
+      final j = jsonDecode(v) as Map<String, dynamic>;
+      return DatosOficiales(
+        dre: j['dre'] as String? ?? '',
+        ugel: j['ugel'] as String? ?? '',
+        codigo: j['codigo'] as String? ?? '',
+      );
+    } catch (_) {
+      return const DatosOficiales();
+    }
+  }
+
+  String aTexto() => jsonEncode({'dre': dre, 'ugel': ugel, 'codigo': codigo});
+
+  /// «DRE Lima Provincias · UGEL 09 · Código modular 0123456».
+  String get linea => [
+    if (dre.isNotEmpty) _con('DRE', dre),
+    if (ugel.isNotEmpty) _con('UGEL', ugel),
+    if (codigo.isNotEmpty) 'Código modular $codigo',
+  ].join(' · ');
+
+  static String _con(String sigla, String v) =>
+      v.toUpperCase().startsWith(sigla) ? v : '$sigla $v';
 }
 
 /// {competencia: {estudianteId: texto}}
@@ -226,6 +320,26 @@ extension RegistroCnebDb on KipuDb {
 
   Future<void> guardarModeloRegistro(int cursoId, ModeloRegistro m) =>
       guardarAjuste(_claveModelo(cursoId), m.aTexto());
+
+  Future<DatosOficiales> leerOficiales(int colegioId) async =>
+      DatosOficiales.deTexto(await leerAjuste('oficial_colegio_$colegioId'));
+
+  Future<void> guardarOficiales(int colegioId, DatosOficiales d) =>
+      guardarAjuste('oficial_colegio_$colegioId', d.aTexto());
+
+  /// Niveles de logro de todo el año: {periodo: {competencia: ...}}.
+  Stream<Map<int, PorCompetencia>> verLogrosAnio(int cursoId) =>
+      (select(notas).join([
+        innerJoin(estudiantes, estudiantes.id.equalsExp(notas.estudianteId)),
+      ])..where(estudiantes.cursoId.equals(cursoId))).watch().map((filas) {
+        final r = <int, PorCompetencia>{};
+        for (final f in filas) {
+          final n = f.readTable(notas);
+          ((r[n.periodo] ??= {})[n.competencia] ??= {})[n.estudianteId] =
+              n.nota;
+        }
+        return r;
+      });
 
   /// Niveles de logro del curso en un periodo.
   Stream<PorCompetencia> verLogros(int cursoId, int periodo) {
