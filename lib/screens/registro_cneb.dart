@@ -94,6 +94,7 @@ class _TablaCneb extends StatefulWidget {
   final void Function(Estudiante, RegistroColumna) onCelda;
   final void Function(Estudiante, Competencia) onLogro;
   final ValueChanged<Competencia> onCompetencia;
+  final ValueChanged<Competencia> onSalon;
   final VoidCallback onModelo;
   final VoidCallback onLimpiar;
 
@@ -128,6 +129,7 @@ class _TablaCneb extends StatefulWidget {
     required this.onCelda,
     required this.onLogro,
     required this.onCompetencia,
+    required this.onSalon,
     required this.onModelo,
     required this.onLimpiar,
   });
@@ -896,6 +898,20 @@ class _TablaCnebState extends State<_TablaCneb> {
                                         .35,
                                       ),
                                     ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Llenar para todo el salón',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => w.onSalon(x),
+                                  icon: KipuIcon(
+                                    KipuIcono.diario,
+                                    size: 18,
+                                    color: Color.lerp(
+                                      d.tonos[x.id],
+                                      Colors.black,
+                                      .35,
+                                    )!,
                                   ),
                                 ),
                                 IconButton(
@@ -2057,6 +2073,7 @@ Future<void> _menuCompetencia(
   required int periodo,
   required List<Estudiante> estudiantes,
   required VoidCallback onEvidencia,
+  required VoidCallback onSalon,
   VoidCallback? onOcultar,
 }) async {
   final tono = datos.tonos[comp.id]!;
@@ -2104,6 +2121,14 @@ Future<void> _menuCompetencia(
                     'cualquiera.',
                 'sugerencias',
               ),
+            if (puestos > 0)
+              opcion(
+                KipuIcono.diario,
+                const Color(0xFFD6336C),
+                'Conclusiones de todo el salón',
+                'Un modelo para cada estudiante según su nivel',
+                'salon',
+              ),
             opcion(
               KipuIcono.columna,
               ColorAccion.subir,
@@ -2125,6 +2150,7 @@ Future<void> _menuCompetencia(
     },
   );
   if (r == 'evidencia') onEvidencia();
+  if (r == 'salon') onSalon();
   if (r == 'ocultar') onOcultar?.call();
   if (r == 'sugerencias') {
     await db.ponerLogros(periodo, comp.id, vacios);
@@ -2146,6 +2172,319 @@ Future<void> _menuCompetencia(
           ),
         ),
       );
+  }
+}
+
+// ───────────────────── Conclusiones de todo el salón ─────────────────────
+
+Future<void> _conclusionesDelSalon(
+  BuildContext context, {
+  required int cursoId,
+  required String nivel,
+  required int periodo,
+  required String nombrePeriodo,
+  required _DatosCneb datos,
+  required Competencia comp,
+  required List<Estudiante> estudiantes,
+}) async {
+  final avisos = ScaffoldMessenger.of(context);
+  void avisar(String t, [VoidCallback? deshacer]) => avisos
+    ..clearSnackBars()
+    ..showSnackBar(
+      SnackBar(
+        persist: false,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+        content: Text(t),
+        action: deshacer == null
+            ? null
+            : SnackBarAction(label: 'Deshacer', onPressed: deshacer),
+      ),
+    );
+  final conNivel = [
+    for (final e in estudiantes)
+      if (indiceNivel(datos.logro(comp.id, e), datos.escala) >= 0) e,
+  ];
+  final faltan = [
+    for (final e in conNivel)
+      if (datos.conclusion(comp.id, e).isEmpty) e,
+  ];
+  if (faltan.isEmpty) {
+    avisar(
+      conNivel.isEmpty
+          ? 'Pon primero el nivel de logro de tus estudiantes.'
+          : 'Todos los que tienen nivel ya tienen su conclusión.',
+    );
+    return;
+  }
+  final propios = await db.leerModelosPropios();
+  if (!context.mounted) return;
+  final textos = await _hoja<Map<int, String>>(
+    context,
+    _ConclusionesSalon(
+      nivel: nivel,
+      nombrePeriodo: nombrePeriodo,
+      datos: datos,
+      comp: comp,
+      estudiantes: faltan,
+      yaTienen: conNivel.length - faltan.length,
+      propios: propios,
+    ),
+    ancho: 620,
+  );
+  if (textos == null || textos.isEmpty) return;
+  await db.guardarConclusiones(cursoId, periodo, comp.id, textos);
+  // La columna aparece para ver lo que se guardó.
+  final m = await db.leerModeloRegistro(cursoId);
+  if (!m.conclusiones) {
+    await db.guardarModeloRegistro(cursoId, m.copiar(conclusiones: true));
+  }
+  final n = textos.length;
+  avisar(
+    n == 1 ? 'Se guardó 1 conclusión.' : 'Se guardaron $n conclusiones.',
+    () => db.guardarConclusiones(cursoId, periodo, comp.id, {
+      for (final id in textos.keys) id: '',
+    }),
+  );
+}
+
+/// Un borrador por estudiante, tomado de los modelos de su nivel. El docente
+/// revisa, cambia o quita, y se guardan juntos.
+class _ConclusionesSalon extends StatefulWidget {
+  final String nivel;
+  final String nombrePeriodo;
+  final _DatosCneb datos;
+  final Competencia comp;
+  final List<Estudiante> estudiantes;
+  final int yaTienen;
+  final List<ModeloPropio> propios;
+  const _ConclusionesSalon({
+    required this.nivel,
+    required this.nombrePeriodo,
+    required this.datos,
+    required this.comp,
+    required this.estudiantes,
+    required this.yaTienen,
+    required this.propios,
+  });
+
+  @override
+  State<_ConclusionesSalon> createState() => _ConclusionesSalonState();
+}
+
+class _ConclusionesSalonState extends State<_ConclusionesSalon> {
+  final _campos = <int, TextEditingController>{};
+  final _modelos = <int, List<String>>{};
+  final _cual = <int, int>{};
+  final _fuera = <int>{};
+  late final Set<int> _niveles;
+
+  int _nivelDe(Estudiante e) =>
+      indiceNivel(widget.datos.logro(widget.comp.id, e), widget.datos.escala);
+
+  @override
+  void initState() {
+    super.initState();
+    final w = widget;
+    // Se van turnando los modelos para que el salón no quede con el mismo.
+    final turno = <int, int>{};
+    for (final e in w.estudiantes) {
+      final n = _nivelDe(e);
+      final l = _modelos[e.id] = [
+        for (final m in w.propios)
+          if (m.nivel == n &&
+              (m.competencia.isEmpty || m.competencia == w.comp.id))
+            m.para(e),
+        ...modelosConclusion(
+          comp: w.comp,
+          nivelEducativo: w.nivel,
+          escala: w.datos.escala,
+          logro: w.datos.logro(w.comp.id, e),
+          estudiante: e,
+        ),
+      ];
+      final i = turno[n] ?? 0;
+      turno[n] = i + 1;
+      _cual[e.id] = l.isEmpty ? 0 : i % l.length;
+      _campos[e.id] = TextEditingController(text: _texto(e.id));
+    }
+    _niveles = {for (final e in w.estudiantes) _nivelDe(e)};
+  }
+
+  String _texto(int id) {
+    final l = _modelos[id]!;
+    if (l.isEmpty) return '';
+    final t = l[_cual[id]!];
+    return t.length > maxConclusion ? t.substring(0, maxConclusion) : t;
+  }
+
+  @override
+  void dispose() {
+    for (final c in _campos.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _otro(int id) {
+    final l = _modelos[id]!;
+    if (l.isEmpty) return;
+    setState(() {
+      _cual[id] = (_cual[id]! + 1) % l.length;
+      _campos[id]!.text = _texto(id);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget, d = w.datos;
+    final tono = d.tonos[w.comp.id]!;
+    final ver = [
+      for (final e in w.estudiantes)
+        if (_niveles.contains(_nivelDe(e)) && !_fuera.contains(e.id)) e,
+    ];
+    final cuantos = <int, int>{};
+    for (final e in w.estudiantes) {
+      if (_fuera.contains(e.id)) continue;
+      cuantos.update(_nivelDe(e), (n) => n + 1, ifAbsent: () => 1);
+    }
+
+    Widget tarjeta(Estudiante e) {
+      final color = Color(d.escala.valores[_nivelDe(e)].color);
+      return Container(
+        key: ValueKey(e.id),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.fromLTRB(12, 6, 6, 12),
+        decoration: BoxDecoration(
+          color: Color.lerp(color, Colors.white, .92),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text(
+                  mostrarNumero(d.logro(w.comp.id, e)!),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '${tituloNombre(e.apellidos)}, ${tituloNombre(e.nombres)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Usar otro modelo',
+                  onPressed: () => _otro(e.id),
+                  icon: KipuIcon(KipuIcono.refrescar, size: 18, color: tono),
+                ),
+                IconButton(
+                  tooltip: 'No ponerle conclusión',
+                  onPressed: () => setState(() => _fuera.add(e.id)),
+                  icon: const KipuIcon(
+                    KipuIcono.cerrar,
+                    size: 16,
+                    color: KipuColores.gris,
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: TextField(
+                controller: _campos[e.id],
+                minLines: 2,
+                maxLines: 8,
+                maxLength: maxConclusion,
+                textCapitalization: TextCapitalization.sentences,
+                style: const TextStyle(fontSize: 14, height: 1.35),
+                decoration: const InputDecoration(
+                  counterText: '',
+                  contentPadding: EdgeInsets.all(12),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _CabezaHoja(
+          icono: KipuIcono.diario,
+          color: tono,
+          titulo: 'Conclusiones del salón',
+          subtitulo:
+              '${d.codigos[w.comp.id]} · ${w.comp.corto} · ${w.nombrePeriodo}',
+        ),
+        const SizedBox(height: 12),
+        Text(
+          [
+            'Cada estudiante tiene un modelo según su nivel. Revisa y cambia '
+                'lo que quieras antes de guardar.',
+            if (w.yaTienen == 1) 'No se toca la que ya está escrita.',
+            if (w.yaTienen > 1)
+              'No se tocan las ${w.yaTienen} que ya están escritas.',
+          ].join(' '),
+          style: const TextStyle(
+            fontSize: 13.5,
+            height: 1.35,
+            color: KipuColores.gris,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (i, v) in d.escala.valores.indexed)
+              if (cuantos[i] case final n?)
+                FilterChip(
+                  label: Text(
+                    '${d.escala.numerica ? v.descripcion : v.codigo} · $n',
+                  ),
+                  selected: _niveles.contains(i),
+                  showCheckmark: true,
+                  selectedColor: Color.lerp(Color(v.color), Colors.white, .8),
+                  onSelected: (si) =>
+                      setState(() => si ? _niveles.add(i) : _niveles.remove(i)),
+                ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        for (final e in ver) tarjeta(e),
+        const SizedBox(height: 4),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: tono),
+          onPressed: ver.isEmpty
+              ? null
+              : () => Navigator.pop(context, {
+                  for (final e in ver)
+                    if (_campos[e.id]!.text.trim().isNotEmpty)
+                      e.id: _campos[e.id]!.text.trim(),
+                }),
+          child: Text(
+            ver.length == 1
+                ? 'Guardar 1 conclusión'
+                : 'Guardar ${ver.length} conclusiones',
+          ),
+        ),
+      ],
+    );
   }
 }
 

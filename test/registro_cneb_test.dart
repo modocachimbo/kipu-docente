@@ -445,6 +445,20 @@ void main() {
       expect((await db.verIndicadoresCursos().first)[curso]!.enC, 0);
     });
 
+    test('conclusiones de todo el salón: se guardan y se quitan', () async {
+      await db.guardarConclusion(curso, 1, 'indaga', est, 'Mía');
+      await db.guardarConclusiones(curso, 1, 'indaga', {900: 'Uno', 901: ' '});
+      await db.guardarConclusiones(curso, 2, 'indaga', {900: 'Otro periodo'});
+      expect((await db.verConclusiones(curso, 1).first)['indaga'], {
+        est: 'Mía',
+        900: 'Uno',
+      });
+      await db.guardarConclusiones(curso, 1, 'indaga', {900: ''});
+      expect((await db.verConclusiones(curso, 1).first)['indaga'], {
+        est: 'Mía',
+      });
+    });
+
     test('mis modelos se guardan y no van en la copia anónima', () async {
       const l = [ModeloPropio(3, 'indaga', '{nombre} necesita apoyo')];
       await db.guardarModelosPropios(l);

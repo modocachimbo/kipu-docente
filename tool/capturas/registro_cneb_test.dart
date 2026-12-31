@@ -189,6 +189,44 @@ void main() {
       await cerrar(t);
     });
 
+    testWidgets('conclusiones del salón $n', (t) async {
+      final c = await abrir(t, tam, dpr);
+      await t.tap(find.textContaining('C2').first);
+      await esperar(t, 4);
+      final llenar = find.byTooltip('Llenar para todo el salón');
+      await t.ensureVisible(llenar);
+      await esperar(t, 3);
+      await t.tap(llenar);
+      await esperar(t, 8);
+      await foto(t, 'salon-$n');
+      debugDisableShadows = false;
+      // Se quita uno, se cambia otro y se guardan juntos.
+      await t.tap(find.byTooltip('No ponerle conclusión').first);
+      await t.pump();
+      final campo = find.byType(TextField).at(n == 'pc' ? 1 : 0);
+      final antes = t.widget<TextField>(find.byType(TextField).last);
+      expect(antes.controller!.text, isNotEmpty);
+      await t.tap(find.byTooltip('Usar otro modelo').first);
+      await t.pump();
+      expect(campo, findsOneWidget);
+      final guardar = find.textContaining(RegExp(r'^Guardar \d+ concl'));
+      final cuantas = int.parse(t.widget<Text>(guardar).data!.split(' ')[1]);
+      Future<int> hay() async => (await t.runAsync(
+        () => app.db.verConclusiones(c.curso.id, 1).first,
+      ))!['explica']!.length;
+      final habia = await hay();
+      await t.ensureVisible(guardar);
+      await esperar(t, 3);
+      await t.tap(guardar);
+      await esperar(t, 10);
+      expect(await hay(), habia + cuantas);
+      await foto(t, 'salon-listo-$n');
+      await t.tap(find.text('Deshacer'));
+      await esperar(t, 6);
+      expect(await hay(), habia);
+      await cerrar(t);
+    });
+
     testWidgets('insertar y quitar la conclusión $n', (t) async {
       await abrir(t, tam, dpr);
       await t.tap(find.textContaining('C2').first);
