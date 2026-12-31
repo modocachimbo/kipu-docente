@@ -90,6 +90,13 @@ List<String> modelosConclusion({
   };
 }
 
+/// Lo que le falta a quien está en proceso o en inicio, en infinitivo.
+String faltaDe(String competencia, String nivelEducativo) =>
+    ((nivelEducativo == 'Inicial' ? _inicial[competencia] : null) ??
+            _frases[competencia])
+        ?.falta ??
+    'mostrar avances en esta competencia';
+
 /// «LUCÍA ELENA» → «Lucía».
 String _primerNombre(String nombres) {
   final n = nombres.trim().split(RegExp(r'\s+')).first;

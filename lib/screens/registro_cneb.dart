@@ -2074,6 +2074,7 @@ Future<void> _menuCompetencia(
   required List<Estudiante> estudiantes,
   required VoidCallback onEvidencia,
   required VoidCallback onSalon,
+  required VoidCallback onRefuerzo,
   VoidCallback? onOcultar,
 }) async {
   final tono = datos.tonos[comp.id]!;
@@ -2129,6 +2130,14 @@ Future<void> _menuCompetencia(
                 'Un modelo para cada estudiante según su nivel',
                 'salon',
               ),
+            if (puestos + n > 0)
+              opcion(
+                KipuIcono.diana,
+                const Color(0xFFF59E0B),
+                'Plan de refuerzo',
+                'Grupo, meta y actividades para quienes lo necesitan',
+                'refuerzo',
+              ),
             opcion(
               KipuIcono.columna,
               ColorAccion.subir,
@@ -2151,6 +2160,7 @@ Future<void> _menuCompetencia(
   );
   if (r == 'evidencia') onEvidencia();
   if (r == 'salon') onSalon();
+  if (r == 'refuerzo') onRefuerzo();
   if (r == 'ocultar') onOcultar?.call();
   if (r == 'sugerencias') {
     await db.ponerLogros(periodo, comp.id, vacios);
