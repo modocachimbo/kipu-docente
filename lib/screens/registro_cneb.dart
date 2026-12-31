@@ -1335,70 +1335,273 @@ class _BotonSumar extends StatelessWidget {
   );
 }
 
-/// Cuatro modelos de conclusión para el nivel del estudiante. Devuelve el que
-/// se toca, para que el docente lo cambie antes de guardar.
-Future<String?> _modelosDeConclusion(
-  BuildContext context, {
-  required Competencia comp,
-  required String codigo,
-  required Escala escala,
-  required String logro,
-  required String nivelEducativo,
-  required Estudiante estudiante,
-  required bool reemplaza,
-}) {
-  final nivel = escala.valores[max(0, indiceNivel(logro, escala))];
-  final color = Color(nivel.color);
-  final modelos = modelosConclusion(
-    comp: comp,
-    nivelEducativo: nivelEducativo,
-    escala: escala,
-    logro: logro,
-    estudiante: estudiante,
-  );
-  return showDialog<String>(
-    context: context,
-    builder: (ctx) => DialogoKipu(
+/// Modelos de conclusión para el nivel del estudiante: los del docente y los
+/// cuatro de Kipu. Devuelve el que se toca, para cambiarlo antes de guardar.
+class _ModelosConclusion extends StatefulWidget {
+  final Competencia comp;
+  final String codigo;
+
+  /// Las del curso, para armar la plantilla de Excel.
+  final List<Competencia> comps;
+  final Escala escala;
+  final String logro;
+  final String nivelEducativo;
+  final Estudiante estudiante;
+
+  /// Lo que ya está escrito; se puede guardar como modelo.
+  final String escrito;
+  const _ModelosConclusion({
+    required this.comp,
+    required this.codigo,
+    required this.comps,
+    required this.escala,
+    required this.logro,
+    required this.nivelEducativo,
+    required this.estudiante,
+    required this.escrito,
+  });
+
+  @override
+  State<_ModelosConclusion> createState() => _ModelosConclusionState();
+}
+
+class _ModelosConclusionState extends State<_ModelosConclusion> {
+  late final int _nivel = max(0, indiceNivel(widget.logro, widget.escala));
+  List<ModeloPropio> _propios = const [];
+
+  /// Resultado de la última subida y los modelos que había antes.
+  String? _aviso;
+  List<ModeloPropio>? _antes;
+
+  @override
+  void initState() {
+    super.initState();
+    db.leerModelosPropios().then((l) {
+      if (mounted) setState(() => _propios = l);
+    });
+  }
+
+  Future<void> _guardar(
+    List<ModeloPropio> l, {
+    String? aviso,
+    List<ModeloPropio>? antes,
+  }) async {
+    await db.guardarModelosPropios(l);
+    if (!mounted) return;
+    setState(() {
+      _propios = l;
+      _aviso = aviso;
+      _antes = antes;
+    });
+  }
+
+  Future<void> _subir() async {
+    final f = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['xlsx'],
+    );
+    if (f == null) return;
+    final LecturaModelos r;
+    try {
+      r = leerConclusiones(await f.xFile.readAsBytes());
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _aviso = 'No se pudo leer el archivo. Usa la plantilla de Excel.';
+          _antes = null;
+        });
+      }
+      return;
+    }
+    final nuevos = [
+      for (final m in r.modelos)
+        if (!_propios.contains(m)) m,
+    ];
+    final n = nuevos.length;
+    final partes = [
+      n == 0
+          ? 'No hay descripciones nuevas en el archivo.'
+          : n == 1
+          ? 'Se agregó 1 descripción.'
+          : 'Se agregaron $n descripciones.',
+      if (r.sinNivel > 0) 'Sin nivel AD, A, B o C: ${r.sinNivel}.',
+      if (r.sinCompetencia > 0)
+        'Con una competencia que no reconozco: ${r.sinCompetencia}.',
+      if (r.largos > 0) 'Con más de $maxConclusion caracteres: ${r.largos}.',
+    ];
+    await _guardar(
+      [...nuevos, ..._propios],
+      aviso: partes.join(' '),
+      antes: n == 0 ? null : _propios,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    final color = Color(w.escala.valores[_nivel].color);
+    final kipu = modelosConclusion(
+      comp: w.comp,
+      nivelEducativo: w.nivelEducativo,
+      escala: w.escala,
+      logro: w.logro,
+      estudiante: w.estudiante,
+    );
+    final mios = [
+      for (final m in _propios)
+        if (m.nivel == _nivel &&
+            (m.competencia.isEmpty || m.competencia == w.comp.id))
+          m,
+    ];
+    final escrito = w.escrito.trim();
+    final guardable =
+        escrito.isNotEmpty &&
+        !kipu.contains(escrito) &&
+        !mios.any((m) => m.para(w.estudiante) == escrito);
+
+    Widget titulo(String t) => Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 8),
+      child: Text(
+        t,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: KipuColores.gris,
+        ),
+      ),
+    );
+
+    Widget tarjeta(String t, {VoidCallback? borrar}) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Color.lerp(color, Colors.white, .91),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.pop(context, t),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(14, 14, borrar == null ? 14 : 4, 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    t,
+                    style: const TextStyle(fontSize: 14, height: 1.4),
+                  ),
+                ),
+                if (borrar != null)
+                  IconButton(
+                    tooltip: 'Borrar este modelo',
+                    onPressed: borrar,
+                    icon: const KipuIcon(
+                      KipuIcono.borrar,
+                      size: 18,
+                      color: ColorAccion.borrar,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return DialogoKipu(
       icono: KipuIcono.diario,
       color: color,
       ancho: 520,
-      titulo: 'Modelos para ${mostrarNumero(logro)}',
-      subtitulo: '$codigo · ${comp.corto}',
+      titulo: 'Modelos para ${mostrarNumero(w.logro)}',
+      subtitulo: '${w.codigo} · ${w.comp.corto}',
       contenido: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
-              reemplaza
-                  ? 'Toca uno para usarlo. Reemplaza lo que ya escribiste.'
-                  : 'Toca uno para usarlo. Después lo cambias como quieras.',
-              style: const TextStyle(fontSize: 13, color: KipuColores.gris),
-            ),
+          Text(
+            escrito.isEmpty
+                ? 'Toca uno para usarlo. Después lo cambias como quieras.'
+                : 'Toca uno para usarlo. Reemplaza lo que ya escribiste.',
+            style: const TextStyle(fontSize: 13, color: KipuColores.gris),
           ),
-          for (final t in modelos)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Material(
-                color: Color.lerp(color, Colors.white, .91),
-                borderRadius: BorderRadius.circular(16),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => Navigator.pop(ctx, t),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Text(
-                      t,
-                      style: const TextStyle(fontSize: 14, height: 1.4),
-                    ),
-                  ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _BotonSuave(
+                KipuIcono.columna,
+                'Subir Excel',
+                ColorAccion.excel,
+                _subir,
+              ),
+              _BotonSuave(
+                KipuIcono.descargar,
+                'Bajar plantilla',
+                ColorAccion.mover,
+                () => descargarArchivo(
+                  context,
+                  nombre: 'plantilla-descripciones',
+                  tipo: TipoArchivo.excel,
+                  que: 'Plantilla',
+                  crear: () async => plantillaConclusiones(w.comps),
                 ),
               ),
+              if (guardable)
+                _BotonSuave(
+                  KipuIcono.estrella,
+                  'Guardar lo que escribí',
+                  ColorAccion.subir,
+                  () => _guardar(
+                    [
+                      ModeloPropio(
+                        _nivel,
+                        w.comp.id,
+                        quitarNombre(escrito, w.estudiante),
+                      ),
+                      ..._propios,
+                    ],
+                    aviso: 'Guardado en «Mis modelos».',
+                    antes: _propios,
+                  ),
+                ),
+            ],
+          ),
+          if (_aviso != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(_aviso!, style: const TextStyle(fontSize: 13)),
+                  ),
+                  if (_antes case final antes?)
+                    TextButton(
+                      onPressed: () => _guardar(antes),
+                      child: const Text('Deshacer'),
+                    ),
+                ],
+              ),
             ),
+          const SizedBox(height: 6),
+          if (mios.isNotEmpty) ...[
+            titulo('Mis modelos'),
+            for (final m in mios)
+              tarjeta(
+                m.para(w.estudiante),
+                borrar: () => _guardar(
+                  [
+                    for (final x in _propios)
+                      if (x != m) x,
+                  ],
+                  aviso: 'Modelo borrado.',
+                  antes: _propios,
+                ),
+              ),
+          ],
+          titulo('Modelos de Kipu'),
+          for (final t in kipu) tarjeta(t),
         ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 // ───────────────────── Poner el nivel de logro ─────────────────────
@@ -1476,18 +1679,26 @@ class _PonerLogroState extends State<_PonerLogro> {
 
   Future<void> _elegirModelo() async {
     final d = widget.datos;
-    final t = await _modelosDeConclusion(
-      context,
-      comp: widget.comp,
-      codigo: d.codigos[widget.comp.id]!,
-      escala: d.escala,
-      logro: _logros[_e.id]!,
-      nivelEducativo: widget.nivel,
-      estudiante: _e,
-      reemplaza: _campo.text.trim().isNotEmpty,
+    final t = await showDialog<String>(
+      context: context,
+      builder: (_) => _ModelosConclusion(
+        comp: widget.comp,
+        codigo: d.codigos[widget.comp.id]!,
+        comps: d.modelo.lista,
+        escala: d.escala,
+        logro: _logros[_e.id]!,
+        nivelEducativo: widget.nivel,
+        estudiante: _e,
+        escrito: _campo.text,
+      ),
     );
     if (t == null || !mounted) return;
-    setState(() => _campo.text = t);
+    // Con un nombre largo el modelo puede pasarse un poco.
+    setState(
+      () => _campo.text = t.length > maxConclusion
+          ? t.substring(0, maxConclusion)
+          : t,
+    );
   }
 
   void _poner(String? v) {

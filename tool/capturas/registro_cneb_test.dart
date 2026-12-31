@@ -14,6 +14,7 @@ import 'package:kipu/data/columnas_db.dart';
 import 'package:kipu/data/database.dart';
 import 'package:kipu/data/demo.dart';
 import 'package:kipu/data/instrumentos.dart';
+import 'package:kipu/data/modelos_conclusion.dart';
 import 'package:kipu/data/registro.dart';
 import 'package:kipu/data/registro_cneb.dart';
 import 'package:kipu/main.dart' as app;
@@ -153,13 +154,33 @@ void main() {
       expect(find.text('Evidencias del periodo'), findsOneWidget);
       await foto(t, 'logro-$n');
       debugDisableShadows = false;
+      await t.runAsync(
+        () => app.db.guardarModelosPropios(const [
+          ModeloPropio(
+            3,
+            '',
+            '{nombre} necesita reforzar los temas del bimestre. Se recomienda '
+                'asistir al refuerzo escolar los martes.',
+          ),
+        ]),
+      );
       await t.ensureVisible(find.text('Usar un modelo'));
       await t.tap(find.text('Usar un modelo'));
       await esperar(t, 6);
       expect(find.textContaining('Modelos para'), findsOneWidget);
       await foto(t, 'modelos-conclusion-$n');
       // El modelo queda en el cuadro, listo para cambiarlo.
+      expect(find.textContaining('Ariana necesita reforzar'), findsOneWidget);
+      // Lo escrito pasa a «Mis modelos», y se puede deshacer.
+      await t.tap(find.text('Guardar lo que escribí'));
+      await esperar(t, 6);
+      expect(find.byTooltip('Borrar este modelo'), findsNWidgets(2));
+      await t.tap(find.text('Deshacer'));
+      await esperar(t, 6);
+      expect(find.byTooltip('Borrar este modelo'), findsOneWidget);
       final uno = find.textContaining('está empezando a desarrollar');
+      await t.ensureVisible(uno);
+      await esperar(t, 2);
       final texto = t.widget<Text>(uno).data!;
       await t.tap(uno);
       await esperar(t, 6);

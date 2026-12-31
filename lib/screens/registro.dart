@@ -2,6 +2,7 @@ import 'dart:convert' show jsonEncode;
 import 'dart:math';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5391,7 +5392,7 @@ class _FormColumnaState extends State<_FormColumna> {
           ),
           if (capacidadesCneb[_cfg.competencia] case final caps?
               when _modo != 'calculada') ...[
-            etiqueta('¿Qué capacidad evalúas?'),
+            etiqueta('¿Qué capacidad evalúas? (opcional)'),
             _ElegirCapacidad(
               capacidades: {
                 ...caps,

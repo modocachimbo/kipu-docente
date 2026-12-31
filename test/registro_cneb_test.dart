@@ -149,6 +149,71 @@ void main() {
     expect(combinaciones, greaterThan(200));
   });
 
+  test('plantilla de descripciones: se llena, se lee y avisa lo que falla', () {
+    final comps = [
+      for (final c in competenciasCneb)
+        if (competenciasDelCurso(_curso()).contains(c.id)) c,
+    ];
+    final x = xl.Excel.decodeBytes(plantillaConclusiones(comps));
+    final h = x.tables['Descripciones']!;
+    expect(h.rows, hasLength(13));
+    expect(leerConclusiones(x.encode()!).modelos, isEmpty);
+    void poner(int fila, String t) => h.updateCell(
+      xl.CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: fila),
+      xl.TextCellValue(t),
+    );
+    poner(1, '{nombre} investiga con autonomía');
+    poner(4, 'x' * (maxConclusion + 1));
+    h.appendRow([
+      xl.TextCellValue('En inicio'),
+      null,
+      xl.TextCellValue('Necesita apoyo, {Nombre}'),
+    ]);
+    h.appendRow([xl.TextCellValue('Z'), null, xl.TextCellValue('Sin nivel')]);
+    h.appendRow([
+      xl.TextCellValue('A'),
+      xl.TextCellValue('Vuela alto'),
+      xl.TextCellValue('Otra'),
+    ]);
+    final r = leerConclusiones(x.encode()!);
+    expect(r.modelos, [
+      const ModeloPropio(0, 'indaga', '{nombre} investiga con autonomía'),
+      const ModeloPropio(3, '', 'Necesita apoyo, {Nombre}'),
+    ]);
+    expect((r.sinNivel, r.sinCompetencia, r.largos), (1, 1, 1));
+  });
+
+  test('un Excel propio, con otro orden y sin competencia', () {
+    final x = xl.Excel.createExcel();
+    final h = x[x.getDefaultSheet()!];
+    h.appendRow([xl.TextCellValue('I.E. Mi colegio')]);
+    h.appendRow([
+      xl.TextCellValue('Conclusión descriptiva'),
+      xl.TextCellValue('Nivel de logro'),
+    ]);
+    h.appendRow([xl.TextCellValue('Avanza bien'), xl.TextCellValue('b')]);
+    expect(leerConclusiones(x.encode()!).modelos, [
+      const ModeloPropio(2, '', 'Avanza bien'),
+    ]);
+  });
+
+  test('el nombre del estudiante se cambia al guardar y al usar', () {
+    Estudiante e(String n) => Estudiante(
+      id: 1,
+      cursoId: 1,
+      apellidos: 'ROJAS',
+      nombres: n,
+      desde: 1,
+      creado: DateTime(2026),
+    );
+    final t = quitarNombre('Ana lee. Con Ana, analiza bananas.', e('ANA LUZ'));
+    expect(t, '{nombre} lee. Con {nombre}, analiza bananas.');
+    expect(
+      ModeloPropio(1, '', t).para(e('PEDRO')),
+      'Pedro lee. Con Pedro, analiza bananas.',
+    );
+  });
+
   test('0 a 20 desde 2027, a partir de 2.° de primaria', () {
     expect(escalaCnebSugerida(_curso(), 2026), 'cneb');
     expect(escalaCnebSugerida(_curso(), 2027), 'vigesimal');
@@ -378,6 +443,17 @@ void main() {
       expect((await db.verIndicadoresCursos().first)[curso]!.enC, 1);
       await db.ponerLogros(1, 'indaga', {est: '11'});
       expect((await db.verIndicadoresCursos().first)[curso]!.enC, 0);
+    });
+
+    test('mis modelos se guardan y no van en la copia anónima', () async {
+      const l = [ModeloPropio(3, 'indaga', '{nombre} necesita apoyo')];
+      await db.guardarModelosPropios(l);
+      expect(await db.leerModelosPropios(), l);
+      final c = await db.crearCopia(dispositivo: 'x', anonima: true);
+      final otra = KipuDb(NativeDatabase.memory());
+      await otra.restaurarCopia(c.bytes);
+      expect(await otra.leerModelosPropios(), isEmpty);
+      await otra.close();
     });
 
     test('la copia anónima oculta las conclusiones', () async {

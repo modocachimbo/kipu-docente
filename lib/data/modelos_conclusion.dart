@@ -1,3 +1,8 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:excel/excel.dart' as xl;
+
 import 'cneb.dart';
 import 'database.dart';
 import 'paises.dart';
@@ -413,3 +418,191 @@ const _inicial = <String, _Frases>{
     'preguntarle qué quiere hacer, qué necesita y cómo le fue',
   ),
 };
+
+// ───────────────────── Modelos del docente ─────────────────────
+
+/// Un modelo escrito o subido por el docente.
+class ModeloPropio {
+  /// 0 = AD, 1 = A, 2 = B, 3 = C.
+  final int nivel;
+
+  /// Id de la competencia; vacío: sirve para todas.
+  final String competencia;
+
+  /// Con `{nombre}` donde va el nombre del estudiante.
+  final String texto;
+  const ModeloPropio(this.nivel, this.competencia, this.texto);
+
+  String para(Estudiante e) => texto.replaceAll(
+    RegExp(r'\{\s*nombre\s*\}', caseSensitive: false),
+    _primerNombre(e.nombres),
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ModeloPropio &&
+      other.nivel == nivel &&
+      other.competencia == competencia &&
+      other.texto == texto;
+
+  @override
+  int get hashCode => Object.hash(nivel, competencia, texto);
+}
+
+/// Cambia el nombre del estudiante por `{nombre}`, para que el modelo sirva
+/// para los demás.
+String quitarNombre(String texto, Estudiante e) {
+  if (e.nombres.trim().isEmpty) return texto.trim();
+  final n = RegExp.escape(_primerNombre(e.nombres));
+  return texto.trim().replaceAll(
+    RegExp('(?<![\\p{L}])$n(?![\\p{L}])', caseSensitive: false, unicode: true),
+    '{nombre}',
+  );
+}
+
+const claveModelosPropios = 'modelos_conclusion';
+
+extension ModelosConclusionDb on KipuDb {
+  Future<List<ModeloPropio>> leerModelosPropios() async {
+    try {
+      final l = jsonDecode(await leerAjuste(claveModelosPropios) ?? '[]');
+      return [
+        for (final m in l as List)
+          ModeloPropio(m['n'] as int, m['c'] as String, m['t'] as String),
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> guardarModelosPropios(List<ModeloPropio> l) => guardarAjuste(
+    claveModelosPropios,
+    jsonEncode([
+      for (final m in l) {'n': m.nivel, 'c': m.competencia, 't': m.texto},
+    ]),
+  );
+}
+
+// ───────────────────── Plantilla de Excel ─────────────────────
+
+const _letrasNivel = ['AD', 'A', 'B', 'C'];
+const _titulos = ['NIVEL', 'COMPETENCIA', 'DESCRIPCIÓN'];
+
+/// Plantilla para llenar: una fila por nivel y competencia, y otra hoja con
+/// las indicaciones.
+Uint8List plantillaConclusiones(List<Competencia> comps) {
+  final x = xl.Excel.createExcel();
+  x.rename(x.getDefaultSheet()!, 'Descripciones');
+  final hoja = x['Descripciones'];
+  hoja.appendRow([for (final t in _titulos) xl.TextCellValue(t)]);
+  for (final c in comps) {
+    for (final l in _letrasNivel) {
+      hoja.appendRow([xl.TextCellValue(l), xl.TextCellValue(c.nombre)]);
+    }
+  }
+  final negrita = xl.CellStyle(bold: true);
+  for (var i = 0; i < 3; i++) {
+    hoja
+            .cell(xl.CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0))
+            .cellStyle =
+        negrita;
+    hoja.setColumnWidth(i, const [10.0, 60.0, 110.0][i]);
+  }
+  final ayuda = x['Cómo llenarla'];
+  for (final t in [
+    'Escribe tus textos en la columna DESCRIPCIÓN de la primera hoja.',
+    'NIVEL: AD, A, B o C.',
+    'COMPETENCIA: déjala vacía si el texto sirve para todas.',
+    'Puedes repetir filas para tener varios modelos del mismo nivel.',
+    'Escribe {nombre} donde quieras que salga el nombre del estudiante.',
+    'Máximo $maxConclusion caracteres por descripción. Las filas vacías no se suben.',
+    'Ejemplo: {nombre} resuelve problemas con autonomía. Se recomienda seguir practicando en casa.',
+  ]) {
+    ayuda.appendRow([xl.TextCellValue(t)]);
+  }
+  ayuda.setColumnWidth(0, 100);
+  return Uint8List.fromList(x.encode()!);
+}
+
+/// Lo que se leyó de un Excel de descripciones.
+typedef LecturaModelos = ({
+  List<ModeloPropio> modelos,
+  int sinNivel,
+  int sinCompetencia,
+  int largos,
+});
+
+String _llano(String s) {
+  const de = 'áéíóúüñ', a = 'aeiouun';
+  var r = s.toLowerCase();
+  for (var i = 0; i < de.length; i++) {
+    r = r.replaceAll(de[i], a[i]);
+  }
+  return r.replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+}
+
+int _nivelDe(String s) => switch (_llano(s)) {
+  'ad' || 'logro destacado' || 'destacado' => 0,
+  'a' || 'logro esperado' || 'esperado' || 'logrado' => 1,
+  'b' || 'en proceso' || 'proceso' => 2,
+  'c' || 'en inicio' || 'inicio' => 3,
+  _ => -1,
+};
+
+/// Lee la plantilla llena. Busca las columnas por su título, así que también
+/// sirve un Excel propio con otras columnas u otro orden.
+LecturaModelos leerConclusiones(List<int> bytes) {
+  final x = xl.Excel.decodeBytes(bytes);
+  final hoja =
+      x.tables['Descripciones'] ??
+      x.tables.values.where((t) => t.rows.isNotEmpty).firstOrNull;
+  var cNivel = 0, cComp = 1, cTexto = 2;
+  var sinNivel = 0, sinComp = 0, largos = 0;
+  final r = <ModeloPropio>{};
+  for (final fila in hoja?.rows ?? const <List<xl.Data?>>[]) {
+    String celda(int i) => i < 0 || i >= fila.length
+        ? ''
+        : (fila[i]?.value?.toString() ?? '').trim();
+    final titulos = [for (var i = 0; i < fila.length; i++) _llano(celda(i))];
+    int columna(List<String> nombres) =>
+        titulos.indexWhere((t) => nombres.any(t.startsWith));
+    final n = titulos.indexWhere(
+      (t) => t == 'nivel' || t == 'nota' || t == 'nivel de logro',
+    );
+    final d = columna(['descripcion', 'conclusion', 'texto']);
+    if (n >= 0 && d >= 0) {
+      (cNivel, cComp, cTexto) = (n, columna(['competencia']), d);
+      continue;
+    }
+    final texto = celda(cTexto).replaceAll(RegExp(r'\s+'), ' ');
+    if (texto.isEmpty) continue;
+    final nivel = _nivelDe(celda(cNivel));
+    if (nivel < 0) {
+      sinNivel++;
+      continue;
+    }
+    if (texto.length > maxConclusion) {
+      largos++;
+      continue;
+    }
+    final nombre = _llano(celda(cComp));
+    var comp = '';
+    if (nombre.isNotEmpty) {
+      final c = competenciasCneb
+          .where((c) => _llano(c.nombre) == nombre || _llano(c.corto) == nombre)
+          .firstOrNull;
+      if (c == null) {
+        sinComp++;
+        continue;
+      }
+      comp = c.id;
+    }
+    r.add(ModeloPropio(nivel, comp, texto));
+  }
+  return (
+    modelos: r.toList(),
+    sinNivel: sinNivel,
+    sinCompetencia: sinComp,
+    largos: largos,
+  );
+}
