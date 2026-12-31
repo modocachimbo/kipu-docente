@@ -525,6 +525,9 @@ class KipuDb extends _$KipuDb {
     'instrumento_col_': 'registro_columnas',
     'instrumento_marcas_': 'registro_columnas',
     'gestion_colegio_': 'colegios',
+    'oficial_colegio_': 'colegios',
+    'registro_modelo_': 'cursos',
+    'conclusiones_cneb_': 'cursos',
   };
 
   /// Borra los ajustes de columnas o colegios que ya no existen (por ejemplo,
@@ -593,7 +596,9 @@ class KipuDb extends _$KipuDb {
     final q = customSelect(
       'SELECT c.id AS id, COALESCE(a.p, 0) AS p, COALESCE(a.tot, 0) AS tot, '
       '(SELECT COUNT(DISTINCT n.estudiante_id) FROM notas n JOIN estudiantes e ON e.id = n.estudiante_id '
-      " WHERE e.curso_id = c.id AND n.nota = 'C' AND n.periodo = "
+      " WHERE e.curso_id = c.id AND (n.nota = 'C' OR "
+      // Nivel de logro de 0 a 20: en inicio es menos de 11.
+      "  (n.nota GLOB '[0-9]*' AND CAST(n.nota AS REAL) < 11)) AND n.periodo = "
       '  (SELECT MAX(n2.periodo) FROM notas n2 JOIN estudiantes e2 ON e2.id = n2.estudiante_id '
       '   WHERE e2.curso_id = c.id)) AS enc '
       'FROM cursos c LEFT JOIN ('

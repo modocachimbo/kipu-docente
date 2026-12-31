@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 
 import '../widgets/selector_color.dart';
 import 'academico.dart';
+import 'columnas.dart';
+import 'columnas_db.dart';
 import 'database.dart';
 import 'paises.dart';
 
@@ -191,7 +193,7 @@ extension RegistroDb on KipuDb {
     int periodo,
   ) async {
     for (final c in origen) {
-      await crearColumna(
+      final id = await crearColumna(
         RegistroColumnasCompanion.insert(
           cursoId: cursoId,
           periodo: periodo,
@@ -203,6 +205,18 @@ extension RegistroDb on KipuDb {
           enEquipo: Value(c.enEquipo),
         ),
       );
+      // En el registro CNEB la copia sigue en su competencia.
+      final cfg = await leerConfigColumna(c.id);
+      if (cfg.competencia.isNotEmpty) {
+        await guardarConfigColumna(
+          id,
+          ConfigColumna(
+            competencia: cfg.competencia,
+            capacidad: cfg.capacidad,
+            criterio: cfg.criterio,
+          ),
+        );
+      }
     }
   }
 

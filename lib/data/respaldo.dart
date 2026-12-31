@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
 import 'database.dart';
+import 'modelos_conclusion.dart' show claveModelosPropios;
 
 /// Copias de seguridad de Kipu.
 ///
@@ -131,9 +132,13 @@ void _anonimizar(Map<String, List<Map<String, Object?>>> tablas) {
     if (k == 'nombre' || k == 'apellidos' || k == 'celular' || k == 'foto' ||
         k == 'cumple' || k == 'lugar' || k.startsWith('perfil')) {
       a['valor'] = '';
-    } else if (k.startsWith('nota_coment_')) {
-      // Comentarios del docente sobre la nota de cada estudiante.
+    } else if (k.startsWith('nota_coment_') ||
+        k.startsWith('conclusiones_cneb_')) {
+      // Comentarios y conclusiones del docente sobre cada estudiante.
       a['valor'] = '{}';
+    } else if (k == claveModelosPropios) {
+      // Textos libres: podrían nombrar a un estudiante.
+      a['valor'] = '[]';
     }
   }
 }

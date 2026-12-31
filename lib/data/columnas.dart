@@ -55,6 +55,11 @@ class ConfigColumna {
   /// competencias.
   final String competencia;
 
+  /// Registro CNEB: capacidad que evalúa (vacío = varias a la vez) y el
+  /// criterio de evaluación.
+  final String capacidad;
+  final String criterio;
+
   /// Participación: cuántas (+) netas en el periodo dan la nota máxima.
   final int meta;
 
@@ -70,6 +75,8 @@ class ConfigColumna {
     this.bloqueada = false,
     this.ocultaEnDescarga = false,
     this.competencia = '',
+    this.capacidad = '',
+    this.criterio = '',
     this.meta = 10,
     this.calculo,
   });
@@ -84,6 +91,8 @@ class ConfigColumna {
     bool? bloqueada,
     bool? ocultaEnDescarga,
     String? competencia,
+    String? capacidad,
+    String? criterio,
     int? meta,
     Calculo? calculo,
   }) => ConfigColumna(
@@ -95,6 +104,8 @@ class ConfigColumna {
     bloqueada: bloqueada ?? this.bloqueada,
     ocultaEnDescarga: ocultaEnDescarga ?? this.ocultaEnDescarga,
     competencia: competencia ?? this.competencia,
+    capacidad: capacidad ?? this.capacidad,
+    criterio: criterio ?? this.criterio,
     meta: meta ?? this.meta,
     calculo: calculo ?? this.calculo,
   );
@@ -108,6 +119,8 @@ class ConfigColumna {
     if (bloqueada) 'bloqueada': true,
     if (ocultaEnDescarga) 'ocultaEnDescarga': true,
     if (competencia.isNotEmpty) 'competencia': competencia,
+    if (capacidad.isNotEmpty) 'capacidad': capacidad,
+    if (criterio.isNotEmpty) 'criterio': criterio,
     if (meta != 10) 'meta': meta,
     if (calculo != null) 'calculo': calculo!.aJson(),
   };
@@ -124,6 +137,8 @@ class ConfigColumna {
     bloqueada: j['bloqueada'] as bool? ?? false,
     ocultaEnDescarga: j['ocultaEnDescarga'] as bool? ?? false,
     competencia: j['competencia'] as String? ?? '',
+    capacidad: j['capacidad'] as String? ?? '',
+    criterio: j['criterio'] as String? ?? '',
     meta: math.max(1, (j['meta'] as num?)?.toInt() ?? 10),
     calculo: j['calculo'] is Map<String, dynamic>
         ? Calculo.deJson(j['calculo'] as Map<String, dynamic>)
