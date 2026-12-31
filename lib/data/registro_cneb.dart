@@ -496,13 +496,24 @@ extension RegistroCnebDb on KipuDb {
     String competencia,
     int estudianteId,
     String texto,
+  ) =>
+      guardarConclusiones(cursoId, periodo, competencia, {estudianteId: texto});
+
+  /// Varias a la vez: {estudianteId: texto}. Un texto vacío la quita.
+  Future<void> guardarConclusiones(
+    int cursoId,
+    int periodo,
+    String competencia,
+    Map<int, String> textos,
   ) => transaction(() async {
     final m = _mapa(await leerAjuste(_claveConclusiones(cursoId)));
-    final k = '$periodo|$competencia|$estudianteId';
-    if (texto.trim().isEmpty) {
-      m.remove(k);
-    } else {
-      m[k] = texto.trim();
+    for (final MapEntry(key: id, value: texto) in textos.entries) {
+      final k = '$periodo|$competencia|$id';
+      if (texto.trim().isEmpty) {
+        m.remove(k);
+      } else {
+        m[k] = texto.trim();
+      }
     }
     await guardarAjuste(_claveConclusiones(cursoId), jsonEncode(m));
   });

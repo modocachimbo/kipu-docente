@@ -716,6 +716,16 @@ class _RegistroCursoState extends State<RegistroCurso> {
         ),
         ancho: 520,
       ),
+      onSalon: (comp) => _conclusionesDelSalon(
+        context,
+        cursoId: _cursoId,
+        nivel: widget.datos.curso.nivel,
+        periodo: _periodo,
+        nombrePeriodo: nombrePeriodo,
+        datos: datos,
+        comp: comp,
+        estudiantes: delPeriodo,
+      ),
       onCompetencia: (comp) => _menuCompetencia(
         context,
         datos: datos,
@@ -723,6 +733,16 @@ class _RegistroCursoState extends State<RegistroCurso> {
         periodo: _periodo,
         estudiantes: delPeriodo,
         onEvidencia: () => onNueva(comp.id),
+        onSalon: () => _conclusionesDelSalon(
+          context,
+          cursoId: _cursoId,
+          nivel: widget.datos.curso.nivel,
+          periodo: _periodo,
+          nombrePeriodo: nombrePeriodo,
+          datos: datos,
+          comp: comp,
+          estudiantes: delPeriodo,
+        ),
         // Sin notas ni niveles se puede quitar de la pantalla.
         onOcultar:
             (evidencias[comp.id]?.isNotEmpty ?? false) ||
