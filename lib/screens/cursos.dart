@@ -11,6 +11,7 @@ import '../widgets/kipu_icono.dart';
 import '../widgets/cuadrito.dart';
 import '../widgets/selector_color.dart';
 import '../widgets/ventana.dart';
+import 'pasar_anio.dart';
 import 'registro.dart';
 
 class MisCursos extends StatefulWidget {
@@ -31,6 +32,9 @@ class _MisCursosState extends State<MisCursos> {
   final _orden = db.verAjuste('orden_cursos');
   final _ordenBoton = db.verAjuste('orden_cursos');
   final _cursos = db.verCursos();
+  final _anios = db.verAnios();
+  final _aniosAviso = db.verAnios();
+  final _avisoCerrado = db.verAjuste('aviso_anio_cerrado');
   final _indicadores = db.verIndicadoresCursos();
 
   void _cerrarMenu() => setState(() => _menuAbierto = false);
@@ -67,6 +71,16 @@ class _MisCursosState extends State<MisCursos> {
       appBar: AppBar(
         title: const Text('Mis cursos'),
         actions: [
+          StreamBuilder(
+            stream: _anios,
+            builder: (context, snap) => switch (snap.data) {
+              final a? when a.anios.isNotEmpty => Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: BotonAnio(activo: a.activo, anios: a.anios),
+              ),
+              _ => const SizedBox.shrink(),
+            },
+          ),
           StreamBuilder<String?>(
             stream: _ordenBoton,
             builder: (context, snap) => Padding(
@@ -198,6 +212,23 @@ class _MisCursosState extends State<MisCursos> {
                                   child: _editando
                                       ? const _AvisoEdicion()
                                       : const SizedBox(width: double.infinity),
+                                ),
+                                StreamBuilder(
+                                  stream: _aniosAviso,
+                                  builder: (context, a) =>
+                                      StreamBuilder<String?>(
+                                        stream: _avisoCerrado,
+                                        builder: (context, x) =>
+                                            a.data == null ||
+                                                x.connectionState ==
+                                                    ConnectionState.waiting
+                                            ? const SizedBox.shrink()
+                                            : AvisoAnio(
+                                                activo: a.data!.activo,
+                                                anios: a.data!.anios,
+                                                cerrado: x.data,
+                                              ),
+                                      ),
                                 ),
                                 _BannerColegio(
                                   colegio: activo,

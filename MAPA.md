@@ -24,6 +24,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `inicio_facebook.dart`: inicio con Facebook (App ID; web carga el SDK, Android espera `facebookAndroidListo` con el hash de la llave). Token en `android/.../values/strings.xml`.
 - `drive.dart`: `iniciarGoogle()` compartido; Google Drive (`driveClientIdWeb`, `driveAndroidListo`; subir, listar, bajar).
 - `academico.dart`: año escolar, periodos (bimestre, trimestre…).
+- `pasar_anio.dart`: pasar cursos y estudiantes al año siguiente (y deshacer). Cada curso tiene `anio`; `verCursos`, horario, buscador y cumpleaños muestran solo el año activo (`anioVisible`, `verAnios`).
 - `paises.dart`: país, escalas de calificación.
 - `cneb.dart`: competencias del CNEB (Minedu).
 - `columnas.dart`, `columnas_db.dart`: opciones de las columnas del registro.
@@ -49,6 +50,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `config_academica.dart`: año (semanas y días de clase), periodos («Repartir el año» si faltan fechas), escalas (vista previa al crear), promedio y redondeo. Capturas: `tool/capturas/academica_test.dart`.
 - `competencias.dart`: competencias y criterios por nivel (empieza en el nivel de Mi perfil), con los instrumentos listos de cada una (ver y agregar a Mi biblioteca).
 - `cursos.dart`: colegios y cursos (crear y editar).
+- `pasar_anio.dart`: ventana «Pasar al año», botón del año y aviso en Mis cursos. Capturas: `tool/capturas/pasar_anio_test.dart`.
 - `estudiantes.dart`: avatar e importar estudiantes (pegar lista con `leerLista`, Excel; se revisa antes de guardar; `agregarEstudiantes` no repite).
 - `ficha_estudiante.dart`: ficha del estudiante (datos, notas, asistencia). El acceso a la app de estudio está oculto con `appEstudioActiva`. Capturas: `tool/capturas/ficha_test.dart`.
 - `registro.dart` (6.7k líneas): registro auxiliar: hojas, columnas, notas, conducta. Barra en `_Cabecera`; opciones en `_opciones` (botón + abajo). Usa grep siempre. Capturas: `tool/capturas/registro_test.dart`, `registro_ventanas_test.dart` (poner nota, columna, equipos, colores) y `registro_calculo_test.dart` (columna calculada, descarga).

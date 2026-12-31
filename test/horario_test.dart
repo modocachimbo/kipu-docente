@@ -14,9 +14,8 @@ void main() {
     db = KipuDb(NativeDatabase.memory());
     elite = await db.crearColegio('Elite School', 'Huacho');
     tesla = await db.crearColegio('I.E. Nikola Tesla', 'Huaura');
-    Future<int> curso(int colegio, String nombre, String seccion) => db
-        .into(db.cursos)
-        .insert(
+    Future<int> curso(int colegio, String nombre, String seccion) =>
+        db.crearCurso(
           CursosCompanion.insert(
             colegioId: colegio,
             nivel: 'Secundaria',

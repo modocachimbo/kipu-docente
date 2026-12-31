@@ -270,6 +270,7 @@ extension RespaldoDb on KipuDb {
     } finally {
       await customStatement('PRAGMA foreign_keys = ON');
     }
+    await ponerAnioACursos();
     notifyUpdates({for (final t in allTables) TableUpdate.onTable(t)});
     return info;
   }

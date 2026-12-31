@@ -149,10 +149,9 @@ String _clave(DateTime d) =>
 String claveFecha(DateTime d) => _clave(d);
 
 extension ConfigAcademicaDb on KipuDb {
-  /// Año escolar activo; si no hay uno guardado, el año en curso.
+  /// Año escolar activo; si no hay uno elegido, el de los cursos más recientes.
   Stream<int> verAnioActivo() =>
-      verAjuste('anio_activo')
-          .map((v) => int.tryParse(v ?? '') ?? DateTime.now().year);
+      verAnios().map((a) => a.activo).distinct();
 
   /// País de la configuración: el del primer colegio, o Perú.
   Future<Pais> paisAcademico() async {
