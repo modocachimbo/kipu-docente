@@ -283,7 +283,9 @@ extension DiarioDb on KipuDb {
         select(estudiantes).join([
           innerJoin(cursos, cursos.id.equalsExp(estudiantes.cursoId)),
         ])..where(
-          estudiantes.nacimiento.isNotNull() & estudiantes.hasta.isNull(),
+          estudiantes.nacimiento.isNotNull() &
+              estudiantes.hasta.isNull() &
+              cursos.anio.equalsExp(anioVisible),
         );
     return [
       for (final r in await q.get())
@@ -334,6 +336,9 @@ extension DiarioEstudiantesDb on KipuDb {
         : anecdotas.categoria.equals('reunion').not();
     if (cursoId != null) w = w & estudiantes.cursoId.equals(cursoId);
     if (estudianteId != null) w = w & anecdotas.estudianteId.equals(estudianteId);
+    if (cursoId == null && estudianteId == null) {
+      w = w & cursos.anio.equalsExp(anioVisible);
+    }
     q
       ..where(w)
       ..orderBy([
@@ -365,7 +370,11 @@ extension DiarioEstudiantesDb on KipuDb {
     final q = select(clasesDiario).join([
       innerJoin(cursos, cursos.id.equalsExp(clasesDiario.cursoId)),
     ]);
-    if (cursoId != null) q.where(clasesDiario.cursoId.equals(cursoId));
+    q.where(
+      cursoId != null
+          ? clasesDiario.cursoId.equals(cursoId)
+          : cursos.anio.equalsExp(anioVisible),
+    );
     q.orderBy([
       OrderingTerm.desc(clasesDiario.fecha),
       OrderingTerm.desc(clasesDiario.id),

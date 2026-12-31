@@ -38,4 +38,32 @@ void main() {
     expect(version, db.schemaVersion);
     await db.close();
   });
+
+  test('de la versión 14 a la 15: los cursos reciben su año', () async {
+    final nueva = KipuDb(NativeDatabase.memory());
+    final sql = await nueva
+        .customSelect(
+          "SELECT sql FROM sqlite_master WHERE type = 'table' "
+          "AND name NOT LIKE 'sqlite_%'",
+        )
+        .map((f) => f.read<String>('sql'))
+        .get();
+    await nueva.close();
+    final db = KipuDb(NativeDatabase.memory(setup: (raw) {
+      for (final s in sql) {
+        raw.execute(s);
+      }
+      raw.execute('ALTER TABLE cursos DROP COLUMN anio');
+      raw.execute("INSERT INTO colegios (id, nombre) VALUES (1, 'I.E. Uno')");
+      raw.execute(
+        'INSERT INTO cursos (colegio_id, nivel, grado, seccion, nombre, creado) '
+        "VALUES (1, 'Secundaria', '3.° año', 'B', 'Química', "
+        "CAST(strftime('%s', '2026-04-10') AS INTEGER))",
+      );
+      raw.execute('PRAGMA user_version = 14');
+    }));
+    expect((await db.verCursos().first).single.curso.anio, 2026);
+    expect((await db.verAnios().first).activo, 2026);
+    await db.close();
+  });
 }

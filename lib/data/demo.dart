@@ -235,6 +235,7 @@ Future<void> cargarDatosDeEjemplo(KipuDb db) async {
           area: const Value('Ciencia y Tecnología'),
           tutor: const Value('Prof. Ana Ríos'),
           tutorCelular: const Value('987123456'),
+          anio: Value(anio),
         ),
       );
       final indice = idCursos.length;

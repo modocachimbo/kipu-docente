@@ -56,6 +56,9 @@ class Cursos extends Table {
   // Tutor/a del aula: se guarda igual en todos los cursos de la misma sección.
   TextColumn get tutor => text().nullable()();
   TextColumn get tutorCelular => text().nullable()();
+
+  /// Año escolar. Mis cursos y el resto de la app muestran un año a la vez.
+  IntColumn get anio => integer().nullable()();
   DateTimeColumn get creado => dateTime().withDefault(currentDateAndTime)();
 }
 
@@ -368,7 +371,7 @@ class KipuDb extends _$KipuDb {
   KipuDb([QueryExecutor? executor]) : super(executor ?? _abrir());
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   // Las versiones se suben en orden, pero una tabla creada en un paso ya trae
   // las columnas de pasos siguientes (desde APK muy antiguos). Por eso solo se
@@ -429,6 +432,7 @@ class KipuDb extends _$KipuDb {
         await _tabla(m, unidades);
         await _tabla(m, sesiones);
       }
+      if (from < 15) await _columna(m, cursos, cursos.anio);
       if (from < 9) {
         await _columna(m, cursos, cursos.tutor);
         await _columna(m, cursos, cursos.tutorCelular);
@@ -449,6 +453,7 @@ class KipuDb extends _$KipuDb {
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
+      await ponerAnioACursos();
       await completarAccesos();
       await limpiarAjustesHuerfanos();
     },
@@ -460,6 +465,41 @@ class KipuDb extends _$KipuDb {
       sqlite3Wasm: Uri.parse('sqlite3.wasm'),
       driftWorker: Uri.parse('drift_worker.js'),
     ),
+  );
+
+  // Año escolar
+
+  /// El año que se está viendo: el elegido o, si no hay, el de los cursos más
+  /// recientes. Así, el 1 de enero nadie pierde de vista sus cursos.
+  static const _sqlAnio =
+      "COALESCE((SELECT CAST(valor AS INTEGER) FROM ajustes WHERE clave = 'anio_activo' "
+      'AND CAST(valor AS INTEGER) > 2000), (SELECT MAX(anio) FROM cursos))';
+
+  Expression<int> get anioVisible =>
+      CustomExpression<int>(_sqlAnio, watchedTables: [ajustes, cursos]);
+
+  /// Año activo y años que tienen cursos, del más nuevo al más antiguo.
+  Stream<({int activo, List<int> anios})> verAnios() => customSelect(
+    'SELECT $_sqlAnio AS activo, (SELECT GROUP_CONCAT(anio) FROM '
+    '(SELECT DISTINCT anio FROM cursos WHERE anio IS NOT NULL)) AS anios',
+    readsFrom: {ajustes, cursos},
+  ).watchSingle().map(
+    (f) => (
+      activo: f.read<int?>('activo') ?? DateTime.now().year,
+      anios: [
+        for (final a in (f.read<String?>('anios') ?? '').split(','))
+          ?int.tryParse(a),
+      ]..sort((a, b) => b - a),
+    ),
+  );
+
+  /// Los cursos de antes no tenían año (tampoco los de copias antiguas): van
+  /// todos al que se estaba usando, para que no desaparezca ninguno.
+  Future<void> ponerAnioACursos() => customUpdate(
+    'UPDATE cursos SET anio = COALESCE($_sqlAnio, '
+    "(SELECT CAST(strftime('%Y', MAX(creado), 'unixepoch', 'localtime') AS INTEGER) FROM cursos)) "
+    'WHERE anio IS NULL',
+    updates: {cursos},
   );
 
   // Ajustes
@@ -566,6 +606,7 @@ class KipuDb extends _$KipuDb {
               estudiantes.cursoId.equalsExp(cursos.id),
             ),
           ])
+          ..where(cursos.anio.equalsExp(anioVisible))
           ..addColumns([total])
           ..groupBy([cursos.id])
           ..orderBy([
@@ -587,7 +628,10 @@ class KipuDb extends _$KipuDb {
     );
   }
 
-  Future<int> crearCurso(CursosCompanion c) => into(cursos).insert(c);
+  /// Sin año, el curso va al que se está viendo.
+  Future<int> crearCurso(CursosCompanion c) async => into(cursos).insert(
+    c.anio.present ? c : c.copyWith(anio: Value((await verAnios().first).activo)),
+  );
 
   /// Datos rápidos de cada curso para sus tarjetas: % de asistencia,
   /// alumnos con C en el último periodo y sus bloques de horario.
@@ -705,7 +749,8 @@ class KipuDb extends _$KipuDb {
                 x.colegioId.equals(c.colegioId) &
                 x.nivel.equals(c.nivel) &
                 x.grado.equals(c.grado) &
-                x.seccion.equals(c.seccion),
+                x.seccion.equals(c.seccion) &
+                x.anio.equalsNullable(c.anio),
           ))
           .write(
             CursosCompanion(tutor: Value(tutor), tutorCelular: Value(celular)),
@@ -850,12 +895,19 @@ class KipuDb extends _$KipuDb {
 
   // Horario
 
+  /// Avisa al cambiar las clases o el año que se está viendo.
+  Stream<void> _alCambiarHorario() => customSelect(
+    'SELECT $_sqlAnio AS anio, (SELECT COUNT(*) FROM horarios) AS n',
+    readsFrom: {horarios, cursos, ajustes},
+  ).watch();
+
   Stream<List<(Horario, CursoConColegio)>> verClasesDelDia(int dia) =>
-      (select(horarios)
-            ..where((h) => h.dia.equals(dia))
-            ..orderBy([(h) => OrderingTerm.asc(h.inicio)]))
-          .watch()
-          .asyncMap((lista) async {
+      _alCambiarHorario().asyncMap((_) async {
+            final lista =
+                await (select(horarios)
+                      ..where((h) => h.dia.equals(dia))
+                      ..orderBy([(h) => OrderingTerm.asc(h.inicio)]))
+                    .get();
             final cursos = await verCursos().first;
             return [
               for (final h in lista)
@@ -866,12 +918,13 @@ class KipuDb extends _$KipuDb {
 
   /// Todas las clases de la semana, con su curso y colegio.
   Stream<List<(Horario, CursoConColegio)>> verHorario() =>
-      (select(horarios)..orderBy([
-            (h) => OrderingTerm.asc(h.dia),
-            (h) => OrderingTerm.asc(h.inicio),
-          ]))
-          .watch()
-          .asyncMap((lista) async {
+      _alCambiarHorario().asyncMap((_) async {
+            final lista =
+                await (select(horarios)..orderBy([
+                      (h) => OrderingTerm.asc(h.dia),
+                      (h) => OrderingTerm.asc(h.inicio),
+                    ]))
+                    .get();
             final cursos = {
               for (final c in await verCursos().first) c.curso.id: c,
             };
@@ -898,7 +951,10 @@ class KipuDb extends _$KipuDb {
     )..where((c) => c.id.equals(cursoId))).getSingle();
     final delColegio = selectOnly(cursos)
       ..addColumns([cursos.id])
-      ..where(cursos.colegioId.equals(curso.colegioId));
+      ..where(
+        cursos.colegioId.equals(curso.colegioId) &
+            cursos.anio.equalsNullable(curso.anio),
+      );
     await (delete(horarios)..where(
           (h) =>
               h.dia.equals(dia) &
@@ -1001,7 +1057,9 @@ class KipuDb extends _$KipuDb {
         select(estudiantes).join([
           innerJoin(cursos, cursos.id.equalsExp(estudiantes.cursoId)),
         ])..where(
-          estudiantes.nacimiento.like('%-$mesDia') & estudiantes.hasta.isNull(),
+          estudiantes.nacimiento.like('%-$mesDia') &
+              estudiantes.hasta.isNull() &
+              cursos.anio.equalsExp(anioVisible),
         );
     return [
       for (final r in await q.get())
@@ -1032,11 +1090,18 @@ class KipuDb extends _$KipuDb {
             .get();
         final cumples = {
           for (final r
-              in await (selectOnly(estudiantes)
+              in await (selectOnly(estudiantes).join([
+                      innerJoin(
+                        cursos,
+                        cursos.id.equalsExp(estudiantes.cursoId),
+                        useColumns: false,
+                      ),
+                    ])
                     ..addColumns([estudiantes.nacimiento])
                     ..where(
                       estudiantes.nacimiento.isNotNull() &
-                          estudiantes.hasta.isNull(),
+                          estudiantes.hasta.isNull() &
+                          cursos.anio.equalsExp(anioVisible),
                     ))
                   .get())
             r.read(estudiantes.nacimiento)!.substring(5),
@@ -1062,13 +1127,17 @@ class KipuDb extends _$KipuDb {
     String texto,
   ) async {
     final t = '%${texto.trim()}%';
+    final cursos = await verCursos().first;
     final lista =
         await (select(estudiantes)
-              ..where((e) => e.apellidos.like(t) | e.nombres.like(t))
+              ..where(
+                (e) =>
+                    (e.apellidos.like(t) | e.nombres.like(t)) &
+                    e.cursoId.isIn([for (final c in cursos) c.curso.id]),
+              )
               ..orderBy([(e) => OrderingTerm.asc(e.apellidos)])
               ..limit(30))
             .get();
-    final cursos = await verCursos().first;
     return [
       for (final e in lista)
         (e, cursos.where((c) => c.curso.id == e.cursoId).firstOrNull),
@@ -1252,10 +1321,12 @@ class KipuDb extends _$KipuDb {
     final query = customSelect(
       'SELECT '
       '(SELECT COUNT(*) FROM colegios) AS col, '
-      '(SELECT COUNT(*) FROM cursos) AS cur, '
-      '(SELECT COUNT(DISTINCT colegio_id || nivel || grado || seccion) FROM cursos) AS sec, '
-      '(SELECT COUNT(*) FROM estudiantes) AS est',
-      readsFrom: {colegios, cursos, estudiantes},
+      '(SELECT COUNT(*) FROM cursos WHERE anio = $_sqlAnio) AS cur, '
+      '(SELECT COUNT(DISTINCT colegio_id || nivel || grado || seccion) FROM cursos '
+      ' WHERE anio = $_sqlAnio) AS sec, '
+      '(SELECT COUNT(*) FROM estudiantes e JOIN cursos c ON c.id = e.curso_id '
+      ' WHERE c.anio = $_sqlAnio) AS est',
+      readsFrom: {colegios, cursos, estudiantes, ajustes},
     );
     return query.watchSingle().map(
       (r) => (

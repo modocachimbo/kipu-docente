@@ -703,6 +703,15 @@ class $CursosTable extends Cursos with TableInfo<$CursosTable, Curso> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _anioMeta = const VerificationMeta('anio');
+  @override
+  late final GeneratedColumn<int> anio = GeneratedColumn<int>(
+    'anio',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _creadoMeta = const VerificationMeta('creado');
   @override
   late final GeneratedColumn<DateTime> creado = GeneratedColumn<DateTime>(
@@ -724,6 +733,7 @@ class $CursosTable extends Cursos with TableInfo<$CursosTable, Curso> {
     area,
     tutor,
     tutorCelular,
+    anio,
     creado,
   ];
   @override
@@ -802,6 +812,12 @@ class $CursosTable extends Cursos with TableInfo<$CursosTable, Curso> {
         ),
       );
     }
+    if (data.containsKey('anio')) {
+      context.handle(
+        _anioMeta,
+        anio.isAcceptableOrUnknown(data['anio']!, _anioMeta),
+      );
+    }
     if (data.containsKey('creado')) {
       context.handle(
         _creadoMeta,
@@ -853,6 +869,10 @@ class $CursosTable extends Cursos with TableInfo<$CursosTable, Curso> {
         DriftSqlType.string,
         data['${effectivePrefix}tutor_celular'],
       ),
+      anio: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}anio'],
+      ),
       creado: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}creado'],
@@ -876,6 +896,9 @@ class Curso extends DataClass implements Insertable<Curso> {
   final String? area;
   final String? tutor;
   final String? tutorCelular;
+
+  /// Año escolar. Mis cursos y el resto de la app muestran un año a la vez.
+  final int? anio;
   final DateTime creado;
   const Curso({
     required this.id,
@@ -887,6 +910,7 @@ class Curso extends DataClass implements Insertable<Curso> {
     this.area,
     this.tutor,
     this.tutorCelular,
+    this.anio,
     required this.creado,
   });
   @override
@@ -907,6 +931,9 @@ class Curso extends DataClass implements Insertable<Curso> {
     if (!nullToAbsent || tutorCelular != null) {
       map['tutor_celular'] = Variable<String>(tutorCelular);
     }
+    if (!nullToAbsent || anio != null) {
+      map['anio'] = Variable<int>(anio);
+    }
     map['creado'] = Variable<DateTime>(creado);
     return map;
   }
@@ -926,6 +953,7 @@ class Curso extends DataClass implements Insertable<Curso> {
       tutorCelular: tutorCelular == null && nullToAbsent
           ? const Value.absent()
           : Value(tutorCelular),
+      anio: anio == null && nullToAbsent ? const Value.absent() : Value(anio),
       creado: Value(creado),
     );
   }
@@ -945,6 +973,7 @@ class Curso extends DataClass implements Insertable<Curso> {
       area: serializer.fromJson<String?>(json['area']),
       tutor: serializer.fromJson<String?>(json['tutor']),
       tutorCelular: serializer.fromJson<String?>(json['tutorCelular']),
+      anio: serializer.fromJson<int?>(json['anio']),
       creado: serializer.fromJson<DateTime>(json['creado']),
     );
   }
@@ -961,6 +990,7 @@ class Curso extends DataClass implements Insertable<Curso> {
       'area': serializer.toJson<String?>(area),
       'tutor': serializer.toJson<String?>(tutor),
       'tutorCelular': serializer.toJson<String?>(tutorCelular),
+      'anio': serializer.toJson<int?>(anio),
       'creado': serializer.toJson<DateTime>(creado),
     };
   }
@@ -975,6 +1005,7 @@ class Curso extends DataClass implements Insertable<Curso> {
     Value<String?> area = const Value.absent(),
     Value<String?> tutor = const Value.absent(),
     Value<String?> tutorCelular = const Value.absent(),
+    Value<int?> anio = const Value.absent(),
     DateTime? creado,
   }) => Curso(
     id: id ?? this.id,
@@ -986,6 +1017,7 @@ class Curso extends DataClass implements Insertable<Curso> {
     area: area.present ? area.value : this.area,
     tutor: tutor.present ? tutor.value : this.tutor,
     tutorCelular: tutorCelular.present ? tutorCelular.value : this.tutorCelular,
+    anio: anio.present ? anio.value : this.anio,
     creado: creado ?? this.creado,
   );
   Curso copyWithCompanion(CursosCompanion data) {
@@ -1001,6 +1033,7 @@ class Curso extends DataClass implements Insertable<Curso> {
       tutorCelular: data.tutorCelular.present
           ? data.tutorCelular.value
           : this.tutorCelular,
+      anio: data.anio.present ? data.anio.value : this.anio,
       creado: data.creado.present ? data.creado.value : this.creado,
     );
   }
@@ -1017,6 +1050,7 @@ class Curso extends DataClass implements Insertable<Curso> {
           ..write('area: $area, ')
           ..write('tutor: $tutor, ')
           ..write('tutorCelular: $tutorCelular, ')
+          ..write('anio: $anio, ')
           ..write('creado: $creado')
           ..write(')'))
         .toString();
@@ -1033,6 +1067,7 @@ class Curso extends DataClass implements Insertable<Curso> {
     area,
     tutor,
     tutorCelular,
+    anio,
     creado,
   );
   @override
@@ -1048,6 +1083,7 @@ class Curso extends DataClass implements Insertable<Curso> {
           other.area == this.area &&
           other.tutor == this.tutor &&
           other.tutorCelular == this.tutorCelular &&
+          other.anio == this.anio &&
           other.creado == this.creado);
 }
 
@@ -1061,6 +1097,7 @@ class CursosCompanion extends UpdateCompanion<Curso> {
   final Value<String?> area;
   final Value<String?> tutor;
   final Value<String?> tutorCelular;
+  final Value<int?> anio;
   final Value<DateTime> creado;
   const CursosCompanion({
     this.id = const Value.absent(),
@@ -1072,6 +1109,7 @@ class CursosCompanion extends UpdateCompanion<Curso> {
     this.area = const Value.absent(),
     this.tutor = const Value.absent(),
     this.tutorCelular = const Value.absent(),
+    this.anio = const Value.absent(),
     this.creado = const Value.absent(),
   });
   CursosCompanion.insert({
@@ -1084,6 +1122,7 @@ class CursosCompanion extends UpdateCompanion<Curso> {
     this.area = const Value.absent(),
     this.tutor = const Value.absent(),
     this.tutorCelular = const Value.absent(),
+    this.anio = const Value.absent(),
     this.creado = const Value.absent(),
   }) : colegioId = Value(colegioId),
        nivel = Value(nivel),
@@ -1100,6 +1139,7 @@ class CursosCompanion extends UpdateCompanion<Curso> {
     Expression<String>? area,
     Expression<String>? tutor,
     Expression<String>? tutorCelular,
+    Expression<int>? anio,
     Expression<DateTime>? creado,
   }) {
     return RawValuesInsertable({
@@ -1112,6 +1152,7 @@ class CursosCompanion extends UpdateCompanion<Curso> {
       if (area != null) 'area': area,
       if (tutor != null) 'tutor': tutor,
       if (tutorCelular != null) 'tutor_celular': tutorCelular,
+      if (anio != null) 'anio': anio,
       if (creado != null) 'creado': creado,
     });
   }
@@ -1126,6 +1167,7 @@ class CursosCompanion extends UpdateCompanion<Curso> {
     Value<String?>? area,
     Value<String?>? tutor,
     Value<String?>? tutorCelular,
+    Value<int?>? anio,
     Value<DateTime>? creado,
   }) {
     return CursosCompanion(
@@ -1138,6 +1180,7 @@ class CursosCompanion extends UpdateCompanion<Curso> {
       area: area ?? this.area,
       tutor: tutor ?? this.tutor,
       tutorCelular: tutorCelular ?? this.tutorCelular,
+      anio: anio ?? this.anio,
       creado: creado ?? this.creado,
     );
   }
@@ -1172,6 +1215,9 @@ class CursosCompanion extends UpdateCompanion<Curso> {
     if (tutorCelular.present) {
       map['tutor_celular'] = Variable<String>(tutorCelular.value);
     }
+    if (anio.present) {
+      map['anio'] = Variable<int>(anio.value);
+    }
     if (creado.present) {
       map['creado'] = Variable<DateTime>(creado.value);
     }
@@ -1190,6 +1236,7 @@ class CursosCompanion extends UpdateCompanion<Curso> {
           ..write('area: $area, ')
           ..write('tutor: $tutor, ')
           ..write('tutorCelular: $tutorCelular, ')
+          ..write('anio: $anio, ')
           ..write('creado: $creado')
           ..write(')'))
         .toString();
@@ -9605,6 +9652,7 @@ typedef $$CursosTableCreateCompanionBuilder = CursosCompanion Function({
   Value<String?> area,
   Value<String?> tutor,
   Value<String?> tutorCelular,
+  Value<int?> anio,
   Value<DateTime> creado,
 });
 typedef $$CursosTableUpdateCompanionBuilder = CursosCompanion Function({
@@ -9617,6 +9665,7 @@ typedef $$CursosTableUpdateCompanionBuilder = CursosCompanion Function({
   Value<String?> area,
   Value<String?> tutor,
   Value<String?> tutorCelular,
+  Value<int?> anio,
   Value<DateTime> creado,
 });
 
@@ -9781,6 +9830,11 @@ class $$CursosTableFilterComposer extends Composer<_$KipuDb, $CursosTable> {
 
   ColumnFilters<String> get tutorCelular => $composableBuilder(
     column: $table.tutorCelular,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get anio => $composableBuilder(
+    column: $table.anio,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9986,6 +10040,11 @@ class $$CursosTableOrderingComposer extends Composer<_$KipuDb, $CursosTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get anio => $composableBuilder(
+    column: $table.anio,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get creado => $composableBuilder(
     column: $table.creado,
     builder: (column) => ColumnOrderings(column),
@@ -10048,6 +10107,9 @@ class $$CursosTableAnnotationComposer extends Composer<_$KipuDb, $CursosTable> {
     column: $table.tutorCelular,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get anio =>
+      $composableBuilder(column: $table.anio, builder: (column) => column);
 
   GeneratedColumn<DateTime> get creado =>
       $composableBuilder(column: $table.creado, builder: (column) => column);
@@ -10245,6 +10307,7 @@ class $$CursosTableTableManager
                 Value<String?> area = const Value.absent(),
                 Value<String?> tutor = const Value.absent(),
                 Value<String?> tutorCelular = const Value.absent(),
+                Value<int?> anio = const Value.absent(),
                 Value<DateTime> creado = const Value.absent(),
               }) => CursosCompanion(
                 id: id,
@@ -10256,6 +10319,7 @@ class $$CursosTableTableManager
                 area: area,
                 tutor: tutor,
                 tutorCelular: tutorCelular,
+                anio: anio,
                 creado: creado,
               ),
           createCompanionCallback:
@@ -10269,6 +10333,7 @@ class $$CursosTableTableManager
                 Value<String?> area = const Value.absent(),
                 Value<String?> tutor = const Value.absent(),
                 Value<String?> tutorCelular = const Value.absent(),
+                Value<int?> anio = const Value.absent(),
                 Value<DateTime> creado = const Value.absent(),
               }) => CursosCompanion.insert(
                 id: id,
@@ -10280,6 +10345,7 @@ class $$CursosTableTableManager
                 area: area,
                 tutor: tutor,
                 tutorCelular: tutorCelular,
+                anio: anio,
                 creado: creado,
               ),
           withReferenceMapper: (p0) => p0
