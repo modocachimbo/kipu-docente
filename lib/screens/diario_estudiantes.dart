@@ -20,13 +20,14 @@ import '../widgets/descarga.dart';
 import '../widgets/dictado.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/selector_color.dart' show KipuSegmentos;
-import '../widgets/ventana.dart' show AvisoError, preguntar;
+import '../widgets/ventana.dart' show AvisoError, elegirOpcion, preguntar;
 import 'cursos.dart' show confirmar;
 import 'diario.dart';
 import 'estudiantes.dart' show AvatarEstudiante;
 import 'reunion_exportar.dart';
 
 part 'aviso_familias.dart';
+part 'aviso_rapido.dart';
 part 'reunion.dart';
 
 String _nombre(Estudiante e) =>

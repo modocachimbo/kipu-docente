@@ -230,11 +230,8 @@ extension RegistroDb on KipuDb {
     int? periodo,
     String? desde,
     String? hasta,
-  }) =>
-      customSelect(
-        'SELECT 1',
-        readsFrom: {asistencias, registroNotas, registroColumnas, conductas},
-      ).watch().asyncMap((_) async {
+  }) => alCambiar({asistencias, registroNotas, registroColumnas, conductas})
+      .asyncMap((_) async {
         bool enRango(String f) =>
             (desde == null || f.compareTo(desde) >= 0) &&
             (hasta == null || f.compareTo(hasta) <= 0);
@@ -324,6 +321,7 @@ class ResumenFicha {
         .toStringAsFixed(1)
         .replaceAll('.', ',');
   }
+
   final List<Conducta> conductas;
 
   /// Nota final de cada periodo que ya la tiene.
