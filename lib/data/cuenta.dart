@@ -17,7 +17,7 @@ const clavePlan = 'plan';
 
 /// Versión de los Términos y la Política de privacidad que aceptó el docente.
 const claveLegal = 'legal_aceptado';
-const versionLegal = '2026-12-25';
+const versionLegal = '2027-01-01';
 
 /// Cobros con Google Play. Mientras sea false, Kipu es gratis: no se piden
 /// planes ni hay prueba de 7 días, y se esconden las pantallas de compra.

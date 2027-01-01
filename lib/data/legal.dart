@@ -16,7 +16,7 @@ const urlTerminos = 'https://modocachimbo.github.io/kipu-docente/terminos.html';
 const urlBorrarCuenta =
     'https://modocachimbo.github.io/kipu-docente/borrar-cuenta.html';
 
-const actualizacionLegal = '25 de diciembre de 2026';
+const actualizacionLegal = '1 de enero de 2027';
 
 class SeccionLegal {
   final String titulo;
@@ -46,6 +46,10 @@ const politicaPrivacidad = DocumentoLegal(
           'de esa cuenta. Kipu no publica nada ni ve tus contactos.',
       'Datos que tú registras: colegios, cursos, estudiantes, asistencia, '
           'notas, comentarios, horario, planificación y tu diario.',
+      'Si usas el botón Dictar, el micrófono se activa solo mientras dictas. '
+          'El servicio de voz de tu celular o navegador (por ejemplo, el de '
+          'Google) convierte tu voz en texto, con su propia política de '
+          'privacidad. Kipu no graba ni guarda el audio.',
       'Kipu es gratis por ahora. Si más adelante hay planes de pago, los '
           'cobrará Google Play; Kipu no verá ni guardará los datos de tu '
           'tarjeta.',

@@ -16,6 +16,7 @@ import '../main.dart' show db;
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
 import '../widgets/descarga.dart';
+import '../widgets/dictado.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/selector_color.dart' show KipuSegmentos;
 import 'cursos.dart' show confirmar;
@@ -501,6 +502,14 @@ class _EditorAnecdotaState extends State<_EditorAnecdota> {
             errorText: _error,
           ),
           onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
+        ),
+        const SizedBox(height: 8),
+        Dictado(
+          campo: _texto,
+          color: KipuColores.morado,
+          alCambiar: () {
             if (_error != null) setState(() => _error = null);
           },
         ),
