@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/aviso_familias.dart';
 import '../data/avisos.dart';
 import '../data/database.dart';
 import '../data/cuenta.dart' show CuentaDb;
@@ -19,11 +20,13 @@ import '../widgets/descarga.dart';
 import '../widgets/dictado.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/selector_color.dart' show KipuSegmentos;
+import '../widgets/ventana.dart' show AvisoError, preguntar;
 import 'cursos.dart' show confirmar;
 import 'diario.dart';
 import 'estudiantes.dart' show AvatarEstudiante;
 import 'reunion_exportar.dart';
 
+part 'aviso_familias.dart';
 part 'reunion.dart';
 
 String _nombre(Estudiante e) =>
