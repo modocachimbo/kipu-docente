@@ -47,6 +47,7 @@ enum KipuIcono {
   columna,
   chincheta,
   camara,
+  microfono,
   pegar,
   participa,
   corazon,
@@ -248,6 +249,9 @@ const _svg = <KipuIcono, String>{
 <path d="M4 8.5A2 2 0 0 1 6 6.5h2l1.5-2h5l1.5 2h2a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8.5Z" fill="R"/>
 <path d="M4 8.5A2 2 0 0 1 6 6.5h2l1.5-2h5l1.5 2h2a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8.5Z" stroke="T"/>
 <circle cx="12" cy="13" r="3.3" stroke="T"/>''',
+  KipuIcono.microfono: '''
+<rect x="9" y="3.5" width="6" height="11" rx="3" fill="R"/>
+<path d="M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3ZM5.8 11.5a6.2 6.2 0 0 0 12.4 0M12 17.7v3M9 20.7h6" stroke="T"/>''',
   KipuIcono.pegar: '''
 <rect x="5.5" y="5" width="13" height="16" rx="3" fill="R"/>
 <rect x="5.5" y="5" width="13" height="16" rx="3" stroke="T"/>

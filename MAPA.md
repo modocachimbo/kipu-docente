@@ -11,6 +11,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `lib/widgets/cuadrito.dart`: `colorSeccion`, `Cuadrito` (ícono en cuadrito de color) y `TituloSeccion` (título de pantalla con su cuadrito).
 - `lib/widgets/para_hoy.dart`: `PanelParaHoy`, ventana de la campanita de Inicio (cumpleaños y agenda de hoy en grupos, próximo evento resaltado, «Abrir Mi calendario»); `iconoTipoEvento`.
 - `lib/widgets/elegir_cumple.dart`: `elegirCumple` (día y mes, año opcional; `anioSinDar`), `textoCumple`.
+- `lib/widgets/dictado.dart`: `Dictado`, botón para dictar por voz en un cuadro de texto (conclusiones y anecdotario). Signos dichos y unión del texto en `lib/data/dictado.dart`; motor en `lib/data/voz/` (Android: plugin speech_to_text; web: propio). Capturas: `tool/capturas/dictado_test.dart`.
 - `lib/widgets/firma.dart`: `editarFirma` (dibujar o subir foto; PNG en ajuste `firma`), `VistaFirma`.
 
 ## Datos (lib/data)
@@ -81,7 +82,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 ## Web y Android
 - `web/index.html`: entrada web. `web/privacidad.html`, `terminos.html`, `borrar-cuenta.html`: generados por `dart run tool/legal_html.dart`.
 - `android/app/build.gradle.kts`: paquete, targetSdk ≥ 36 y llave (secretos KIPU_KEYSTORE_*).
-- `android/app/src/main/AndroidManifest.xml`: permisos (internet, notificaciones, alarmas exactas).
+- `android/app/src/main/AndroidManifest.xml`: permisos (internet, notificaciones, alarmas exactas, micrófono para dictar).
 
 ## Pruebas y herramientas
 - `test/*.dart`: pruebas por tema (calculo, respaldo, migracion, demo, reportes…). Se corren con `flutter test`.

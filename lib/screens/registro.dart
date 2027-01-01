@@ -31,6 +31,7 @@ import '../main.dart';
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
 import '../widgets/descarga.dart';
+import '../widgets/dictado.dart';
 import '../widgets/kipu_icono.dart';
 import '../widgets/selector_color.dart' show KipuSegmentos;
 import '../widgets/ventana.dart';

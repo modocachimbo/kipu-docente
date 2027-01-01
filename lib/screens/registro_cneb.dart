@@ -1991,7 +1991,15 @@ class _PonerLogroState extends State<_PonerLogro> {
                 : null,
           ),
         ),
-        const SizedBox(height: 10),
+        // La key cambia con el estudiante: el dictado de uno no pasa al otro.
+        Dictado(
+          key: ValueKey(('dictado', _e.id)),
+          campo: _campo,
+          color: tono,
+          maximo: maxConclusion,
+          alCambiar: () => setState(() {}),
+        ),
+        const SizedBox(height: 14),
         Row(
           children: [
             if (_i > 0) ...[
@@ -2393,6 +2401,12 @@ class _ConclusionesSalonState extends State<_ConclusionesSalon> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
+                ),
+                Dictado(
+                  campo: _campos[e.id]!,
+                  color: tono,
+                  maximo: maxConclusion,
+                  compacto: true,
                 ),
                 IconButton(
                   tooltip: 'Usar otro modelo',
