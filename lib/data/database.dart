@@ -569,6 +569,7 @@ class KipuDb extends _$KipuDb {
     'registro_modelo_': 'cursos',
     'conclusiones_cneb_': 'cursos',
     'refuerzo_curso_': 'cursos',
+    'aviso_familias_': 'cursos',
     'reunion_datos_': 'anecdotas',
   };
 

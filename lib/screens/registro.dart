@@ -40,6 +40,7 @@ import 'cursos.dart' show colorColegio, confirmar;
 import 'estudiantes.dart';
 import 'calculo_form.dart' show EditorCalculo, mostrarDesglose;
 import 'evaluacion.dart' show iconoDe, PantallaEvaluacion;
+import 'diario_estudiantes.dart' show avisarFamilias;
 import 'ficha_estudiante.dart' show abrirFicha;
 import 'instrumento_editor.dart' show evaluarConInstrumento;
 import 'refuerzo_exportar.dart';
@@ -381,6 +382,8 @@ class _RegistroCursoState extends State<RegistroCurso> {
 
     Future<void> accion(String v) => v == 'refuerzo'
         ? refuerzo()
+        : v == 'avisar'
+        ? avisarFamilias(context, cursoId: widget.datos.curso.id)
         : _accionRegistro(
       context,
       v,
@@ -2022,6 +2025,7 @@ const _opciones = <_Opcion>[
   ('estudiante', KipuIcono.secciones, 'Nuevo estudiante', ColorAccion.agregar),
   ('importar', KipuIcono.pegar, 'Importar estudiantes', ColorAccion.copiar),
   ('columnas', KipuIcono.copia, 'Importar columnas', ColorAccion.mover),
+  ('avisar', KipuIcono.whatsapp, 'Avisar a las familias', Color(0xFF25A35A)),
   ('equipos', KipuIcono.equipo, 'Equipos', Color(0xFF14AEEF)),
   ('modelo', KipuIcono.rubrica, 'Modelo de registro', Color(0xFF0FA47F)),
   ('colores', KipuIcono.paleta, 'Colores del registro', Color(0xFFC13BD9)),

@@ -67,6 +67,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `planificacion.dart`, `planificacion_unidad.dart`, `planificacion_exportar.dart`: vistas Año y Semana; ficha de la unidad; descargar. Capturas de descargas: `tool/capturas/descargas_test.dart`.
 - `diario.dart`, `diario_estudiantes.dart`: Mi diario (agenda, pendientes, anecdotario); evidencias por estudiante.
 - `reunion.dart` (part de `diario_estudiantes.dart`): reuniones con la familia: lista (`Reuniones`), las de un estudiante en su ficha (`ReunionesDe`) y ventana con Citación y Acta (`editarReunion`). Datos en `lib/data/reuniones.dart` (fila de Anecdotas + ajuste `reunion_datos_<id>`); PDF en `reunion_exportar.dart`. Capturas: `tool/capturas/reuniones_test.dart`.
+- `aviso_familias.dart` (part de `diario_estudiantes.dart`): `avisarFamilias`: el mismo aviso para un curso, familia por familia por WhatsApp (desde Mi diario › Reuniones y el botón + del registro). Plantillas y datos en `lib/data/aviso_familias.dart` (ajuste `aviso_familias_<cursoId>`). Capturas: `tool/capturas/aviso_familias_test.dart`.
 - `reportes.dart`, `reportes_exportar.dart`: reportes con gráficos; PDF/Excel.
 - `apoyo_exportar.dart`: PDF «Necesitan apoyo» por colegio, grado y sección (`pdfApoyo`, `criteriosApoyo`); la tarjeta está en Inicio y usa `enRiesgo` de Reportes.
 - `copias.dart`: Sincronizar: copias de seguridad y Google Drive (en la web sin Drive solo ofrece descargar). Capturas: `tool/capturas/copias_test.dart`.

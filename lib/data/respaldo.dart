@@ -135,6 +135,7 @@ void _anonimizar(Map<String, List<Map<String, Object?>>> tablas) {
     } else if (k.startsWith('nota_coment_') ||
         k.startsWith('conclusiones_cneb_') ||
         k.startsWith('refuerzo_curso_') ||
+        k.startsWith('aviso_familias_') ||
         k.startsWith('reunion_datos_')) {
       // Comentarios y conclusiones del docente sobre cada estudiante.
       a['valor'] = '{}';

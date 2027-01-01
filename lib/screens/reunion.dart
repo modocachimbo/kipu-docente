@@ -44,6 +44,14 @@ class ReunionesState extends State<Reuniones> with _FiltroPestana<Reuniones> {
           children: [
             _filtro(),
             const SizedBox(height: 12),
+            _TarjetaAviso(
+              () => avisarFamilias(
+                context,
+                cursoId: _curso,
+                colegioId: _colegioSel,
+              ),
+            ),
+            const SizedBox(height: 12),
             if (snap.hasData && lista.isEmpty)
               const _Vacio(
                 KipuIcono.familia,
