@@ -133,7 +133,8 @@ void _anonimizar(Map<String, List<Map<String, Object?>>> tablas) {
         k == 'cumple' || k == 'lugar' || k.startsWith('perfil')) {
       a['valor'] = '';
     } else if (k.startsWith('nota_coment_') ||
-        k.startsWith('conclusiones_cneb_')) {
+        k.startsWith('conclusiones_cneb_') ||
+        k.startsWith('refuerzo_curso_')) {
       // Comentarios y conclusiones del docente sobre cada estudiante.
       a['valor'] = '{}';
     } else if (k == claveModelosPropios) {

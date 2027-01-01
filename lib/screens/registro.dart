@@ -1,3 +1,4 @@
+import 'dart:async' show Timer;
 import 'dart:convert' show jsonEncode;
 import 'dart:math';
 
@@ -24,6 +25,7 @@ import '../data/modelos_conclusion.dart';
 import '../data/paises.dart';
 import '../data/registro.dart';
 import '../data/planificacion.dart' show capacidadesCneb;
+import '../data/refuerzo.dart';
 import '../data/registro_cneb.dart';
 import '../main.dart';
 import '../theme.dart';
@@ -39,10 +41,12 @@ import 'calculo_form.dart' show EditorCalculo, mostrarDesglose;
 import 'evaluacion.dart' show iconoDe, PantallaEvaluacion;
 import 'ficha_estudiante.dart' show abrirFicha;
 import 'instrumento_editor.dart' show evaluarConInstrumento;
+import 'refuerzo_exportar.dart';
 import 'registro_cneb_exportar.dart';
 import 'registro_exportar.dart';
 import 'shell.dart' show MenuCajon;
 
+part 'refuerzo.dart';
 part 'registro_cneb.dart';
 
 const _rojo = Color(0xFFC2334A);
@@ -311,7 +315,72 @@ class _RegistroCursoState extends State<RegistroCurso> {
       grupos: grupos,
     );
 
-    Future<void> accion(String v) => _accionRegistro(
+    Future<void> refuerzo([String? abierto]) {
+      final notaDe = _notaFinal(columnas, notas, configs, escalaDe);
+      final List<GrupoRefuerzo> l;
+      final Map<String, Color> tonos;
+      final bool hayNotas;
+      if (modelo.cneb) {
+        final d = _datosCneb(
+          columnas: columnas,
+          notas: notas,
+          configs: configs,
+          instrumentos: instrumentos,
+          escalas: escalas,
+          escalaDe: escalaDe,
+          modelo: modelo,
+          logrosAnio: logrosAnio,
+          conclusiones: conclusiones,
+        );
+        // Sin nivel puesto vale el que Kipu sugiere con las evidencias.
+        String? nivel(Competencia c, Estudiante e) =>
+            d.logro(c.id, e) ?? d.sugerir(c.id, e).valor;
+        l = gruposPorCompetencia(
+          competencias: d.comps,
+          codigos: d.codigos,
+          nivelEducativo: cur.nivel,
+          estudiantes: delPeriodo,
+          escala: d.escala,
+          nivel: nivel,
+        );
+        tonos = d.tonos;
+        hayNotas = d.comps.any((c) => delPeriodo.any((e) => nivel(c, e) != null));
+      } else {
+        final evaluaciones = [
+          for (final c in columnas)
+            if (!esAutomatica(c.tipo) &&
+                c.tipo != 'calculada' &&
+                configs[c.id]?.recupera == null)
+              c,
+        ];
+        l = gruposPorEvaluacion(
+          columnas: evaluaciones,
+          estudiantes: delPeriodo,
+          escalaDe: escalaDe,
+          nota: (c, e) => notaDe(c, e).$1,
+        );
+        tonos = {
+          for (final (i, g) in l.indexed)
+            g.id: _tonosComp[i % _tonosComp.length],
+        };
+        hayNotas = evaluaciones.any((c) => notas[c.id]?.isNotEmpty ?? false);
+      }
+      return _planRefuerzo(
+        context,
+        datos: widget.datos,
+        periodo: _periodo,
+        nombrePeriodo: nombrePeriodo(_periodo),
+        grupos: l,
+        tonos: tonos,
+        porCompetencia: modelo.cneb,
+        hayNotas: hayNotas,
+        abierto: abierto,
+      );
+    }
+
+    Future<void> accion(String v) => v == 'refuerzo'
+        ? refuerzo()
+        : _accionRegistro(
       context,
       v,
       datos: widget.datos,
@@ -466,6 +535,7 @@ class _RegistroCursoState extends State<RegistroCurso> {
     } else if (modelo.cneb) {
       cuerpo = _cuerpoCneb(
         context,
+        onRefuerzo: refuerzo,
         ancho: ancho,
         lista: lista,
         delPeriodo: delPeriodo,
@@ -553,49 +623,17 @@ class _RegistroCursoState extends State<RegistroCurso> {
     );
   }
 
-  /// La tabla por competencias del registro CNEB.
-  Widget _cuerpoCneb(
-    BuildContext context, {
-    required bool ancho,
-    required List<Estudiante> lista,
-    required List<Estudiante> delPeriodo,
-    required List<RegistroColumna> columnas,
-    required Map<int, Map<int, String>> notas,
-    required Map<int, (int, int)> conducta,
-    required ColoresRegistro colores,
-    required Map<String, Escala> escalas,
-    required String escalaDefecto,
-    required Escala? Function(RegistroColumna) escalaDe,
-    required Escala? letras,
-    required Map<int, Instrumento> instrumentos,
-    required Map<int, ConfigColumna> configs,
-    required Map<int, Map<int, String>> comentarios,
-    required List<GrupoEquipos> grupos,
-    required ModeloRegistro modelo,
-    required Map<int, PorCompetencia> logrosAnio,
-    required List<Periodo> periodos,
-    required PorCompetencia conclusiones,
-    required String nombrePeriodo,
-    required ValueChanged<String> onNueva,
-    required ValueChanged<Estudiante> onEstudiante,
-    required void Function(Estudiante, RegistroColumna) onCelda,
-  }) {
-    final huella = escalas.values.map((e) => jsonEncode(e.aJson())).join();
-    if (huella != _escalasLeidas) {
-      _escalasLeidas = huella;
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _leerConversion(escalas.values),
-      );
-    }
-    final comps = modelo.lista;
-    final salida = escalas[modelo.escala] ?? escalas.values.first;
-    final reparto = repartirPorCompetencia(comps, columnas, configs, instrumentos);
-    final evidencias = reparto.evidencias;
-
+  /// Nota que vale en una columna, con la recuperación, y si esta la cambió.
+  (String?, bool) Function(RegistroColumna, Estudiante) _notaFinal(
+    List<RegistroColumna> columnas,
+    Map<int, Map<int, String>> notas,
+    Map<int, ConfigColumna> configs,
+    Escala? Function(RegistroColumna) escalaDe,
+  ) {
     final recuperadaPor = <int, RegistroColumna>{
       for (final x in columnas) ?configs[x.id]?.recupera: x,
     };
-    (String?, bool) notaDe(RegistroColumna col, Estudiante e) {
+    return (RegistroColumna col, Estudiante e) {
       final v = notas[col.id]?[e.id];
       final rec = recuperadaPor[col.id];
       final esc = escalaDe(col);
@@ -607,12 +645,31 @@ class _RegistroCursoState extends State<RegistroCurso> {
         masAlta: configs[rec.id]?.recuperaMasAlta ?? true,
       );
       return (ef, ef != v);
-    }
+    };
+  }
 
+  /// Competencias, evidencias, niveles y sugerencias del periodo.
+  _DatosCneb _datosCneb({
+    required List<RegistroColumna> columnas,
+    required Map<int, Map<int, String>> notas,
+    required Map<int, ConfigColumna> configs,
+    required Map<int, Instrumento> instrumentos,
+    required Map<String, Escala> escalas,
+    required Escala? Function(RegistroColumna) escalaDe,
+    required ModeloRegistro modelo,
+    required Map<int, PorCompetencia> logrosAnio,
+    required PorCompetencia conclusiones,
+  }) {
+    final comps = modelo.lista;
+    final salida = escalas[modelo.escala] ?? escalas.values.first;
+    final reparto = repartirPorCompetencia(comps, columnas, configs, instrumentos);
+    final evidencias = reparto.evidencias;
+
+    final notaDe = _notaFinal(columnas, notas, configs, escalaDe);
     final delPeriodoLogros = logrosAnio[_periodo] ?? const <String, Map<int, String>>{};
     final visibles = modelo.visibles(_periodo, evidencias, delPeriodoLogros);
     final sugeridos = <(String, int), Desglose>{};
-    final datos = _DatosCneb(
+    return _DatosCneb(
       modelo: modelo,
       escala: salida,
       comps: visibles,
@@ -641,6 +698,58 @@ class _RegistroCursoState extends State<RegistroCurso> {
         tramos: _tramos[salida.id],
       ),
     );
+  }
+
+  /// La tabla por competencias del registro CNEB.
+  Widget _cuerpoCneb(
+    BuildContext context, {
+    required bool ancho,
+    required List<Estudiante> lista,
+    required List<Estudiante> delPeriodo,
+    required List<RegistroColumna> columnas,
+    required Map<int, Map<int, String>> notas,
+    required Map<int, (int, int)> conducta,
+    required ColoresRegistro colores,
+    required Map<String, Escala> escalas,
+    required String escalaDefecto,
+    required Escala? Function(RegistroColumna) escalaDe,
+    required Escala? letras,
+    required Map<int, Instrumento> instrumentos,
+    required Map<int, ConfigColumna> configs,
+    required Map<int, Map<int, String>> comentarios,
+    required List<GrupoEquipos> grupos,
+    required ModeloRegistro modelo,
+    required Map<int, PorCompetencia> logrosAnio,
+    required List<Periodo> periodos,
+    required PorCompetencia conclusiones,
+    required String nombrePeriodo,
+    required ValueChanged<String> onNueva,
+    required ValueChanged<String> onRefuerzo,
+    required ValueChanged<Estudiante> onEstudiante,
+    required void Function(Estudiante, RegistroColumna) onCelda,
+  }) {
+    final huella = escalas.values.map((e) => jsonEncode(e.aJson())).join();
+    if (huella != _escalasLeidas) {
+      _escalasLeidas = huella;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _leerConversion(escalas.values),
+      );
+    }
+    final comps = modelo.lista;
+    final reparto = repartirPorCompetencia(comps, columnas, configs, instrumentos);
+    final notaDe = _notaFinal(columnas, notas, configs, escalaDe);
+    final datos = _datosCneb(
+      columnas: columnas,
+      notas: notas,
+      configs: configs,
+      instrumentos: instrumentos,
+      escalas: escalas,
+      escalaDe: escalaDe,
+      modelo: modelo,
+      logrosAnio: logrosAnio,
+      conclusiones: conclusiones,
+    );
+    final visibles = datos.comps;
 
     return _TablaCneb(
       key: ValueKey(_periodo),
@@ -728,6 +837,7 @@ class _RegistroCursoState extends State<RegistroCurso> {
       ),
       onCompetencia: (comp) => _menuCompetencia(
         context,
+        onRefuerzo: () => onRefuerzo(comp.id),
         datos: datos,
         comp: comp,
         periodo: _periodo,
@@ -745,8 +855,8 @@ class _RegistroCursoState extends State<RegistroCurso> {
         ),
         // Sin notas ni niveles se puede quitar de la pantalla.
         onOcultar:
-            (evidencias[comp.id]?.isNotEmpty ?? false) ||
-                (delPeriodoLogros[comp.id]?.isNotEmpty ?? false)
+            (datos.columnas[comp.id]?.isNotEmpty ?? false) ||
+                (datos.logros[comp.id]?.isNotEmpty ?? false)
             ? null
             : () => db.guardarModeloRegistro(
                 _cursoId,
@@ -1907,6 +2017,7 @@ typedef _Opcion = (String accion, KipuIcono icono, String texto, Color color);
 const _opciones = <_Opcion>[
   ('columna', KipuIcono.columna, 'Nueva columna', ColorAccion.subir),
   ('azar', KipuIcono.dado, 'Alumno al azar', Color(0xFFFF3B7F)),
+  ('refuerzo', KipuIcono.diana, 'Plan de refuerzo', Color(0xFFF59E0B)),
   ('estudiante', KipuIcono.secciones, 'Nuevo estudiante', ColorAccion.agregar),
   ('importar', KipuIcono.pegar, 'Importar estudiantes', ColorAccion.copiar),
   ('columnas', KipuIcono.copia, 'Importar columnas', ColorAccion.mover),

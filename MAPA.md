@@ -57,6 +57,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `registro_exportar.dart`: registro a PDF/Excel.
 - `registro_cneb.dart` (part de `registro.dart`): modelo CNEB: tabla por competencias, nivel de logro, conclusión descriptiva y ventana «Modelo de registro». Datos en `lib/data/registro_cneb.dart` (sin tablas nuevas: ajustes + tabla Notas). Capturas: `tool/capturas/registro_cneb_test.dart`.
 - `lib/data/modelos_conclusion.dart`: modelos de conclusión descriptiva: 4 de Kipu por nivel y competencia, los del docente (ajuste `modelos_conclusion`) y su plantilla de Excel.
+- `refuerzo.dart` (part de `registro.dart`): ventana «Plan de refuerzo»: grupos por competencia (CNEB) o evaluación (libre) con meta y actividades editables. Datos y actividades sugeridas en `lib/data/refuerzo.dart` (ajuste `refuerzo_curso_<id>`); PDF en `refuerzo_exportar.dart`. Capturas: `tool/capturas/refuerzo_test.dart`.
 - `registro_cneb_exportar.dart`: registro CNEB a PDF/Excel (con hoja Resumen para el SIAGIE).
 - `calculo_form.dart`: editor de columnas calculadas.
 - `evaluacion.dart`, `instrumento_editor.dart`, `instrumento_pdf.dart`: evaluación con instrumentos; editor (rúbrica en tabla en PC y en tarjetas en el celular) y pantalla para evaluar; PDF. Capturas: `tool/capturas/instrumentos_test.dart`.
