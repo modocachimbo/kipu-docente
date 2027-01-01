@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -126,6 +128,24 @@ void main() {
     );
     expect(m['2026-08-04']!.minutos, 180);
     expect(m['2026-08-10']!.porConfirmar, isFalse);
+    // El feriado trae su motivo; 6 de agosto es nacional (Junín).
+    expect(m['2026-08-06']!.textoMotivo, 'Feriado: Batalla de Junín');
+    expect(m['2026-08-06']!.ausencia, isFalse); // jueves, sin clase
+    expect(m['2026-08-11']!.textoMotivo, 'Feriado: Aniversario');
+    expect(m['2026-08-11']!.ausencia, isTrue);
+    // Un motivo a mano deja de preguntar y una clase registrada manda.
+    await db.marcarTrabajo(
+      a,
+      '2026-08-17',
+      const MarcaDia(motivo: 'permiso', nota: 'Trámite'),
+    );
+    m = await ver(a);
+    expect(m['2026-08-17']!.porConfirmar, isFalse);
+    expect(m['2026-08-17']!.textoMotivo, 'Permiso: Trámite');
+    await db.marcarAsistencia(est, '2026-08-17', 'P');
+    m = await ver(a);
+    expect(m['2026-08-17']!.trabajado, isTrue);
+    expect(m['2026-08-17']!.motivo, isNull);
     // Quitar la marca vuelve a lo registrado.
     await db.marcarTrabajo(a, '2026-08-03', const MarcaDia());
     m = await ver(a);
@@ -138,5 +158,30 @@ void main() {
       docente: 'Lucía Ramos',
     );
     expect(pdf.length, greaterThan(1000));
+  });
+
+  test('el mes se actualiza al guardar un día', () async {
+    final db = KipuDb(NativeDatabase.memory());
+    addTearDown(db.close);
+    final a = await db
+        .into(db.colegios)
+        .insert(ColegiosCompanion.insert(nombre: 'A'));
+    // Otra pantalla mira otras tablas a la vez (antes tapaba los avisos).
+    final otra = db.verProximos(DateTime(2026, 8), 7).listen((_) {});
+    addTearDown(otra.cancel);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    final dias = StreamIterator(
+      db
+          .verDiasTrabajo(DateTime(2026, 8), DateTime(2026, 8, 31))
+          .map((m) => m[a]!.where((d) => d.trabajado).length),
+    );
+    addTearDown(dias.cancel);
+    await dias.moveNext();
+    expect(dias.current, 0);
+    for (final f in ['2026-08-03', '2026-08-04']) {
+      await db.marcarTrabajo(a, f, const MarcaDia(trabajo: true));
+      await dias.moveNext().timeout(const Duration(seconds: 3));
+    }
+    expect(dias.current, 2);
   });
 }

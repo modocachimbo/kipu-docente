@@ -168,10 +168,12 @@ class Eventos extends Table {
       text().withDefault(const Constant('tarea'))(); // tarea, cumple, reunion…
   /// Minutos antes para avisar (0 = a la hora); null = sin aviso.
   IntColumn get recordar => integer().nullable()();
+
   /// null = una vez · semanal · mensual · anual.
   TextColumn get repetir => text().nullable()();
   IntColumn get cursoId => integer().nullable()();
   TextColumn get detalle => text().nullable()();
+
   /// Colegio del evento; null = para todos (p. ej. un feriado nacional).
   IntColumn get colegioId => integer().nullable()();
 }
@@ -196,8 +198,9 @@ class Anecdotas extends Table {
   IntColumn get estudianteId =>
       integer().references(Estudiantes, #id, onDelete: KeyAction.cascade)();
   TextColumn get fecha => text()(); // yyyy-MM-dd
-  TextColumn get tipo =>
-      text().withDefault(const Constant('neutro'))(); // positivo, negativo, neutro
+  TextColumn get tipo => text().withDefault(
+    const Constant('neutro'),
+  )(); // positivo, negativo, neutro
   TextColumn get categoria => text().withDefault(const Constant('otro'))();
   TextColumn get texto => text()();
   BlobColumn get foto => blob().nullable()();
@@ -479,19 +482,20 @@ class KipuDb extends _$KipuDb {
       CustomExpression<int>(_sqlAnio, watchedTables: [ajustes, cursos]);
 
   /// Año activo y años que tienen cursos, del más nuevo al más antiguo.
-  Stream<({int activo, List<int> anios})> verAnios() => customSelect(
-    'SELECT $_sqlAnio AS activo, (SELECT GROUP_CONCAT(anio) FROM '
-    '(SELECT DISTINCT anio FROM cursos WHERE anio IS NOT NULL)) AS anios',
-    readsFrom: {ajustes, cursos},
-  ).watchSingle().map(
-    (f) => (
-      activo: f.read<int?>('activo') ?? DateTime.now().year,
-      anios: [
-        for (final a in (f.read<String?>('anios') ?? '').split(','))
-          ?int.tryParse(a),
-      ]..sort((a, b) => b - a),
-    ),
-  );
+  Stream<({int activo, List<int> anios})> verAnios() =>
+      customSelect(
+        'SELECT $_sqlAnio AS activo, (SELECT GROUP_CONCAT(anio) FROM '
+        '(SELECT DISTINCT anio FROM cursos WHERE anio IS NOT NULL)) AS anios',
+        readsFrom: {ajustes, cursos},
+      ).watchSingle().map(
+        (f) => (
+          activo: f.read<int?>('activo') ?? DateTime.now().year,
+          anios: [
+            for (final a in (f.read<String?>('anios') ?? '').split(','))
+              ?int.tryParse(a),
+          ]..sort((a, b) => b - a),
+        ),
+      );
 
   /// Los cursos de antes no tenían año (tampoco los de copias antiguas): van
   /// todos al que se estaba usando, para que no desaparezca ninguno.
@@ -586,7 +590,8 @@ class KipuDb extends _$KipuDb {
       };
     }
     final borrar = <String>[];
-    for (final MapEntry(key: prefijo, value: tabla) in _ajustesLigados.entries) {
+    for (final MapEntry(key: prefijo, value: tabla)
+        in _ajustesLigados.entries) {
       final filas = await (select(
         ajustes,
       )..where((a) => a.clave.like('$prefijo%'))).get();
@@ -635,7 +640,9 @@ class KipuDb extends _$KipuDb {
 
   /// Sin año, el curso va al que se está viendo.
   Future<int> crearCurso(CursosCompanion c) async => into(cursos).insert(
-    c.anio.present ? c : c.copyWith(anio: Value((await verAnios().first).activo)),
+    c.anio.present
+        ? c
+        : c.copyWith(anio: Value((await verAnios().first).activo)),
   );
 
   /// Datos rápidos de cada curso para sus tarjetas: % de asistencia,
@@ -900,6 +907,17 @@ class KipuDb extends _$KipuDb {
 
   // Horario
 
+  /// Avisa cada vez que cambia alguna de [tablas]. Los nombres van en la
+  /// consulta porque drift comparte los avisos de dos consultas con el mismo
+  /// texto aunque miren tablas distintas, y una pantalla no se actualizaba.
+  Stream<void> alCambiar(Set<ResultSetImplementation> tablas) {
+    final nombres = [for (final t in tablas) t.entityName]..sort();
+    return customSelect(
+      'SELECT 1 /* ${nombres.join(' ')} */',
+      readsFrom: tablas,
+    ).watch();
+  }
+
   /// Avisa al cambiar las clases o el año que se está viendo.
   Stream<void> _alCambiarHorario() => customSelect(
     'SELECT $_sqlAnio AS anio, (SELECT COUNT(*) FROM horarios) AS n',
@@ -908,36 +926,34 @@ class KipuDb extends _$KipuDb {
 
   Stream<List<(Horario, CursoConColegio)>> verClasesDelDia(int dia) =>
       _alCambiarHorario().asyncMap((_) async {
-            final lista =
-                await (select(horarios)
-                      ..where((h) => h.dia.equals(dia))
-                      ..orderBy([(h) => OrderingTerm.asc(h.inicio)]))
-                    .get();
-            final cursos = await verCursos().first;
-            return [
-              for (final h in lista)
-                for (final c in cursos.where((c) => c.curso.id == h.cursoId))
-                  (h, c),
-            ];
-          });
+        final lista =
+            await (select(horarios)
+                  ..where((h) => h.dia.equals(dia))
+                  ..orderBy([(h) => OrderingTerm.asc(h.inicio)]))
+                .get();
+        final cursos = await verCursos().first;
+        return [
+          for (final h in lista)
+            for (final c in cursos.where((c) => c.curso.id == h.cursoId))
+              (h, c),
+        ];
+      });
 
   /// Todas las clases de la semana, con su curso y colegio.
   Stream<List<(Horario, CursoConColegio)>> verHorario() =>
       _alCambiarHorario().asyncMap((_) async {
-            final lista =
-                await (select(horarios)..orderBy([
-                      (h) => OrderingTerm.asc(h.dia),
-                      (h) => OrderingTerm.asc(h.inicio),
-                    ]))
-                    .get();
-            final cursos = {
-              for (final c in await verCursos().first) c.curso.id: c,
-            };
-            return [
-              for (final h in lista)
-                if (cursos[h.cursoId] case final c?) (h, c),
-            ];
-          });
+        final lista =
+            await (select(horarios)..orderBy([
+                  (h) => OrderingTerm.asc(h.dia),
+                  (h) => OrderingTerm.asc(h.inicio),
+                ]))
+                .get();
+        final cursos = {for (final c in await verCursos().first) c.curso.id: c};
+        return [
+          for (final h in lista)
+            if (cursos[h.cursoId] case final c?) (h, c),
+        ];
+      });
 
   Stream<List<Franja>> verFranjas() =>
       (select(franjas)..orderBy([(f) => OrderingTerm.asc(f.inicio)])).watch();
@@ -1027,10 +1043,7 @@ class KipuDb extends _$KipuDb {
   /// Eventos del día y, al inicio, los cumpleaños de los estudiantes (salen
   /// solos de su fecha de nacimiento, cada año).
   Stream<List<Evento>> verEventos(String fecha) {
-    return customSelect(
-      'SELECT 1',
-      readsFrom: {eventos, estudiantes, cursos},
-    ).watch().asyncMap((_) async {
+    return alCambiar({eventos, estudiantes, cursos}).asyncMap((_) async {
       final cumples = await _cumpleanos(fecha.substring(5));
       return [
         for (final (e, c) in cumples)
@@ -1059,72 +1072,70 @@ class KipuDb extends _$KipuDb {
 
   Future<List<(Estudiante, Curso)>> _cumpleanos(String mesDia) async {
     final q =
-        select(estudiantes).join([
-          innerJoin(cursos, cursos.id.equalsExp(estudiantes.cursoId)),
-        ])..where(
-          estudiantes.nacimiento.like('%-$mesDia') &
-              estudiantes.hasta.isNull() &
-              cursos.anio.equalsExp(anioVisible),
-        );
+        select(estudiantes)
+            .join([innerJoin(cursos, cursos.id.equalsExp(estudiantes.cursoId))])
+          ..where(
+            estudiantes.nacimiento.like('%-$mesDia') &
+                estudiantes.hasta.isNull() &
+                cursos.anio.equalsExp(anioVisible),
+          );
     return [
       for (final r in await q.get())
         (r.readTable(estudiantes), r.readTable(cursos)),
     ];
   }
 
-  Stream<Set<String>> verFechasConEventos(String desde, String hasta) =>
-      customSelect(
-        'SELECT 1',
-        readsFrom: {eventos, estudiantes},
-      ).watch().asyncMap((_) async {
-        final fechas = {
-          for (final r
-              in await (selectOnly(eventos, distinct: true)
-                    ..addColumns([eventos.fecha])
-                    ..where(eventos.fecha.isBetweenValues(desde, hasta)))
-                  .get())
-            r.read(eventos.fecha)!,
-        };
-        // Los que se repiten (cada semana, mes o año).
-        final repetidos = await (select(eventos)
-              ..where(
-                (e) =>
-                    e.repetir.isNotNull() &
-                    e.fecha.isSmallerOrEqualValue(hasta),
-              ))
+  Stream<Set<String>> verFechasConEventos(
+    String desde,
+    String hasta,
+  ) => alCambiar({eventos, estudiantes}).asyncMap((_) async {
+    final fechas = {
+      for (final r
+          in await (selectOnly(eventos, distinct: true)
+                ..addColumns([eventos.fecha])
+                ..where(eventos.fecha.isBetweenValues(desde, hasta)))
+              .get())
+        r.read(eventos.fecha)!,
+    };
+    // Los que se repiten (cada semana, mes o año).
+    final repetidos =
+        await (select(eventos)..where(
+              (e) =>
+                  e.repetir.isNotNull() & e.fecha.isSmallerOrEqualValue(hasta),
+            ))
             .get();
-        final cumples = {
-          for (final r
-              in await (selectOnly(estudiantes).join([
-                      innerJoin(
-                        cursos,
-                        cursos.id.equalsExp(estudiantes.cursoId),
-                        useColumns: false,
-                      ),
-                    ])
-                    ..addColumns([estudiantes.nacimiento])
-                    ..where(
-                      estudiantes.nacimiento.isNotNull() &
-                          estudiantes.hasta.isNull() &
-                          cursos.anio.equalsExp(anioVisible),
-                    ))
-                  .get())
-            r.read(estudiantes.nacimiento)!.substring(5),
-        };
-        for (
-          var d = DateTime.parse(desde);
-          !d.isAfter(DateTime.parse(hasta));
-          d = d.add(const Duration(days: 1))
-        ) {
-          final k =
-              '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-          if (cumples.contains(k.substring(5))) fechas.add(k);
-          if (repetidos.any((e) => ocurreEl(e.fecha, e.repetir, k))) {
-            fechas.add(k);
-          }
-        }
-        return fechas;
-      });
+    final cumples = {
+      for (final r
+          in await (selectOnly(estudiantes).join([
+                  innerJoin(
+                    cursos,
+                    cursos.id.equalsExp(estudiantes.cursoId),
+                    useColumns: false,
+                  ),
+                ])
+                ..addColumns([estudiantes.nacimiento])
+                ..where(
+                  estudiantes.nacimiento.isNotNull() &
+                      estudiantes.hasta.isNull() &
+                      cursos.anio.equalsExp(anioVisible),
+                ))
+              .get())
+        r.read(estudiantes.nacimiento)!.substring(5),
+    };
+    for (
+      var d = DateTime.parse(desde);
+      !d.isAfter(DateTime.parse(hasta));
+      d = d.add(const Duration(days: 1))
+    ) {
+      final k =
+          '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      if (cumples.contains(k.substring(5))) fechas.add(k);
+      if (repetidos.any((e) => ocurreEl(e.fecha, e.repetir, k))) {
+        fechas.add(k);
+      }
+    }
+    return fechas;
+  });
 
   // Búsqueda
 

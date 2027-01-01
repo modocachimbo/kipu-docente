@@ -140,13 +140,39 @@ void main() {
       ))![c.colegio.id]!;
       expect(l[9].trabajado, isTrue);
       expect(l[9].minutos, 210);
+      // Diciembre: feriados solos y un permiso a mano.
+      await t.ensureVisible(find.byTooltip('Mes siguiente'));
+      await tocar(t, find.byTooltip('Mes siguiente'));
+      await tocar(t, find.text('10').first);
+      await tocar(t, find.text('No trabajé'));
+      await tocar(t, find.text('Permiso'));
+      await t.enterText(find.byKey(Key('nota-${c.colegio.id}')), 'Trámite');
+      await esperar(t, 2);
+      await foto(t, 'motivo-$n');
+      await tocar(t, find.text('Guardar'));
+      await esperar(t, 16);
+      await t.ensureVisible(find.byTooltip('Mes siguiente'));
+      await esperar(t, 2);
+      // La pantalla se actualiza sola al guardar.
+      // (En 320 px el resumen queda más abajo.)
+      if (n != 'angosto') {
+        expect(find.textContaining('9 días'), findsOneWidget);
+      }
+      await foto(t, 'feriados-$n');
+      final dic = (await t.runAsync(
+        () => app.db
+            .verDiasTrabajo(DateTime(2026, 12), DateTime(2026, 12, 31))
+            .first,
+      ))![c.colegio.id]!;
+      expect(dic[7].motivo, 'feriado');
+      expect(dic[9].textoMotivo, 'Permiso: Trámite');
       if (n == 'pc') {
         await t.runAsync(() async {
           File('/tmp/trabajo.pdf').writeAsBytesSync(
             await pdfDiasTrabajo(
               colegio: c.colegio.nombre,
-              mes: DateTime(2026, 11),
-              dias: l,
+              mes: DateTime(2026, 12),
+              dias: dic,
               docente: 'Lucía Ramos',
             ),
           );

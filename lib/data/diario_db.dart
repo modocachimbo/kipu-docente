@@ -124,59 +124,59 @@ extension DiarioDb on KipuDb {
 
   /// Días del rango con algo en la agenda: {fecha: colegios}. null en el
   /// conjunto = evento para todos los colegios.
-  Stream<Map<String, Set<int?>>> verMarcas(String desde, String hasta) =>
-      customSelect(
-        'SELECT 1',
-        readsFrom: {eventos, estudiantes, cursos},
-      ).watch().asyncMap((_) async {
-        final r = <String, Set<int?>>{};
-        final evs = await (select(eventos)
-              ..where(
-                (e) =>
-                    e.fecha.isBetweenValues(desde, hasta) |
-                    (e.repetir.isNotNull() &
-                        e.fecha.isSmallerOrEqualValue(hasta)),
-              ))
+  Stream<Map<String, Set<int?>>> verMarcas(
+    String desde,
+    String hasta,
+  ) => alCambiar({eventos, estudiantes, cursos}).asyncMap((_) async {
+    final r = <String, Set<int?>>{};
+    final evs =
+        await (select(eventos)..where(
+              (e) =>
+                  e.fecha.isBetweenValues(desde, hasta) |
+                  (e.repetir.isNotNull() &
+                      e.fecha.isSmallerOrEqualValue(hasta)),
+            ))
             .get();
-        final cumples = await estudiantesConCumple();
-        final cursosColegio = {
-          for (final c in await select(cursos).get()) c.id: c.colegioId,
-        };
-        for (
-          var d = DateTime.parse(desde);
-          !d.isAfter(DateTime.parse(hasta));
-          d = DateTime(d.year, d.month, d.day + 1)
-        ) {
-          final k =
-              '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-          for (final e in evs) {
-            if (ocurreEl(e.fecha, e.repetir, k)) {
-              (r[k] ??= {}).add(
-                e.colegioId ?? (e.cursoId == null ? null : cursosColegio[e.cursoId]),
-              );
-            }
-          }
-          for (final (e, c) in cumples) {
-            if (e.nacimiento!.length >= 10 &&
-                e.nacimiento!.substring(5) == k.substring(5)) {
-              (r[k] ??= {}).add(c.colegioId);
-            }
-          }
+    final cumples = await estudiantesConCumple();
+    final cursosColegio = {
+      for (final c in await select(cursos).get()) c.id: c.colegioId,
+    };
+    for (
+      var d = DateTime.parse(desde);
+      !d.isAfter(DateTime.parse(hasta));
+      d = DateTime(d.year, d.month, d.day + 1)
+    ) {
+      final k =
+          '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      for (final e in evs) {
+        if (ocurreEl(e.fecha, e.repetir, k)) {
+          (r[k] ??= {}).add(
+            e.colegioId ??
+                (e.cursoId == null ? null : cursosColegio[e.cursoId]),
+          );
         }
-        return r;
-      });
+      }
+      for (final (e, c) in cumples) {
+        if (e.nacimiento!.length >= 10 &&
+            e.nacimiento!.substring(5) == k.substring(5)) {
+          (r[k] ??= {}).add(c.colegioId);
+        }
+      }
+    }
+    return r;
+  });
 
   /// Lo que viene en los próximos días (sin contar hoy), en orden:
   /// (fecha, evento, colegio). Incluye los cumpleaños de los estudiantes.
-  Stream<List<(String, Evento, int?)>> verProximos(DateTime desde, int dias) =>
-      customSelect(
-        'SELECT 1',
-        readsFrom: {eventos, estudiantes, cursos},
-      ).watch().asyncMap((_) async {
-        String clave(DateTime d) =>
-            '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-        final hasta = clave(DateTime(desde.year, desde.month, desde.day + dias));
-        final evs = await (select(eventos)
+  Stream<List<(String, Evento, int?)>> verProximos(
+    DateTime desde,
+    int dias,
+  ) => alCambiar({eventos, estudiantes, cursos}).asyncMap((_) async {
+    String clave(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    final hasta = clave(DateTime(desde.year, desde.month, desde.day + dias));
+    final evs =
+        await (select(eventos)
               ..where(
                 (e) =>
                     e.fecha.isBetweenValues(clave(desde), hasta) |
@@ -185,44 +185,44 @@ extension DiarioDb on KipuDb {
               )
               ..orderBy([(e) => OrderingTerm.asc(e.hora)]))
             .get();
-        final cumples = await estudiantesConCumple();
-        final cursosColegio = {
-          for (final c in await select(cursos).get()) c.id: c.colegioId,
-        };
-        final r = <(String, Evento, int?)>[];
-        for (var i = 1; i <= dias; i++) {
-          final k = clave(DateTime(desde.year, desde.month, desde.day + i));
-          for (final (e, c) in cumples) {
-            if (e.nacimiento!.length >= 10 &&
-                e.nacimiento!.substring(5) == k.substring(5)) {
-              r.add((
-                k,
-                Evento(
-                  id: -e.id,
-                  fecha: k,
-                  titulo:
-                      '${e.apellidos.split(' ').first} ${e.nombres.split(' ').first}',
-                  etiqueta: '${c.grado} ${c.seccion} · ${c.nombre}',
-                  tipo: 'cumple',
-                  colegioId: c.colegioId,
-                ),
-                c.colegioId,
-              ));
-            }
-          }
-          for (final e in evs) {
-            if (ocurreEl(e.fecha, e.repetir, k)) {
-              r.add((
-                k,
-                e,
-                e.colegioId ??
-                    (e.cursoId == null ? null : cursosColegio[e.cursoId]),
-              ));
-            }
-          }
+    final cumples = await estudiantesConCumple();
+    final cursosColegio = {
+      for (final c in await select(cursos).get()) c.id: c.colegioId,
+    };
+    final r = <(String, Evento, int?)>[];
+    for (var i = 1; i <= dias; i++) {
+      final k = clave(DateTime(desde.year, desde.month, desde.day + i));
+      for (final (e, c) in cumples) {
+        if (e.nacimiento!.length >= 10 &&
+            e.nacimiento!.substring(5) == k.substring(5)) {
+          r.add((
+            k,
+            Evento(
+              id: -e.id,
+              fecha: k,
+              titulo:
+                  '${e.apellidos.split(' ').first} ${e.nombres.split(' ').first}',
+              etiqueta: '${c.grado} ${c.seccion} · ${c.nombre}',
+              tipo: 'cumple',
+              colegioId: c.colegioId,
+            ),
+            c.colegioId,
+          ));
         }
-        return r;
-      });
+      }
+      for (final e in evs) {
+        if (ocurreEl(e.fecha, e.repetir, k)) {
+          r.add((
+            k,
+            e,
+            e.colegioId ??
+                (e.cursoId == null ? null : cursosColegio[e.cursoId]),
+          ));
+        }
+      }
+    }
+    return r;
+  });
 
   // Pendientes
 
@@ -280,13 +280,13 @@ extension DiarioDb on KipuDb {
 
   Future<List<(Estudiante, Curso)>> estudiantesConCumple() async {
     final q =
-        select(estudiantes).join([
-          innerJoin(cursos, cursos.id.equalsExp(estudiantes.cursoId)),
-        ])..where(
-          estudiantes.nacimiento.isNotNull() &
-              estudiantes.hasta.isNull() &
-              cursos.anio.equalsExp(anioVisible),
-        );
+        select(estudiantes)
+            .join([innerJoin(cursos, cursos.id.equalsExp(estudiantes.cursoId))])
+          ..where(
+            estudiantes.nacimiento.isNotNull() &
+                estudiantes.hasta.isNull() &
+                cursos.anio.equalsExp(anioVisible),
+          );
     return [
       for (final r in await q.get())
         (r.readTable(estudiantes), r.readTable(cursos)),
@@ -335,7 +335,8 @@ extension DiarioEstudiantesDb on KipuDb {
         ? anecdotas.categoria.equals('reunion')
         : anecdotas.categoria.equals('reunion').not();
     if (cursoId != null) w = w & estudiantes.cursoId.equals(cursoId);
-    if (estudianteId != null) w = w & anecdotas.estudianteId.equals(estudianteId);
+    if (estudianteId != null)
+      w = w & anecdotas.estudianteId.equals(estudianteId);
     if (cursoId == null && estudianteId == null) {
       w = w & cursos.anio.equalsExp(anioVisible);
     }
@@ -348,7 +349,11 @@ extension DiarioEstudiantesDb on KipuDb {
     return q.watch().map(
       (filas) => [
         for (final r in filas)
-          (r.readTable(anecdotas), r.readTable(estudiantes), r.readTable(cursos)),
+          (
+            r.readTable(anecdotas),
+            r.readTable(estudiantes),
+            r.readTable(cursos),
+          ),
       ],
     );
   }
@@ -367,9 +372,8 @@ extension DiarioEstudiantesDb on KipuDb {
   // Diario de clase
 
   Stream<List<(ClaseDiario, Curso)>> verClasesDiario({int? cursoId}) {
-    final q = select(clasesDiario).join([
-      innerJoin(cursos, cursos.id.equalsExp(clasesDiario.cursoId)),
-    ]);
+    final q = select(clasesDiario)
+        .join([innerJoin(cursos, cursos.id.equalsExp(clasesDiario.cursoId))]);
     q.where(
       cursoId != null
           ? clasesDiario.cursoId.equals(cursoId)
@@ -394,8 +398,9 @@ extension DiarioEstudiantesDb on KipuDb {
 
   Future<int> guardarClaseDiario(ClasesDiarioCompanion c) async {
     if (c.id.present) {
-      await (update(clasesDiario)..where((x) => x.id.equals(c.id.value)))
-          .write(c);
+      await (update(
+        clasesDiario,
+      )..where((x) => x.id.equals(c.id.value))).write(c);
       return c.id.value;
     }
     return into(clasesDiario).insert(c);

@@ -5,6 +5,11 @@ part of 'diario.dart';
 
 const _tonoTrabajo = Color(0xFF0E9AA7);
 const _porConfirmar = Color(0xFFE9A23B);
+const _rojoFeriado = Color(0xFFE5484D);
+
+/// Color de un motivo: rojo el feriado, morado los demás.
+Color _colorMotivo(String? m) =>
+    m == 'feriado' ? _rojoFeriado : KipuColores.morado;
 
 class DiasTrabajo extends StatefulWidget {
   const DiasTrabajo({super.key});
@@ -124,6 +129,13 @@ class DiasTrabajoState extends State<DiasTrabajo> {
       ];
       final falta = trabajados.isEmpty && en.any((x) => x.$2.porConfirmar);
       final lleno = trabajados.isNotEmpty;
+      final motivos = {
+        if (!lleno && !falta)
+          for (final x in en) ?x.$2.motivo,
+      };
+      final motivo = motivos.contains('feriado')
+          ? 'feriado'
+          : motivos.firstOrNull;
       return Padding(
         padding: const EdgeInsets.all(2),
         child: Semantics(
@@ -132,12 +144,14 @@ class DiasTrabajoState extends State<DiasTrabajo> {
               ? 'Trabajado'
               : falta
               ? 'Por confirmar'
-              : null,
+              : motivosTrabajo[motivo],
           child: Material(
             color: lleno
                 ? _tonoTrabajo
                 : falta
                 ? Color.lerp(_porConfirmar, Colors.white, .8)
+                : motivo != null
+                ? Color.lerp(_colorMotivo(motivo), Colors.white, .84)
                 : Colors.transparent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -160,11 +174,15 @@ class DiasTrabajoState extends State<DiasTrabajo> {
                       '$n',
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight: lleno ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: lleno || motivo != null
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                         color: lleno
                             ? Colors.white
                             : falta
                             ? const Color(0xFF8A5A0B)
+                            : motivo != null
+                            ? Color.lerp(_colorMotivo(motivo), Colors.black, .2)
                             : d.weekday > 5
                             ? KipuColores.gris
                             : KipuColores.tinta,
@@ -299,11 +317,17 @@ class DiasTrabajoState extends State<DiasTrabajo> {
                 Color.lerp(_porConfirmar, Colors.white, .6)!,
                 'Tenías clase y no hay registro',
               ),
+              leyenda(Color.lerp(_rojoFeriado, Colors.white, .5)!, 'Feriado'),
+              leyenda(
+                Color.lerp(KipuColores.morado, Colors.white, .5)!,
+                'No trabajaste',
+              ),
             ],
           ),
           const SizedBox(height: 8),
           const Text(
-            'Se marca solo al tomar asistencia. Toca un día para cambiarlo.',
+            'Se marca solo al tomar asistencia, y los feriados también. Toca '
+            'un día para cambiarlo o poner el motivo.',
             style: TextStyle(fontSize: 12.5, color: KipuColores.gris),
           ),
         ],
@@ -354,6 +378,10 @@ class _ResumenTrabajo extends StatelessWidget {
     ];
     final minutos = l.fold(0, (s, d) => s + d.minutos);
     final faltan = dias.where((d) => d.porConfirmar).length;
+    final ausencias = [
+      for (final d in dias)
+        if (d.ausencia) d,
+    ];
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -438,6 +466,43 @@ class _ResumenTrabajo extends StatelessWidget {
               ],
             ),
           ],
+          if (ausencias.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'No trabajados',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: KipuColores.gris,
+              ),
+            ),
+            for (final d in ausencias)
+              Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: DateFormat(
+                          'EEE d',
+                          'es_PE',
+                        ).format(DateTime.parse(d.fecha)).replaceAll('.', ''),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: Color.lerp(
+                            _colorMotivo(d.motivo),
+                            Colors.black,
+                            .2,
+                          ),
+                        ),
+                      ),
+                      TextSpan(text: '  ${d.textoMotivo}'),
+                    ],
+                  ),
+                  style: const TextStyle(fontSize: 13.5),
+                ),
+              ),
+          ],
           if (faltan > 0) ...[
             const SizedBox(height: 10),
             Text(
@@ -508,6 +573,7 @@ class _EditarDia extends StatefulWidget {
 class _EditarDiaState extends State<_EditarDia> {
   Map<int, DiaTrabajo>? _dias;
   final _trabajo = <int, bool>{};
+  final _motivo = <int, String?>{};
   final _horas = <int, TextEditingController>{};
   final _notas = <int, TextEditingController>{};
   final _errores = <int>{};
@@ -534,6 +600,7 @@ class _EditarDiaState extends State<_EditarDia> {
       _dias = {for (final c in widget.colegios) c.id: ?r[c.id]?.firstOrNull};
       for (final MapEntry(key: id, value: d) in _dias!.entries) {
         _trabajo[id] = d.trabajado;
+        _motivo[id] = d.marca.motivo ?? (d.feriado == null ? null : 'feriado');
         final m = d.marca.minutos ?? d.minutosHorario;
         _horas[id] = TextEditingController(text: m == 0 ? '' : _reloj(m));
         _notas[id] = TextEditingController(text: d.marca.nota);
@@ -552,7 +619,9 @@ class _EditarDiaState extends State<_EditarDia> {
       final t = _horas[id]!.text.trim();
       final m = t.isEmpty ? null : leerHoras(t);
       if (si && t.isNotEmpty && m == null) _errores.add(id);
+      final deFeriado = d.feriado != null && _motivo[id] == 'feriado';
       nuevas[id] = MarcaDia(
+        motivo: si || deFeriado ? null : _motivo[id],
         // Lo que coincide con la asistencia no se guarda. Un «no» se guarda
         // si había clase, para que deje de preguntar.
         trabajo: si != d.registrado || (!si && d.minutosHorario > 0)
@@ -578,6 +647,7 @@ class _EditarDiaState extends State<_EditarDia> {
                 trabajo: d.marca.trabajo,
                 minutos: m.minutos,
                 nota: m.nota,
+                motivo: m.motivo,
               )
             : m,
       );
@@ -639,6 +709,28 @@ class _EditarDiaState extends State<_EditarDia> {
             style: TextStyle(fontSize: 12.5, color: KipuColores.gris),
           ),
         ),
+      if (d.feriado case final f?)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            'Feriado: $f',
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: _rojoFeriado,
+            ),
+          ),
+        ),
+      if (!si) ...[
+        const RotuloDiario('Motivo'),
+        ChipsDiario<String>(
+          opciones: [for (final e in motivosTrabajo.entries) (e.key, e.value)],
+          valor: _motivo[c.id] ?? '',
+          colorDe: _colorMotivo,
+          onCambio: (v) =>
+              setState(() => _motivo[c.id] = _motivo[c.id] == v ? null : v),
+        ),
+      ],
       const SizedBox(height: 10),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -667,9 +759,9 @@ class _EditarDiaState extends State<_EditarDia> {
               key: Key('nota-${c.id}'),
               controller: _notas[c.id],
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Nota (opcional)',
-                hintText: 'Reemplazo, reunión…',
+                hintText: si ? 'Reemplazo, reunión…' : 'Detalle del motivo',
               ),
             ),
           ),

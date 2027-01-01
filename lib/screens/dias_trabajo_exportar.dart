@@ -12,6 +12,9 @@ const _gris = PdfColor.fromInt(0xFF6E6A80);
 const _tono = PdfColor.fromInt(0xFF0E9AA7);
 const _linea = PdfColor.fromInt(0xFFE4E3EC);
 
+String _dia(String fecha) =>
+    DateFormat("EEEE d 'de' MMMM", 'es_PE').format(DateTime.parse(fecha));
+
 /// Los días trabajados de un mes en un colegio, para presentar o cobrar.
 Future<Uint8List> pdfDiasTrabajo({
   required String colegio,
@@ -33,6 +36,10 @@ Future<Uint8List> pdfDiasTrabajo({
   final l = [
     for (final d in dias)
       if (d.trabajado) d,
+  ];
+  final ausencias = [
+    for (final d in dias)
+      if (d.ausencia) d,
   ];
   final minutos = l.fold(0, (s, d) => s + d.minutos);
   final conHoras = minutos > 0;
@@ -105,12 +112,7 @@ Future<Uint8List> pdfDiasTrabajo({
               pw.TableRow(
                 children: [
                   celda('${i + 1}', centro: true),
-                  celda(
-                    DateFormat(
-                      "EEEE d 'de' MMMM",
-                      'es_PE',
-                    ).format(DateTime.parse(d.fecha)),
-                  ),
+                  celda(_dia(d.fecha)),
                   if (conHoras)
                     celda(d.minutos == 0 ? '-' : textoMinutos(d.minutos)),
                   if (conNotas) celda(d.marca.nota),
@@ -126,6 +128,21 @@ Future<Uint8List> pdfDiasTrabajo({
           ].join(' · '),
           style: pw.TextStyle(font: negrita, fontSize: 13, color: _tinta),
         ),
+        if (ausencias.isNotEmpty) ...[
+          pw.SizedBox(height: 16),
+          pw.Text(
+            'Días no trabajados',
+            style: pw.TextStyle(font: negrita, fontSize: 11, color: _tinta),
+          ),
+          for (final d in ausencias)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(top: 4),
+              child: pw.Text(
+                '${_dia(d.fecha)}: ${d.textoMotivo}',
+                style: const pw.TextStyle(fontSize: 9.5, color: _tinta),
+              ),
+            ),
+        ],
         pw.SizedBox(height: 40),
         pw.Align(
           alignment: pw.Alignment.centerRight,

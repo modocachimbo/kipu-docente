@@ -76,18 +76,14 @@ class Recordatorios {
     }
     // Cada cambio en la agenda, horario, pendientes o ajustes recalcula.
     _cambios = db
-        .customSelect(
-          'SELECT 1',
-          readsFrom: {
-            db.eventos,
-            db.horarios,
-            db.pendientes,
-            db.estudiantes,
-            db.ajustes,
-            db.colegios,
-          },
-        )
-        .watch()
+        .alCambiar({
+          db.eventos,
+          db.horarios,
+          db.pendientes,
+          db.estudiantes,
+          db.ajustes,
+          db.colegios,
+        })
         .listen((_) {
           _espera?.cancel();
           _espera = Timer(const Duration(seconds: 2), reprogramar);
@@ -106,9 +102,11 @@ class Recordatorios {
     if (!_listo) return false;
     try {
       if (_web) {
-        return _webPlugin?.permissionStatus == WebNotificationPermission.granted;
+        return _webPlugin?.permissionStatus ==
+            WebNotificationPermission.granted;
       }
-      if (_android) return await _androidPlugin?.areNotificationsEnabled() ?? false;
+      if (_android)
+        return await _androidPlugin?.areNotificationsEnabled() ?? false;
     } catch (_) {}
     return false;
   }
@@ -117,7 +115,8 @@ class Recordatorios {
   Future<bool> pedirPermiso() async {
     if (!_listo) return false;
     try {
-      if (_web) return await _webPlugin?.requestNotificationsPermission() ?? false;
+      if (_web)
+        return await _webPlugin?.requestNotificationsPermission() ?? false;
       if (_android) {
         return await _androidPlugin?.requestNotificationsPermission() ?? false;
       }
@@ -150,9 +149,7 @@ class Recordatorios {
   Future<DatosAvisos> _datos(KipuDb db) async {
     final anio = DateTime.now().year;
     return DatosAvisos(
-      colegios: {
-        for (final c in await db.verColegios().first) c.id: c.nombre,
-      },
+      colegios: {for (final c in await db.verColegios().first) c.id: c.nombre},
       eventos: await db.verTodosEventos().first,
       clases: await db.verHorario().first,
       cumples: await db.estudiantesConCumple(),

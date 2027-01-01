@@ -10,6 +10,17 @@ import 'paises.dart';
 /// y del diario de clases; lo puesto a mano manda y va en el ajuste
 /// `dias_trabajo_<colegioId>`: {fecha: marca}.
 
+/// Por qué no trabajó un día.
+const motivosTrabajo = {
+  'feriado': 'Feriado',
+  'descanso': 'Descanso',
+  'vacaciones': 'Vacaciones',
+  'permiso': 'Permiso',
+  'medico': 'Descanso médico',
+  'suspension': 'Clases suspendidas',
+  'otro': 'Otro',
+};
+
 /// Lo que el docente puso a mano en un día.
 class MarcaDia {
   /// true = trabajó, false = no trabajó, null = según la asistencia.
@@ -18,20 +29,26 @@ class MarcaDia {
   /// Minutos de clase; null = los de su horario.
   final int? minutos;
   final String nota;
-  const MarcaDia({this.trabajo, this.minutos, this.nota = ''});
 
-  bool get vacia => trabajo == null && minutos == null && nota.isEmpty;
+  /// Clave de [motivosTrabajo] si no trabajó; null = sin motivo.
+  final String? motivo;
+  const MarcaDia({this.trabajo, this.minutos, this.nota = '', this.motivo});
+
+  bool get vacia =>
+      trabajo == null && minutos == null && nota.isEmpty && motivo == null;
 
   Map<String, Object?> aJson() => {
     if (trabajo != null) 't': trabajo,
     if (minutos != null) 'm': minutos,
     if (nota.isNotEmpty) 'n': nota,
+    if (motivo != null) 'p': motivo,
   };
 
   factory MarcaDia.deJson(Map j) => MarcaDia(
     trabajo: j['t'] as bool?,
     minutos: (j['m'] as num?)?.toInt(),
     nota: j['n'] as String? ?? '',
+    motivo: motivosTrabajo.containsKey(j['p']) ? j['p'] as String : null,
   );
 }
 
@@ -42,6 +59,9 @@ class DiaTrabajo {
   final int minutosHorario;
   final MarcaDia marca;
 
+  /// Nombre del feriado (nacional o puesto en la Agenda), si lo es.
+  final String? feriado;
+
   /// Tenía clases en su horario, ya pasó y no hay nada registrado.
   final bool porConfirmar;
   const DiaTrabajo(
@@ -49,11 +69,32 @@ class DiaTrabajo {
     this.registrado = false,
     this.minutosHorario = 0,
     this.marca = const MarcaDia(),
+    this.feriado,
     this.porConfirmar = false,
   });
 
   bool get trabajado => marca.trabajo ?? registrado;
-  bool get aMano => marca.trabajo != null && marca.trabajo != registrado;
+
+  /// Clave del motivo por el que no trabajó. Un feriado lo trae solo.
+  String? get motivo =>
+      trabajado ? null : marca.motivo ?? (feriado == null ? null : 'feriado');
+
+  /// «Feriado: Navidad», «Permiso: trámite».
+  String get textoMotivo {
+    final detalle = marca.nota.isNotEmpty
+        ? marca.nota
+        : motivo == 'feriado'
+        ? feriado ?? ''
+        : '';
+    return [
+      if (motivo != null) motivosTrabajo[motivo]!,
+      if (detalle.isNotEmpty) detalle,
+    ].join(': ');
+  }
+
+  /// Va en la lista de días no trabajados: le tocaba clase o lo puso a mano.
+  bool get ausencia =>
+      motivo != null && (minutosHorario > 0 || marca.motivo != null);
   int get minutos => trabajado ? marca.minutos ?? minutosHorario : 0;
 }
 
@@ -111,19 +152,16 @@ extension DiasTrabajoDb on KipuDb {
     DateTime hasta, {
     DateTime? hoy,
   }) =>
-      customSelect(
-        'SELECT 1',
-        readsFrom: {
-          asistencias,
-          estudiantes,
-          cursos,
-          clasesDiario,
-          horarios,
-          eventos,
-          ajustes,
-          colegios,
-        },
-      ).watch().asyncMap(
+      alCambiar({
+        asistencias,
+        estudiantes,
+        cursos,
+        clasesDiario,
+        horarios,
+        eventos,
+        ajustes,
+        colegios,
+      }).asyncMap(
         (_) => _diasTrabajo(desde, hasta, claveFecha(hoy ?? DateTime.now())),
       );
 
@@ -179,6 +217,16 @@ extension DiasTrabajoDb on KipuDb {
         }
         final registrado = registrados.contains((col.id, f));
         final marca = marcas[f] ?? const MarcaDia();
+        final feriado =
+            nacionales[f] ??
+            feriados
+                .where(
+                  (e) =>
+                      (e.colegioId == null || e.colegioId == col.id) &&
+                      ocurreEl(e.fecha, e.repetir, f),
+                )
+                .firstOrNull
+                ?.titulo;
         // Solo dentro de un periodo con fechas: en vacaciones no se pregunta.
         final enClases = configs[d.year]!.periodos.any(
           (p) =>
@@ -193,18 +241,15 @@ extension DiasTrabajoDb on KipuDb {
             registrado: registrado,
             minutosHorario: minutos,
             marca: marca,
+            feriado: feriado,
             porConfirmar:
                 minutos > 0 &&
                 !registrado &&
                 marca.trabajo == null &&
+                marca.motivo == null &&
                 f.compareTo(hoy) < 0 &&
                 enClases &&
-                !nacionales.containsKey(f) &&
-                !feriados.any(
-                  (e) =>
-                      (e.colegioId == null || e.colegioId == col.id) &&
-                      ocurreEl(e.fecha, e.repetir, f),
-                ),
+                feriado == null,
           ),
         );
       }
