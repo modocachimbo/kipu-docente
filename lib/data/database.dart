@@ -569,6 +569,7 @@ class KipuDb extends _$KipuDb {
     'registro_modelo_': 'cursos',
     'conclusiones_cneb_': 'cursos',
     'refuerzo_curso_': 'cursos',
+    'reunion_datos_': 'anecdotas',
   };
 
   /// Borra los ajustes de columnas o colegios que ya no existen (por ejemplo,

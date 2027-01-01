@@ -65,6 +65,7 @@ Paquete Android: `pe.kipu.kipu`. Para una tarea, busca aquí el archivo, luego u
 - `horario.dart`, `horario_datos.dart`, `horario_exportar.dart`: horario semanal; filas; PDF.
 - `planificacion.dart`, `planificacion_unidad.dart`, `planificacion_exportar.dart`: vistas Año y Semana; ficha de la unidad; descargar. Capturas de descargas: `tool/capturas/descargas_test.dart`.
 - `diario.dart`, `diario_estudiantes.dart`: Mi diario (agenda, pendientes, anecdotario); evidencias por estudiante.
+- `reunion.dart` (part de `diario_estudiantes.dart`): reuniones con la familia: lista (`Reuniones`), las de un estudiante en su ficha (`ReunionesDe`) y ventana con Citación y Acta (`editarReunion`). Datos en `lib/data/reuniones.dart` (fila de Anecdotas + ajuste `reunion_datos_<id>`); PDF en `reunion_exportar.dart`. Capturas: `tool/capturas/reuniones_test.dart`.
 - `reportes.dart`, `reportes_exportar.dart`: reportes con gráficos; PDF/Excel.
 - `apoyo_exportar.dart`: PDF «Necesitan apoyo» por colegio, grado y sección (`pdfApoyo`, `criteriosApoyo`); la tarjeta está en Inicio y usa `enRiesgo` de Reportes.
 - `copias.dart`: Sincronizar: copias de seguridad y Google Drive (en la web sin Drive solo ofrece descargar). Capturas: `tool/capturas/copias_test.dart`.

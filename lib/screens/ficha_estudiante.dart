@@ -1,5 +1,5 @@
 import '../data/diario_db.dart' show AnecdotaCompleta, DiarioEstudiantesDb;
-import 'diario_estudiantes.dart' show TarjetaAnecdota, editarAnecdota;
+import 'diario_estudiantes.dart' show ReunionesDe, TarjetaAnecdota, editarAnecdota, editarReunion;
 import 'dart:math';
 
 import 'package:drift/drift.dart' show Value;
@@ -1470,6 +1470,19 @@ class _ResumenState extends State<_Resumen> {
             );
           },
         ),
+        // Citaciones y actas (Mi diario › Reuniones).
+        _Seccion(
+          t: t,
+          icono: KipuIcono.familia,
+          color: const Color(0xFFE84393),
+          titulo: 'Reuniones con la familia',
+          accion: _BotonAnotar(
+            color: const Color(0xFFE84393),
+            texto: 'Citar',
+            onTap: () => editarReunion(context, estudiante: f.e!),
+          ),
+        ),
+        ReunionesDe(f.e!),
       ],
     );
   }
@@ -1621,8 +1634,13 @@ class _PintaDona extends CustomPainter {
 /// «+ Anotar» con el fondo suave del color de su sección.
 class _BotonAnotar extends StatelessWidget {
   final Color color;
+  final String texto;
   final VoidCallback onTap;
-  const _BotonAnotar({required this.color, required this.onTap});
+  const _BotonAnotar({
+    required this.color,
+    this.texto = 'Anotar',
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1641,7 +1659,7 @@ class _BotonAnotar extends StatelessWidget {
               KipuIcon(KipuIcono.agregar, size: 15, color: tinta),
               const SizedBox(width: 6),
               Text(
-                'Anotar',
+                texto,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
