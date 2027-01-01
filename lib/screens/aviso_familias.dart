@@ -236,7 +236,7 @@ class _AvisoFamiliasState extends State<_AvisoFamilias> {
         runSpacing: 6,
         children: [
           for (final (boton, cuerpo) in plantillasAviso)
-            _chip(boton, () => _plantilla(cuerpo)),
+            _chipAviso(boton, () => _plantilla(cuerpo)),
         ],
       ),
       const SizedBox(height: 14),
@@ -265,13 +265,13 @@ class _AvisoFamiliasState extends State<_AvisoFamilias> {
         spacing: 6,
         runSpacing: 6,
         children: [
-          _chip('Apoderado', () => _marca(marcaFamilia)),
-          _chip('Estudiante', () => _marca(marcaEstudiante)),
+          _chipAviso('Apoderado', () => _marca(marcaFamilia)),
+          _chipAviso('Estudiante', () => _marca(marcaEstudiante)),
         ],
       ),
       if (ejemplo != null && _texto.text.trim().isNotEmpty) ...[
         RotuloDiario('Así le llega a la familia de ${_nombre(ejemplo)}'),
-        _burbuja(mensajePara(_texto.text, ejemplo)),
+        _burbujaAviso(mensajePara(_texto.text, ejemplo)),
       ],
       if (_enviados.isNotEmpty) ...[
         const SizedBox(height: 10),
@@ -282,7 +282,7 @@ class _AvisoFamiliasState extends State<_AvisoFamilias> {
         ),
       ],
       const SizedBox(height: 16),
-      _principal('Elegir a quién enviar', _listo),
+      _botonAviso('Elegir a quién enviar', _listo),
     ];
   }
 
@@ -318,7 +318,7 @@ class _AvisoFamiliasState extends State<_AvisoFamilias> {
           ),
         ),
         const SizedBox(height: 12),
-        _principal('Empezar otro aviso', _otroAviso),
+        _botonAviso('Empezar otro aviso', _otroAviso),
       ] else ...[
         Container(
           padding: const EdgeInsets.all(14),
@@ -364,9 +364,9 @@ class _AvisoFamiliasState extends State<_AvisoFamilias> {
                 ],
               ),
               const SizedBox(height: 12),
-              _burbuja(mensajePara(_texto.text, e)),
+              _burbujaAviso(mensajePara(_texto.text, e)),
               const SizedBox(height: 12),
-              _principal('Abrir WhatsApp', () => _enviar(e)),
+              _botonAviso('Abrir WhatsApp', () => _enviar(e)),
               if (_faltan.length > 1)
                 TextButton(
                   onPressed: () => setState(() {
@@ -396,7 +396,16 @@ class _AvisoFamiliasState extends State<_AvisoFamilias> {
           style: TextStyle(fontSize: 12.5, color: KipuColores.gris),
         ),
         const RotuloDiario('Familias'),
-        for (final x in _con) _fila(x),
+        for (final x in _con)
+          _FilaAviso(
+            x,
+            avisado: _enviados.contains(x.id),
+            onEnviar: () => _enviar(x),
+            onQuitarMarca: () {
+              setState(() => _enviados.remove(x.id));
+              _guardar();
+            },
+          ),
       ],
       if (_sin.isNotEmpty) ...[
         RotuloDiario('Sin celular · ${_sin.length}'),
@@ -422,101 +431,133 @@ class _AvisoFamiliasState extends State<_AvisoFamilias> {
       ],
     ];
   }
+}
 
-  static String _contacto(({String nombre, String celular}) c) =>
-      [if (c.nombre.isNotEmpty) c.nombre, c.celular].join(' · ');
+String _contacto(({String nombre, String celular}) c) =>
+    [if (c.nombre.isNotEmpty) c.nombre, c.celular].join(' · ');
 
-  Widget _fila(Estudiante e) {
-    final ya = _enviados.contains(e.id);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        children: [
-          AvatarEstudiante(e, tam: 34),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _nombre(e),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
+/// Una familia de la lista: abre su chat o quita la marca de enviado.
+class _FilaAviso extends StatelessWidget {
+  final Estudiante e;
+  final bool avisado;
+  final (String, Color)? etiqueta;
+  final VoidCallback onEnviar;
+  final VoidCallback onQuitarMarca;
+  final VoidCallback? onSacar;
+  const _FilaAviso(
+    this.e, {
+    required this.avisado,
+    required this.onEnviar,
+    required this.onQuitarMarca,
+    this.etiqueta,
+    this.onSacar,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Row(
+      children: [
+        AvatarEstudiante(e, tam: 34),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _nombre(e),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
                 ),
-                Text(
-                  _contacto(contactoDe(e)!),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: KipuColores.gris,
-                  ),
+              ),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    if (etiqueta != null)
+                      TextSpan(
+                        text: '${etiqueta!.$1} · ',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: Color.lerp(etiqueta!.$2, Colors.black, .25),
+                        ),
+                      ),
+                    TextSpan(text: _contacto(contactoDe(e)!)),
+                  ],
                 ),
-              ],
-            ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12.5, color: KipuColores.gris),
+              ),
+            ],
           ),
+        ),
+        if (onSacar != null)
           IconButton(
-            tooltip: ya ? 'Quitar la marca de enviado' : 'Enviar por WhatsApp',
-            style: ya
-                ? null
-                : IconButton.styleFrom(
-                    backgroundColor: Color.lerp(
-                      _verdeWhatsapp,
-                      Colors.white,
-                      .88,
-                    ),
-                  ),
-            onPressed: ya
-                ? () {
-                    setState(() => _enviados.remove(e.id));
-                    _guardar();
-                  }
-                : () => _enviar(e),
-            icon: KipuIcon(
-              ya ? KipuIcono.check : KipuIcono.whatsapp,
-              size: 19,
-              color: _verdeWhatsapp,
+            tooltip: 'Sí lo presentó',
+            onPressed: onSacar,
+            icon: const KipuIcon(
+              KipuIcono.cerrar,
+              size: 15,
+              color: KipuColores.gris,
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _chip(String texto, VoidCallback onTap) => ActionChip(
-    label: Text(texto),
-    labelStyle: const TextStyle(
-      fontSize: 13,
-      fontWeight: FontWeight.w600,
-      color: KipuColores.tinta,
+        IconButton(
+          tooltip: avisado
+              ? 'Quitar la marca de enviado'
+              : 'Enviar por WhatsApp',
+          style: avisado
+              ? null
+              : IconButton.styleFrom(
+                  backgroundColor: Color.lerp(
+                    _verdeWhatsapp,
+                    Colors.white,
+                    .88,
+                  ),
+                ),
+          onPressed: avisado ? onQuitarMarca : onEnviar,
+          icon: KipuIcon(
+            avisado ? KipuIcono.check : KipuIcono.whatsapp,
+            size: 19,
+            color: _verdeWhatsapp,
+          ),
+        ),
+      ],
     ),
-    backgroundColor: Color.lerp(_verdeWhatsapp, Colors.white, .9),
-    side: BorderSide.none,
-    onPressed: onTap,
-  );
-
-  Widget _burbuja(String texto) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: const Color(0xFFDDF6D8),
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: Text(texto, style: const TextStyle(fontSize: 13.5, height: 1.35)),
-  );
-
-  Widget _principal(String texto, VoidCallback onTap) => FilledButton(
-    style: FilledButton.styleFrom(
-      backgroundColor: _verdeWhatsapp,
-      padding: const EdgeInsets.symmetric(vertical: 14),
-    ),
-    onPressed: onTap,
-    child: Text(texto),
   );
 }
+
+Widget _chipAviso(String texto, VoidCallback onTap) => ActionChip(
+  label: Text(texto),
+  labelStyle: const TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+    color: KipuColores.tinta,
+  ),
+  backgroundColor: Color.lerp(_verdeWhatsapp, Colors.white, .9),
+  side: BorderSide.none,
+  onPressed: onTap,
+);
+
+Widget _burbujaAviso(String texto) => Container(
+  padding: const EdgeInsets.all(12),
+  decoration: BoxDecoration(
+    color: const Color(0xFFDDF6D8),
+    borderRadius: BorderRadius.circular(14),
+  ),
+  child: Text(texto, style: const TextStyle(fontSize: 13.5, height: 1.35)),
+);
+
+Widget _botonAviso(String texto, VoidCallback onTap) => FilledButton(
+  style: FilledButton.styleFrom(
+    backgroundColor: _verdeWhatsapp,
+    padding: const EdgeInsets.symmetric(vertical: 14),
+  ),
+  onPressed: onTap,
+  child: Text(texto, textAlign: TextAlign.center),
+);
 
 /// Acceso al aviso, arriba de las reuniones.
 class _TarjetaAviso extends StatelessWidget {

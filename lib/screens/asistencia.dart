@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../data/academico.dart';
+import '../data/aviso_familias.dart' show TipoAviso;
 import '../data/cuenta.dart' show CuentaDb;
 import '../data/database.dart';
 import '../data/registro.dart';
@@ -16,6 +17,7 @@ import '../widgets/kipu_icono.dart';
 import '../widgets/selector_color.dart' show textoSobre;
 import 'asistencia_exportar.dart';
 import 'cursos.dart' show colorColegio;
+import 'diario_estudiantes.dart' show avisarAsistencia;
 import 'estudiantes.dart' show AvatarEstudiante;
 
 class EstadoAsistencia {
@@ -777,6 +779,12 @@ class _HoyState extends State<_Hoy> {
           for (final e in lista)
             if (!marcas.containsKey(e.id)) e.id,
         ];
+        // Las justificadas ya las sabe la familia.
+        final avisar = [
+          for (final e in lista)
+            if (marcas[e.id]?.estado case final m? when m == 'F' || m == 'T')
+              (e: e, tipo: m == 'F' ? TipoAviso.falta : TipoAviso.tarde),
+        ];
         return Column(
           children: [
             Expanded(
@@ -821,6 +829,23 @@ class _HoyState extends State<_Hoy> {
                                       setState(() => _condensado = false),
                                 ),
                               ),
+                              if (avisar.isNotEmpty) ...[
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _BotonPie(
+                                    icono: KipuIcono.whatsapp,
+                                    texto: 'Avisar (${avisar.length})',
+                                    base: const Color(0xFF25A35A),
+                                    lleno: true,
+                                    onTap: () => avisarAsistencia(
+                                      context,
+                                      curso: ctx.datos.curso,
+                                      fecha: clave,
+                                      casos: avisar,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ]
                           : [
                               Expanded(

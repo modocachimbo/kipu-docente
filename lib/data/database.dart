@@ -565,11 +565,13 @@ class KipuDb extends _$KipuDb {
     'instrumento_col_': 'registro_columnas',
     'instrumento_marcas_': 'registro_columnas',
     'gestion_colegio_': 'colegios',
+    'dias_trabajo_': 'colegios',
     'oficial_colegio_': 'colegios',
     'registro_modelo_': 'cursos',
     'conclusiones_cneb_': 'cursos',
     'refuerzo_curso_': 'cursos',
     'aviso_familias_': 'cursos',
+    'avisados_curso_': 'cursos',
     'reunion_datos_': 'anecdotas',
   };
 

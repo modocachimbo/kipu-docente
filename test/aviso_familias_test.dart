@@ -68,4 +68,41 @@ void main() {
     expect((await db.leerAvisoFamilias(8)).texto, '');
     expect(AvisoFamilias.deTexto('roto').enviados, isEmpty);
   });
+
+  test('mensajes rápidos: el modelo y el del docente', () async {
+    final db = KipuDb(NativeDatabase.memory());
+    addTearDown(db.close);
+    final e = _e(a: 'Rosa', t: '987654321');
+    String falta(Map<TipoAviso, String> m) => mensajeRapido(
+      m[TipoAviso.falta]!,
+      e,
+      curso: 'Química',
+      docente: 'Lucía',
+      fecha: 'viernes 8 de enero',
+    );
+    expect(
+      falta(await db.leerMensajesRapidos()),
+      'Buen día, Rosa. Le aviso que Ana faltó a la clase de Química el '
+      'viernes 8 de enero. ¿Me puede contar el motivo? Gracias. Lucía',
+    );
+    await db.guardarMensajesRapidos({
+      ...mensajesRapidos,
+      TipoAviso.falta: '{estudiante} faltó.',
+    });
+    final m = await db.leerMensajesRapidos();
+    expect(falta(m), 'Ana faltó.');
+    expect(m[TipoAviso.tarde], mensajesRapidos[TipoAviso.tarde]);
+  });
+
+  test('recuerda a quién avisó y olvida lo más antiguo', () async {
+    final db = KipuDb(NativeDatabase.memory());
+    addTearDown(db.close);
+    for (var i = 0; i < 31; i++) {
+      await db.guardarAvisados(1, 'dia-$i', {i});
+    }
+    expect(await db.leerAvisados(1, 'dia-0'), isEmpty);
+    expect(await db.leerAvisados(1, 'dia-30'), {30});
+    await db.guardarAvisados(1, 'dia-30', {});
+    expect(await db.leerAvisados(1, 'dia-30'), isEmpty);
+  });
 }

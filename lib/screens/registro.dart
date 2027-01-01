@@ -27,6 +27,7 @@ import '../data/registro.dart';
 import '../data/planificacion.dart' show capacidadesCneb;
 import '../data/refuerzo.dart';
 import '../data/registro_cneb.dart';
+import '../data/reuniones.dart' show ReunionesDb;
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
@@ -40,7 +41,7 @@ import 'cursos.dart' show colorColegio, confirmar;
 import 'estudiantes.dart';
 import 'calculo_form.dart' show EditorCalculo, mostrarDesglose;
 import 'evaluacion.dart' show iconoDe, PantallaEvaluacion;
-import 'diario_estudiantes.dart' show avisarFamilias;
+import 'diario_estudiantes.dart' show avisarFamilias, avisarTrabajo;
 import 'ficha_estudiante.dart' show abrirFicha;
 import 'instrumento_editor.dart' show evaluarConInstrumento;
 import 'refuerzo_exportar.dart';
@@ -6196,6 +6197,13 @@ Future<void> _menuColumna(
             'bloquear',
             ColorAccion.mover,
           ),
+        if (col.tipo == 'nota')
+          opcion(
+            KipuIcono.whatsapp,
+            'Avisar a quienes no lo presentaron',
+            'avisar',
+            const Color(0xFF25A35A),
+          ),
         if (!cneb) opcion(
           KipuIcono.chincheta,
           col.fijada ? 'Desfijar' : 'Fijar a la derecha',
@@ -6233,6 +6241,27 @@ Future<void> _menuColumna(
       await db.guardarConfigColumna(
         col.id,
         config.copiar(bloqueada: !config.bloqueada),
+      );
+    case 'avisar':
+      final notas =
+          (await db.verNotasRegistro(col.cursoId, col.periodo).first)[col.id] ??
+          const <int, String>{};
+      final (curso, _) = await db.cursoYColegio(col.cursoId);
+      if (!context.mounted) return;
+      bool tiene(Estudiante e) => (notas[e.id] ?? '').trim().isNotEmpty;
+      await avisarTrabajo(
+        context,
+        curso: curso,
+        columnaId: col.id,
+        trabajo: (col.tema ?? '').trim().isEmpty ? col.codigo : col.tema!.trim(),
+        sinNota: [
+          for (final e in estudiantes)
+            if (!tiene(e)) e,
+        ],
+        conNota: [
+          for (final e in estudiantes)
+            if (tiene(e)) e,
+        ],
       );
     case 'equipos':
       await _hoja(

@@ -3,15 +3,21 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../data/avisos.dart';
+import '../data/cuenta.dart' show CuentaDb;
 import '../data/database.dart';
 import '../data/diario_db.dart';
+import '../data/dias_trabajo.dart';
 import '../data/recordatorios.dart';
 import '../main.dart' show db;
 import '../theme.dart';
 import '../widgets/cuadrito.dart';
+import '../widgets/descarga.dart';
 import '../widgets/kipu_icono.dart';
 import 'cursos.dart' show colorColegio;
 import 'diario_estudiantes.dart';
+import 'dias_trabajo_exportar.dart';
+
+part 'dias_trabajo.dart';
 
 /// Mi diario: agenda con calendario, recordatorios, pendientes, anecdotario,
 /// diario de clase y reuniones con padres.
@@ -22,7 +28,7 @@ class PantallaDiario extends StatefulWidget {
   State<PantallaDiario> createState() => _PantallaDiarioState();
 }
 
-enum _Vista { agenda, pendientes, anecdotario, clases, reuniones }
+enum _Vista { agenda, pendientes, anecdotario, clases, reuniones, trabajo }
 
 class _PantallaDiarioState extends State<PantallaDiario> {
   var _vista = _Vista.agenda;
@@ -30,6 +36,7 @@ class _PantallaDiarioState extends State<PantallaDiario> {
   final _claveAnecdotario = GlobalKey<AnecdotarioState>();
   final _claveClases = GlobalKey<DiarioClasesState>();
   final _claveReuniones = GlobalKey<ReunionesState>();
+  final _claveTrabajo = GlobalKey<DiasTrabajoState>();
   final _colegios = db.verColegios();
 
   /// Colegio elegido arriba (null = todos). Se recuerda.
@@ -87,6 +94,10 @@ class _PantallaDiarioState extends State<PantallaDiario> {
       _Vista.reuniones => (
         'Nueva reunión',
         () => _claveReuniones.currentState?.nueva(),
+      ),
+      _Vista.trabajo => (
+        'Marcar hoy',
+        () => _claveTrabajo.currentState?.marcarHoy(),
       ),
     };
     return Scaffold(
@@ -151,6 +162,7 @@ class _PantallaDiarioState extends State<PantallaDiario> {
                   _Vista.anecdotario => Anecdotario(key: _claveAnecdotario),
                   _Vista.clases => DiarioClases(key: _claveClases),
                   _Vista.reuniones => Reuniones(key: _claveReuniones),
+                  _Vista.trabajo => DiasTrabajo(key: _claveTrabajo),
                 },
               ),
             ],
@@ -279,6 +291,7 @@ class _Pestanas extends StatelessWidget {
     _Vista.anecdotario: ('Anecdotario', KipuIcono.apuntes, Color(0xFFF39C12)),
     _Vista.clases: ('Clases', KipuIcono.libro, Color(0xFF3B8FE0)),
     _Vista.reuniones: ('Reuniones', KipuIcono.familia, Color(0xFFE84393)),
+    _Vista.trabajo: ('Días trabajados', KipuIcono.asistencia, _tonoTrabajo),
   };
 
   @override
