@@ -2107,6 +2107,14 @@ class _BotonMas extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
+                // En pantallas bajas las opciones se deslizan.
+                Flexible(
+                  child: SingleChildScrollView(
+                    reverse: true,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
                 for (final (accion, icono, texto, color) in _opcionesDe(
                   sinEstudiantes: sinEstudiantes,
                 ).reversed)
@@ -2143,6 +2151,10 @@ class _BotonMas extends StatelessWidget {
                         ),
                       ),
                     ),
+                      ],
+                    ),
+                  ),
+                ),
                 FloatingActionButton(
                   heroTag: null,
                   backgroundColor: KipuColores.tinta,
